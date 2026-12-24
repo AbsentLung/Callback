@@ -1,0 +1,16 @@
+import { Diagram } from './lib.mjs';
+const d = new Diagram('11-ui-settings');
+const X = 40, Y = 40, W = 720, H = 560;
+const GREY = '#868e96';
+d.box('win', X, Y, W, H);
+d.text(X + 28, Y + 24, 'Settings', { size: 24 });
+d.text(X + W - 50, Y + 26, '×', { size: 22, color: GREY });
+let y = Y + 84;
+const row = (lbl, ctl, note) => { d.text(X + 28, y + 8, lbl, { size: 17 }); d.box('c' + y, X + 360, y, 320, 40, ctl, { size: 15 }); if (note) d.text(X + 28, y + 36, note, { size: 12, color: GREY }); y += 84; };
+row('Company cap', '3  apps per  90  days', 'Skip a company once you hit this.');
+row('Default apply mode', 'A · Review every answer  ▾');
+row('Autopilot answers', 'Saved answers only  ▾', 'Or: saved answers + confident drafts');
+row('Cover letters', '☑ Skip unless required');
+d.box('save', X + W - 230, Y + H - 90, 190, 46, 'Save', { size: 16, fill: '#d3f9d8' });
+d.text(X, Y + H + 16, 'Opens from the ⚙ button as a panel.', { size: 14, color: GREY });
+d.write('out');

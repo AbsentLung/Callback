@@ -1,0 +1,86 @@
+# Callback API (v1 draft)
+
+Core Service is the only HTTP API. Fetch and Apply are queue workers with no endpoints. All routes are JSON under `/api/v1` and only ever touch the caller's own rows. In v1 there is no sign-in: Core listens on localhost only, one user is seeded, and an auth middleware stub sets that userId on every request. Real auth arrives in v3 by replacing the stub.
+
+Table prefixes: `user_` = belongs to a user, `sp_` = belongs to a search profile, `sp_exc_` = a search profile's dealbreaker (exclusion).
+
+## Me
+| Method | Path | What it does |
+|---|---|---|
+| GET | /me | Current user (users row) |
+| PATCH | /me | Update contact, homeLocationId, links, and settings (company cap, default mode, autopilot, skipCoverLetter) |
+
+Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
+
+## Profile (about you)
+| Method | Path | What it does |
+|---|---|---|
+| GET / PUT | /me/questions | user_questions (encrypted at rest) |
+| PUT | /me/resume | Upload resume (multipart) → Blob Storage, sets resumeKey |
+| GET | /me/resume | Download resume |
+| POST | /me/resume/parse | LLM reads the uploaded resume and returns proposed Basics, skills, experience, education for the user to confirm |
+| GET / POST | /me/skills | List / add user_skills (skillId or new name, years) |
+| DELETE | /me/skills/:skillId | Remove a skill |
+| GET / POST | /me/work-history | List / add user_work_history |
+| PATCH / DELETE | /me/work-history/:id | Edit / remove |
+| GET / POST | /me/education | List / add user_education |
+| PATCH / DELETE | /me/education/:id | Edit / remove |
+
+## Search profiles
+| Method | Path | What it does |
+|---|---|---|
+| GET / POST | /search-profiles | List / create |
+| GET / PATCH / DELETE | /search-profiles/:id | Read (with children) / edit (saving re-scores existing jobs and queues a fetch) / delete |
+| PUT | /search-profiles/:id/job-titles | Replace sp_job_titles |
+| PUT | /search-profiles/:id/locations | Replace sp_locations (locationIds) |
+| PUT | /search-profiles/:id/exclusions | Replace all sp_exc_* lists in one call: keywords, companyIds, skillIds, marketIds, companySizeIds, sourceIds |
+| POST | /search-profiles/:id/exclusions/parse | Plain-English dealbreakers → LLM → proposed exclusions (not saved; client confirms with PUT) |
+| POST | /search-profiles/:id/refresh | Queue a fetch now (pg-boss) |
+
+## Picklists (read-only)
+| Method | Path | What it does |
+|---|---|---|
+| GET | /skills?q= | Search skills |
+| GET | /locations?q= | Search locations (any level: region, country, state, city, borough, neighborhood), with parent path for display |
+| GET | /companies?q= | Search companies |
+| GET | /markets, /company-sizes, /sources | Full lists |
+
+## Matches (jobs found for you)
+| Method | Path | What it does |
+|---|---|---|
+| GET | /search-profiles/:id/matches?state=&cursor= | Ranked matches with job + company |
+| GET | /matches/:id | One match with full job details |
+| PATCH | /matches/:id | Vote (+1 / -1) with optional reason, or state (skipped, saved) |
+| POST | /matches/:id/not-interested | Skip this job in all your search profiles |
+
+## Applications
+| Method | Path | What it does |
+|---|---|---|
+| POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C) |
+| GET | /applications?cursor= | List (title, company, appliedAt) |
+| GET | /applications/:id | Detail: job as applied, answers, resume |
+| GET | /applications/:id/events | SSE: live progress from Apply |
+| PUT | /applications/:id/cover-letter | Upload a cover letter for this application (multipart), sets coverLetterKey |
+| POST | /applications/:id/approve | Review mode: approve drafted answers, let Apply submit |
+| POST | /applications/:id/cancel | Stop a queued or running apply |
+| GET | /applications/:id/resume | Download the resume that was sent |
+
+## Answers (your answer bank, user_answers)
+| Method | Path | What it does |
+|---|---|---|
+| GET | /answers?q= | Search saved answers (trigram on question) |
+| POST | /answers | Save an approved answer |
+| PATCH / DELETE | /answers/:id | Edit / remove |
+
+## Internal (Apply Service → Core, service token, not public)
+| Method | Path | What it does |
+|---|---|---|
+| POST | /internal/applications/:id/draft-answers | Form questions in → drafted answers out (answer bank first, then LLM) |
+| POST | /internal/applications/:id/progress | Apply reports a step; Core fans it out over SSE |
+| POST | /internal/applications/:id/result | Submitted / failed / handoff (login, newQuestions, unsupported) |
+
+## Decisions
+- Auth: none in v1 (local, single user, localhost only). v3 adds email + password first, then magic link as a second option; both sit on the same users row.
+- Apply reports progress and results through Core's internal routes (one writer per table); Core relays progress to the client over SSE.
+- Pagination: cursor-based everywhere (`?cursor=&limit=`, response has `nextCursor`).
+- Request/response bodies: defined as Zod schemas in code when we build it; these docs are generated from them so they can't drift.
