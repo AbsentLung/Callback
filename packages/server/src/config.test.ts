@@ -16,3 +16,16 @@ describe('loadConfig', () => {
     expect(() => loadConfig({})).toThrow();
   });
 });
+
+describe('loadConfig schedule time zone', () => {
+  it("defaults to the machine's time zone", () => {
+    const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(loadConfig({ DATABASE_URL }).scheduleTimeZone).toBe(local);
+  });
+
+  it('accepts an IANA zone and rejects junk', () => {
+    const berlin = loadConfig({ DATABASE_URL, SCHEDULE_TZ: 'Europe/Berlin' });
+    expect(berlin.scheduleTimeZone).toBe('Europe/Berlin');
+    expect(() => loadConfig({ DATABASE_URL, SCHEDULE_TZ: 'Mars/Olympus' })).toThrow();
+  });
+});

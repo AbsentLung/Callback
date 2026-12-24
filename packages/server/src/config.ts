@@ -1,13 +1,42 @@
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+
+const defaultStorageDir = fileURLToPath(new URL('../../../data/blobs', import.meta.url));
+const machineTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+function isTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const envSchema = z.object({
   CORE_PORT: z.coerce.number().int().positive().default(4000),
-  DATABASE_URL: z.string().url(),
+  DATABASE_URL: z.url(),
+  OLLAMA_URL: z.url().default('http://127.0.0.1:11434'),
+  OLLAMA_MODEL: z.string().min(1).default('qwen3:4b'),
+  STORAGE_DIR: z.string().min(1).default(defaultStorageDir),
+  SCHEDULE_TZ: z.string().refine(isTimeZone, 'Unknown time zone').default(machineTimeZone),
 });
 
-export type Config = { corePort: number; databaseUrl: string };
+export type Config = {
+  corePort: number;
+  databaseUrl: string;
+  ollama: { baseUrl: string; model: string };
+  storageDir: string;
+  scheduleTimeZone: string;
+};
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = envSchema.parse(env);
-  return { corePort: parsed.CORE_PORT, databaseUrl: parsed.DATABASE_URL };
+  const e = envSchema.parse(env);
+  return {
+    corePort: e.CORE_PORT,
+    databaseUrl: e.DATABASE_URL,
+    ollama: { baseUrl: e.OLLAMA_URL, model: e.OLLAMA_MODEL },
+    storageDir: e.STORAGE_DIR,
+    scheduleTimeZone: e.SCHEDULE_TZ,
+  };
 }

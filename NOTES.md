@@ -32,10 +32,21 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Assumption: `GET /me/resume` and `/applications/:id/resume` return the file itself, so they have no Zod body; multipart uploads are validated in the route, not here.
 - Split the original PR 3 into API schemas (PR 4) and interfaces (PR 5) to stay under ~500 lines.
 
+- LLM interface is one `generate({ system, prompt, json, temperature })` call returning text; alternative: chat messages + tool calls; enough for drafting and parsing now, extend when Claude lands.
+- Ollama is called over its HTTP API with fetch; alternative: the `ollama` npm package; no extra dependency.
+- Default model `qwen3:4b` (Q34); overridable with OLLAMA_MODEL.
+- Blob keys are validated (no `..`, no absolute paths) and writes go to a temp file then rename; alternative: trust callers; keys may later include user input like filenames.
+- Schedules use `SCHEDULE_TZ`, defaulting to the machine's zone (Joey's change from ET).
+- Queue payloads are Zod-checked on send and again on receive; pg-boss sits behind a small `JobQueue` interface (Q9).
+- Every process that creates the queue upserts the schedules; alternative: only the Fetch Service does it; idempotent, so simpler.
+
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
 - docker-compose runs Postgres only; the three services get added once they do real work (CLAUDE.md says compose runs all of them).
 - docs/diagrams/2-data-model.png is not re-rendered: render.mjs needs puppeteer, Excalidraw fonts and a Linux Chrome path not set up here. d2.mjs is current.
+- Field-level encryption of `user_questions` is deferred to v3; v1 relies on FileVault (Joey, 2026-12-23).
+- The Ollama provider is tested only against a mocked fetch; no Ollama server was running when it was written.
+- Fetch and Apply entry points don't start pg-boss workers yet; only the queue setup exists.
 - PATCH /matches mentions a vote "reason", but d2 has no column for it; not stored yet.
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.

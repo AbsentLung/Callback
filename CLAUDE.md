@@ -48,4 +48,5 @@ Job search and auto-apply app. v1 is local and single-user (Joey). Read these be
 - `npm run db:migrate` / `npm run db:seed` (`npm run db:generate` after schema changes)
 - `npm run dev` (Expo web + Core on 127.0.0.1:4000), `npm run dev:fetch`, `npm run dev:apply`
 - `npm run lint`, `npm run typecheck`, `npm test` (tests need the db container; they use a throwaway `callback_test` database)
+- Config comes from `.env` (see .env.example): Ollama URL and model, blob dir, and `SCHEDULE_TZ` for the 6-hourly fetch and 5 AM pick (defaults to the machine's time zone).
 - Add app packages with `npx expo install <pkg>` from apps/app, so versions match the Expo SDK.
