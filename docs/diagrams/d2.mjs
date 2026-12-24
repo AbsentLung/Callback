@@ -2,8 +2,8 @@ import { Diagram, textSize } from './lib.mjs';
 const d = new Diagram('2-data-model');
 const W = 320, GX = 380, GY = 70;
 const T = {
-  users: ['id (PK)', 'email', 'fullName', 'phone', 'homeLocationId (FK)', 'postalCode', 'linkedinUrl', 'githubUrl', 'resumeKey', 'plan (enum)', 'companyCapMax (int, 3)', 'companyCapDays (int, 90)', 'autopilot (enum)', 'skipCoverLetter (bool, true)'],
-  user_questions: ['userId (FK, PK)', 'workAuthorized (bool)', 'needsSponsorship (bool)', 'desiredSalary (int)', 'startDate (date)', 'noticeDays (int)', 'willingToRelocate (bool)', 'canCommute (bool)', 'gender (enum)', 'race (enum)', 'veteran (enum)', 'disability (enum)', 'encrypted at rest'],
+  users: ['id (PK)', 'email', 'fullName', 'phone', 'homeLocationId (FK)', 'postalCode', 'linkedinUrl', 'githubUrl', 'resumeKey', 'plan (enum)', 'companyCapMax (int, 3)', 'companyCapDays (int, 90)', 'defaultMode (enum A | B | C, A)', 'autopilot (enum)', 'skipCoverLetter (bool, true)'],
+  user_questions: ['userId (FK, PK)', 'workAuthorized (bool)', 'needsSponsorship (bool)', 'desiredSalary (int)', 'startDate (date)', 'noticeDays (int)', 'willingToRelocate (bool)', 'canCommute (bool)', 'gender (enum)', 'race (enum)', 'veteran (enum)', 'disability (enum)', 'FileVault in v1; field encryption v3'],
   user_skills: ['userId (FK, PK)', 'skillId (FK, PK)', 'years (int)'],
   skills: ['id (PK)', 'name'],
   user_work_history: ['id (PK)', 'userId (FK)', 'company', 'title', 'startDate (date)', 'endDate (date, null = now)'],

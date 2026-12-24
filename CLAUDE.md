@@ -24,7 +24,7 @@ Job search and auto-apply app. v1 is local and single-user (Joey). Read these be
 - Every user-owned table carries `userId` (directly or through its parent) so v3 can add real users.
 - Locations are a tree: `locations.parentId` plus the closure table `location_ancestors`. Match with a join, never by comparing place names as strings.
 - `applications` holds every attempt; `appliedAt` is null until it is actually submitted. `handoff` (login | newQuestions | unsupported) says why Apply stopped.
-- `user_questions` is encrypted at rest.
+- `user_questions` is plain typed columns in v1 (FileVault covers the disk); field-level encryption comes in v3.
 - Schema changes update docs/diagrams/d2.mjs in the same PR.
 
 ## Apply rules (non-negotiable)
@@ -45,7 +45,7 @@ Job search and auto-apply app. v1 is local and single-user (Joey). Read these be
 ## Commands
 - `npm install`, then `cp .env.example .env`
 - `docker compose up -d db` (Postgres on host port 5433; override with `DB_PORT`)
-- `npm run db:migrate` / `npm run db:seed` (added in the schema PR)
+- `npm run db:migrate` (`npm run db:generate` after schema changes); `npm run db:seed` comes in the next PR
 - `npm run dev` (Expo web + Core on 127.0.0.1:4000), `npm run dev:fetch`, `npm run dev:apply`
-- `npm run lint`, `npm run typecheck`, `npm test`
+- `npm run lint`, `npm run typecheck`, `npm test` (tests need the db container; they use a throwaway `callback_test` database)
 - Add app packages with `npx expo install <pkg>` from apps/app, so versions match the Expo SDK.
