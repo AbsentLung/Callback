@@ -1,0 +1,28 @@
+import { z } from 'zod';
+import { idSchema, patchOf } from './common.js';
+import { applyModeSchema, autopilotSchema, planSchema } from './enums.js';
+
+const editableMe = z.object({
+  email: z.email(),
+  fullName: z.string().trim().min(1).max(200),
+  phone: z.string().trim().max(40).nullable(),
+  homeLocationId: idSchema.nullable(),
+  postalCode: z.string().trim().max(20).nullable(),
+  linkedinUrl: z.url().nullable(),
+  githubUrl: z.url().nullable(),
+  companyCapMax: z.number().int().min(1).max(100),
+  companyCapDays: z.number().int().min(1).max(3650),
+  defaultMode: applyModeSchema,
+  autopilot: autopilotSchema,
+  skipCoverLetter: z.boolean(),
+});
+
+export const meSchema = editableMe.extend({
+  id: idSchema,
+  plan: planSchema,
+  hasResume: z.boolean(),
+});
+export type Me = z.infer<typeof meSchema>;
+
+export const patchMeSchema = patchOf(editableMe);
+export type PatchMe = z.infer<typeof patchMeSchema>;
