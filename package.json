@@ -17,7 +17,9 @@
     "dev:apply": "npm run dev:apply -w @callback/server",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:generate": "npm run db:generate -w @callback/server",
+    "db:migrate": "npm run db:migrate -w @callback/server"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

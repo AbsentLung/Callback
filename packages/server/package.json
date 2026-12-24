@@ -7,14 +7,20 @@
     "dev:core": "tsx watch --env-file-if-exists=../../.env src/core/main.ts",
     "dev:fetch": "tsx watch --env-file-if-exists=../../.env src/fetch/main.ts",
     "dev:apply": "tsx watch --env-file-if-exists=../../.env src/apply/main.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrateCli.ts"
   },
   "dependencies": {
     "@callback/shared": "*",
+    "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
+    "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.16"
   }
 }

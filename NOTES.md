@@ -10,8 +10,22 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Diagram tooling under docs/ is not linted; alternative: lint it too; it's throwaway generator code.
 - Removed the Expo template's LICENSE and .claude plugin settings, kept its AGENTS.md; alternative: keep them all; the license was Expo's, and the plugin is Joey's call.
 
+- Integer identity PKs everywhere; alternative: UUIDs; simpler and smaller now, but ids are guessable (fine while single-user, localhost).
+- `pg` (node-postgres) as the only driver; alternative: postgres.js; pg-boss already needs pg.
+- Added `users.defaultMode` (A/B/C, default A), approved by Joey; API.md's PATCH /me already mentioned it.
+- user_questions are plain typed columns relying on FileVault, approved by Joey; alternative: per-field AES-GCM bytea; keeps DB types, weaker at-rest protection until v3.
+- Enum values (plan, autopilot, workSetup incl. `unknown`, location kind, match state, degree, EEO) chosen by me in the plan and approved with it.
+- FKs from history tables (applications→matches, matches→jobs) are RESTRICT; alternative: cascade; deleting a search profile that has applications fails until we pick soft-delete or detach.
+- `applications.matchId` is unique (per d2 indexes), so one application row per match; a retry reuses that row.
+- `applications.resumeKey` is NOT NULL: an apply can't start without a resume.
+- DB tests use a separate `callback_test` database, dropped and re-migrated at every `npm test`; `npm test` therefore needs `docker compose up -d db`.
+- Migration counting: generated `drizzle/` SQL and snapshot are left out of the ~500-line PR budget.
+
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
 - docker-compose runs Postgres only; the three services get added once they do real work (CLAUDE.md says compose runs all of them).
-- The auth stub (seeded userId on each request) lands with the seed in PR 2, since there is no user id before that.
+- docs/diagrams/2-data-model.png is not re-rendered: render.mjs needs puppeteer, Excalidraw fonts and a Linux Chrome path not set up here. d2.mjs is current.
+- PATCH /matches mentions a vote "reason", but d2 has no column for it; not stored yet.
+- The auth stub (seeded userId on each request) lands with the seed in the next PR.
+- No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.

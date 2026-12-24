@@ -1,0 +1,94 @@
+import { sql } from 'drizzle-orm';
+import {
+  type AnyPgColumn, boolean, check, index, integer, jsonb, pgTable, primaryKey, real, smallint,
+  text, timestamp, uniqueIndex,
+} from 'drizzle-orm/pg-core';
+import { handoffEnum, applyModeEnum, matchStateEnum, workSetupEnum } from './enums.js';
+import { companies, locations, sources } from './picklists.js';
+import { searchProfiles } from './searchProfiles.js';
+
+export const jobs = pgTable(
+  'jobs',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    companyId: integer().notNull().references(() => companies.id),
+    sourceId: integer().notNull().references(() => sources.id),
+    externalId: text().notNull(),
+    url: text().notNull(),
+    title: text().notNull(),
+    summary: text(),
+    workSetup: workSetupEnum().notNull().default('unknown'),
+    salaryMin: integer(),
+    salaryMax: integer(),
+    currency: text(),
+    firstSeen: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    lastSeen: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    closedAt: timestamp({ withTimezone: true }),
+    duplicateOf: integer().references((): AnyPgColumn => jobs.id),
+    // Untouched source payload; app logic never reads it.
+    raw: jsonb().notNull(),
+  },
+  (t) => [
+    uniqueIndex().on(t.sourceId, t.externalId),
+    index().on(t.companyId),
+    index().on(t.lastSeen),
+  ],
+);
+
+export const jobLocations = pgTable(
+  'job_locations',
+  {
+    jobId: integer().notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+    locationId: integer().notNull().references(() => locations.id),
+    remote: boolean().notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.jobId, t.locationId] }), index().on(t.locationId)],
+);
+
+export const matches = pgTable(
+  'matches',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    searchProfileId: integer().notNull().references(() => searchProfiles.id, { onDelete: 'cascade' }),
+    jobId: integer().notNull().references(() => jobs.id),
+    score: real().notNull(),
+    fitNote: text(),
+    vote: smallint(),
+    state: matchStateEnum().notNull().default('new'),
+  },
+  (t) => [
+    uniqueIndex().on(t.searchProfileId, t.jobId),
+    index().on(t.searchProfileId, t.state, t.score),
+    check('matches_vote_check', sql`${t.vote} in (-1, 1)`),
+  ],
+);
+
+// Job fields are a snapshot of the posting as it looked when applied.
+export const applications = pgTable(
+  'applications',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    matchId: integer().notNull().unique().references(() => matches.id),
+    mode: applyModeEnum().notNull(),
+    handoff: handoffEnum(),
+    resumeKey: text().notNull(),
+    coverLetterKey: text(),
+    appliedAt: timestamp({ withTimezone: true }),
+    title: text().notNull(),
+    companyName: text().notNull(),
+    url: text().notNull(),
+    workSetup: workSetupEnum().notNull(),
+    salaryMin: integer(),
+    salaryMax: integer(),
+    location: text(),
+    summary: text(),
+  },
+  (t) => [index().on(t.appliedAt)],
+);
+
+export const applicationAnswers = pgTable('application_answers', {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  applicationId: integer().notNull().references(() => applications.id, { onDelete: 'cascade' }),
+  question: text().notNull(),
+  answer: text().notNull(),
+});
