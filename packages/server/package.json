@@ -9,7 +9,8 @@
     "dev:apply": "tsx watch --env-file-if-exists=../../.env src/apply/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrateCli.ts"
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrateCli.ts",
+    "db:seed": "tsx --env-file-if-exists=../../.env src/db/seedCli.ts"
   },
   "dependencies": {
     "@callback/shared": "*",
