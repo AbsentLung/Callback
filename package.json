@@ -1,0 +1,30 @@
+{
+  "name": "callback",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "npm run dev:core & npm run dev:web",
+    "dev:core": "npm run dev:core -w @callback/server",
+    "dev:web": "npm run web -w @callback/app",
+    "dev:fetch": "npm run dev:fetch -w @callback/server",
+    "dev:apply": "npm run dev:apply -w @callback/server",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

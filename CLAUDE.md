@@ -43,9 +43,9 @@ Job search and auto-apply app. v1 is local and single-user (Joey). Read these be
 - Commit messages: imperative, short summary line.
 
 ## Commands
-Fill these in as the foundation branch adds them:
-- `npm install`
-- `docker compose up -d db`
-- `npm run db:migrate` / `npm run db:seed`
-- `npm run dev` (app + Core), `npm run dev:fetch`, `npm run dev:apply`
+- `npm install`, then `cp .env.example .env`
+- `docker compose up -d db` (Postgres on host port 5433; override with `DB_PORT`)
+- `npm run db:migrate` / `npm run db:seed` (added in the schema PR)
+- `npm run dev` (Expo web + Core on 127.0.0.1:4000), `npm run dev:fetch`, `npm run dev:apply`
 - `npm run lint`, `npm run typecheck`, `npm test`
+- Add app packages with `npx expo install <pkg>` from apps/app, so versions match the Expo SDK.
