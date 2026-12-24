@@ -1,0 +1,65 @@
+import { z } from 'zod';
+import { idSchema, timestampSchema } from './common.js';
+import { applyModeSchema, handoffSchema, workSetupSchema } from './enums.js';
+
+export const applyRequestSchema = z.object({ mode: applyModeSchema.optional() });
+
+export const applicationListItemSchema = z.object({
+  id: idSchema,
+  title: z.string(),
+  companyName: z.string(),
+  mode: applyModeSchema,
+  handoff: handoffSchema.nullable(),
+  appliedAt: timestampSchema.nullable(),
+});
+export type ApplicationListItem = z.infer<typeof applicationListItemSchema>;
+
+export const applicationDetailSchema = applicationListItemSchema.extend({
+  matchId: idSchema,
+  url: z.url(),
+  workSetup: workSetupSchema,
+  salaryMin: z.number().int().nullable(),
+  salaryMax: z.number().int().nullable(),
+  location: z.string().nullable(),
+  summary: z.string().nullable(),
+  hasCoverLetter: z.boolean(),
+  answers: z.array(z.object({ id: idSchema, question: z.string(), answer: z.string() })),
+});
+export type ApplicationDetail = z.infer<typeof applicationDetailSchema>;
+
+// Review mode: the user may edit drafts before approving.
+export const approveApplicationSchema = z.object({
+  answers: z.array(z.object({ question: z.string(), answer: z.string().max(10000) })),
+});
+
+export const confidenceSchema = z.enum(['high', 'medium', 'low']);
+
+export const draftAnswersRequestSchema = z.object({
+  questions: z.array(z.object({ question: z.string().trim().min(1).max(2000) })).min(1).max(100),
+});
+export const draftAnswersResponseSchema = z.object({
+  answers: z.array(
+    z.object({
+      question: z.string(),
+      answer: z.string(),
+      source: z.enum(['answerBank', 'llm']),
+      confidence: confidenceSchema,
+    }),
+  ),
+});
+export type DraftAnswersResponse = z.infer<typeof draftAnswersResponseSchema>;
+
+// Sent by Apply to /internal/.../progress and relayed to the client over SSE.
+export const progressEventSchema = z.object({
+  step: z.string().trim().min(1).max(100),
+  message: z.string().max(1000),
+  at: timestampSchema,
+});
+export type ProgressEvent = z.infer<typeof progressEventSchema>;
+
+export const applyResultSchema = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('submitted'), appliedAt: timestampSchema }),
+  z.object({ outcome: z.literal('failed'), error: z.string().max(2000) }),
+  z.object({ outcome: z.literal('handoff'), handoff: handoffSchema }),
+]);
+export type ApplyResult = z.infer<typeof applyResultSchema>;
