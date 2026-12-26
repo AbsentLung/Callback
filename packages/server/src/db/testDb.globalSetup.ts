@@ -1,11 +1,12 @@
 import pg from 'pg';
 import { createDb } from './client.js';
 import { runMigrations } from './migrate.js';
-import { testDatabaseUrl } from './testDb.js';
+import { assertTestDbName, testDatabaseUrl } from './testDb.js';
 
 export async function setup(): Promise<void> {
   const url = new URL(testDatabaseUrl);
   const dbName = url.pathname.slice(1);
+  assertTestDbName(dbName);
   const adminUrl = new URL(testDatabaseUrl);
   adminUrl.pathname = '/postgres';
   const admin = new pg.Client({ connectionString: adminUrl.toString() });

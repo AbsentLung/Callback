@@ -16,7 +16,8 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - user_questions are plain typed columns relying on FileVault, approved by Joey; alternative: per-field AES-GCM bytea; keeps DB types, weaker at-rest protection until v3.
 - Enum values (plan, autopilot, workSetup incl. `unknown`, location kind, match state, degree, EEO) chosen by me in the plan and approved with it.
 - FKs from history tables (applications→matches, matches→jobs) are RESTRICT; alternative: cascade; deleting a search profile that has applications fails until we pick soft-delete or detach.
-- `applications.matchId` is unique (per d2 indexes), so one application row per match; a retry reuses that row.
+- `applications.matchId` is a plain index, not unique: every attempt is its own row, a retry gets a new one (reviewer fix; d2 said unique).
+- `matches.jobId` is indexed so "Not interested" can skip a job across all profiles.
 - `applications.resumeKey` is NOT NULL: an apply can't start without a resume.
 - DB tests use a separate `callback_test` database, dropped and re-migrated at every `npm test`; `npm test` therefore needs `docker compose up -d db`.
 - Migration counting: generated `drizzle/` SQL and snapshot are left out of the ~500-line PR budget.

@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createDb } from '../client.js';
 import { testDatabaseUrl } from '../testDb.js';
-import { companies, jobs, matches, searchProfiles, sources, users } from './index.js';
+import { companies, jobs, matches, searchProfiles, sources, userEducation, users } from './index.js';
 
 const { db, pool } = createDb(testDatabaseUrl);
 
@@ -45,5 +45,17 @@ describe('schema', () => {
     const base = { searchProfileId: profile!.id, jobId: saved!.id, score: 0.5 };
     await expect(db.insert(matches).values({ ...base, vote: 2 })).rejects.toThrow();
     await expect(db.insert(matches).values({ ...base, vote: -1 })).resolves.toBeDefined();
+  });
+
+  it('reads gpa back as a number, not a string', async () => {
+    const [user] = await db
+      .insert(users)
+      .values({ email: 'gpa-test@example.com', fullName: 'Test' })
+      .returning();
+    const [edu] = await db
+      .insert(userEducation)
+      .values({ userId: user!.id, school: 'UNH', degree: 'bachelor', gpa: 3.75 })
+      .returning();
+    expect(edu!.gpa).toBe(3.75);
   });
 });
