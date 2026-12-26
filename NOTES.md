@@ -35,7 +35,10 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 
 - LLM interface is one `generate({ system, prompt, json, temperature })` call returning text; alternative: chat messages + tool calls; enough for drafting and parsing now, extend when Claude lands.
 - Ollama is called over its HTTP API with fetch; alternative: the `ollama` npm package; no extra dependency.
-- Default model `qwen3:4b` (Q34); overridable with OLLAMA_MODEL.
+- Default model `qwen3:4b` (Q34); overridable with OLLAMA_MODEL. Requests send `think: false` so qwen3 skips its reasoning pass (slow on 8GB).
+- Every Ollama call has a timeout (OLLAMA_TIMEOUT_MS, default 120 s) covering the whole request; alternative: no timeout; a stuck model would hang Apply.
+- `rescore` queue ({ searchProfileId }): Core sends it when a profile is saved, the Fetch Service works it.
+- Approving in mode A re-sends `apply` with the same applicationId; Apply resumes that attempt rather than creating a new row.
 - Blob keys are validated (no `..`, no absolute paths) and writes go to a temp file then rename; alternative: trust callers; keys may later include user input like filenames.
 - Schedules use `SCHEDULE_TZ`, defaulting to the machine's zone (Joey's change from ET).
 - Queue payloads are Zod-checked on send and again on receive; pg-boss sits behind a small `JobQueue` interface (Q9).

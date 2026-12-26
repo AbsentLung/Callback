@@ -5,6 +5,9 @@ export const queuePayloads = {
   // No searchProfileId means fetch for every profile (the 6-hourly run).
   fetch: z.object({ searchProfileId: idSchema.optional() }),
   dailyPick: z.object({}),
+  // Core sends this when a search profile is saved; the Fetch Service works it.
+  rescore: z.object({ searchProfileId: idSchema }),
+  // Approving in mode A re-sends apply with the same applicationId, so Apply resumes that attempt.
   apply: z.object({ applicationId: idSchema }),
 };
 

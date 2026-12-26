@@ -28,5 +28,7 @@ describe('pg-boss queue', () => {
 
   it('refuses a bad payload before it reaches the queue', async () => {
     await expect(queue.send('apply', { applicationId: -1 })).rejects.toThrow();
+    // Cast on purpose: the type stops this at compile time, the schema at run time.
+    await expect(queue.send('rescore', {} as QueuePayload<'rescore'>)).rejects.toThrow();
   });
 });

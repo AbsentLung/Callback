@@ -18,6 +18,7 @@ const envSchema = z.object({
   DATABASE_URL: z.url(),
   OLLAMA_URL: z.url().default('http://127.0.0.1:11434'),
   OLLAMA_MODEL: z.string().min(1).default('qwen3:4b'),
+  OLLAMA_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
   STORAGE_DIR: z.string().min(1).default(defaultStorageDir),
   SCHEDULE_TZ: z.string().refine(isTimeZone, 'Unknown time zone').default(machineTimeZone),
 });
@@ -25,7 +26,7 @@ const envSchema = z.object({
 export type Config = {
   corePort: number;
   databaseUrl: string;
-  ollama: { baseUrl: string; model: string };
+  ollama: { baseUrl: string; model: string; timeoutMs: number };
   storageDir: string;
   scheduleTimeZone: string;
 };
@@ -35,7 +36,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     corePort: e.CORE_PORT,
     databaseUrl: e.DATABASE_URL,
-    ollama: { baseUrl: e.OLLAMA_URL, model: e.OLLAMA_MODEL },
+    ollama: { baseUrl: e.OLLAMA_URL, model: e.OLLAMA_MODEL, timeoutMs: e.OLLAMA_TIMEOUT_MS },
     storageDir: e.STORAGE_DIR,
     scheduleTimeZone: e.SCHEDULE_TZ,
   };
