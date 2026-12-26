@@ -28,7 +28,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Enum value lists live in @callback/shared and the Drizzle pgEnums are built from them; alternative: duplicate them; one source of truth for API and DB.
 - API responses expose `hasResume` / `hasCoverLetter`, not storage keys; alternative: return the keys; keys stay a server detail.
 - Dates are `YYYY-MM-DD` strings and timestamps ISO strings with offset in API bodies.
-- `POST /matches/:id/apply` takes an optional mode (falls back to users.defaultMode); `POST /applications/:id/approve` carries the final, possibly edited answers.
+- `POST /matches/:id/apply` takes an optional mode (falls back to users.defaultMode); `POST /applications/:id/approve` carries the final, possibly edited answers, each with `saveToBank`.
 - Draft answers carry `source` (answerBank | llm) and `confidence` (high | medium | low) per Q40.
 - Assumption: `GET /me/resume` and `/applications/:id/resume` return the file itself, so they have no Zod body; multipart uploads are validated in the route, not here.
 - Split the original PR 3 into API schemas (PR 4) and interfaces (PR 5) to stay under ~500 lines.
@@ -37,6 +37,6 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
 - docker-compose runs Postgres only; the three services get added once they do real work (CLAUDE.md says compose runs all of them).
 - docs/diagrams/2-data-model.png is not re-rendered: render.mjs needs puppeteer, Excalidraw fonts and a Linux Chrome path not set up here. d2.mjs is current.
-- PATCH /matches mentions a vote "reason", but d2 has no column for it; not stored yet.
+- PATCH /matches: the vote "reason" is dropped; votes are just +1 / -1 (reviewer decision).
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.

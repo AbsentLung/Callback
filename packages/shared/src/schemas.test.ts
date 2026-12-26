@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addUserSkillSchema, applyResultSchema, cursorQuerySchema, exclusionsSchema, patchMatchSchema,
+  addUserSkillSchema, applyResultSchema, approveApplicationSchema, cursorQuerySchema, exclusionsSchema, patchMatchSchema,
   patchMeSchema, userQuestionsSchema,
 } from './index.js';
 
@@ -18,10 +18,17 @@ describe('API schemas', () => {
   });
 
   it('only lets the user vote +1/-1 and set saved or skipped', () => {
-    expect(patchMatchSchema.safeParse({ vote: -1, reason: 'Adtech' }).success).toBe(true);
+    expect(patchMatchSchema.safeParse({ vote: -1 }).success).toBe(true);
     expect(patchMatchSchema.safeParse({ vote: 2 }).success).toBe(false);
     expect(patchMatchSchema.safeParse({ state: 'applied' }).success).toBe(false);
-    expect(patchMatchSchema.safeParse({ reason: 'no vote' }).success).toBe(false);
+    expect(patchMatchSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('needs saveToBank on every approved answer', () => {
+    const answer = { question: 'Why us?', answer: 'I use your app daily.' };
+    expect(approveApplicationSchema.safeParse({ answers: [{ ...answer, saveToBank: true }] }).success)
+      .toBe(true);
+    expect(approveApplicationSchema.safeParse({ answers: [answer] }).success).toBe(false);
   });
 
   it('requires a handoff reason when Apply hands off', () => {
