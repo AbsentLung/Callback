@@ -58,17 +58,19 @@ export const matches = pgTable(
   },
   (t) => [
     uniqueIndex().on(t.searchProfileId, t.jobId),
+    // "Not interested" skips a job across all of a user's profiles.
+    index().on(t.jobId),
     index().on(t.searchProfileId, t.state, t.score),
     check('matches_vote_check', sql`${t.vote} in (-1, 1)`),
   ],
 );
 
-// Job fields are a snapshot of the posting as it looked when applied.
+// One row per attempt (a retry is a new row). Job fields are a snapshot of the posting.
 export const applications = pgTable(
   'applications',
   {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
-    matchId: integer().notNull().unique().references(() => matches.id),
+    matchId: integer().notNull().references(() => matches.id),
     mode: applyModeEnum().notNull(),
     handoff: handoffEnum(),
     resumeKey: text().notNull(),
@@ -83,7 +85,7 @@ export const applications = pgTable(
     location: text(),
     summary: text(),
   },
-  (t) => [index().on(t.appliedAt)],
+  (t) => [index().on(t.matchId), index().on(t.appliedAt)],
 );
 
 export const applicationAnswers = pgTable('application_answers', {

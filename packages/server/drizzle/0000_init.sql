@@ -215,8 +215,7 @@ CREATE TABLE "applications" (
 	"salaryMin" integer,
 	"salaryMax" integer,
 	"location" text,
-	"summary" text,
-	CONSTRAINT "applications_matchId_unique" UNIQUE("matchId")
+	"summary" text
 );
 --> statement-breakpoint
 CREATE TABLE "job_locations" (
@@ -295,10 +294,12 @@ CREATE INDEX "location_ancestors_descendantId_index" ON "location_ancestors" USI
 CREATE INDEX "locations_parentId_index" ON "locations" USING btree ("parentId");--> statement-breakpoint
 CREATE INDEX "user_answers_userId_index" ON "user_answers" USING btree ("userId");--> statement-breakpoint
 CREATE INDEX "user_answers_question_trgm_idx" ON "user_answers" USING gin ("question" gin_trgm_ops);--> statement-breakpoint
+CREATE INDEX "applications_matchId_index" ON "applications" USING btree ("matchId");--> statement-breakpoint
 CREATE INDEX "applications_appliedAt_index" ON "applications" USING btree ("appliedAt");--> statement-breakpoint
 CREATE INDEX "job_locations_locationId_index" ON "job_locations" USING btree ("locationId");--> statement-breakpoint
 CREATE UNIQUE INDEX "jobs_sourceId_externalId_index" ON "jobs" USING btree ("sourceId","externalId");--> statement-breakpoint
 CREATE INDEX "jobs_companyId_index" ON "jobs" USING btree ("companyId");--> statement-breakpoint
 CREATE INDEX "jobs_lastSeen_index" ON "jobs" USING btree ("lastSeen");--> statement-breakpoint
 CREATE UNIQUE INDEX "matches_searchProfileId_jobId_index" ON "matches" USING btree ("searchProfileId","jobId");--> statement-breakpoint
+CREATE INDEX "matches_jobId_index" ON "matches" USING btree ("jobId");--> statement-breakpoint
 CREATE INDEX "matches_searchProfileId_state_score_index" ON "matches" USING btree ("searchProfileId","state","score");
