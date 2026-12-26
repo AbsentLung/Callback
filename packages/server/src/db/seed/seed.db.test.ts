@@ -1,4 +1,4 @@
-import { count, eq } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from '../client.js';
 import { locationAncestors, locations, sources, users } from '../schema/index.js';
@@ -21,7 +21,11 @@ async function ancestorNamesOf(name: string): Promise<string[]> {
 }
 
 describe('seed', () => {
-  beforeAll(() => seed(db));
+  beforeAll(async () => {
+    // Other DB test files may leave users behind; the seed only creates one into an empty table.
+    await db.execute(sql`truncate users cascade`);
+    await seed(db);
+  });
   afterAll(() => pool.end());
 
   it('creates the owner user', async () => {
@@ -53,6 +57,13 @@ describe('seed', () => {
     expect(names).toContain('SoHo');
     expect(names).toContain('San Francisco');
     expect(names).not.toContain('Berlin');
+  });
+
+  it('does not add a user after the seeded one changes email', async () => {
+    await db.update(users).set({ email: 'real@example.com' }).where(eq(users.email, seedUser.email));
+    await seed(db);
+    expect(await db.select().from(users).where(eq(users.email, seedUser.email))).toHaveLength(0);
+    await db.update(users).set({ email: seedUser.email }).where(eq(users.email, 'real@example.com'));
   });
 
   it('can run again without adding rows', async () => {
