@@ -50,6 +50,10 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Ashby: only the base `Salary` component counts (equity, bonus, commission ignored); unlisted jobs are dropped.
 - Source fixtures are trimmed real responses (GitLab and Airbnb on Greenhouse, Palantir and an empty Spotify board on Lever, Ramp and Linear on Ashby, recorded 2026-12-23); like migrations, they're left out of the ~500-line PR budget.
 - Approved by Joey (2026-12-23): `company_boards` + `user_watch_companies`; `jobs.level`, `jobs.minYears`, `jobs.titleKey` with index (companyId, titleKey); no job_skills table, skills matched against posting text at scoring time; nullable `matches.pickedAt` for the daily pick.
+- Pay is stored annual: year ×1, month ×12, biweekly ×26, week ×52, day ×260, hour ×2080 (Q24); amounts outside 10k–5M a year are dropped as misreads; alternative: keep whatever parses; a wrong salary is worse than none (no-salary jobs just sort last).
+- Salary from description text only counts as a range, or a single amount with a period ("$10,000/month"), and needs a currency symbol or code; "$" alone means USD; alternative: accept any money figure; avoids reading deal sizes or revenue as pay.
+- `jobLevels` enum (intern, junior, mid, senior, staff, principal, manager, director, executive, unknown) detected from the title only; "lead" counts as senior, plain "Manager" titles (Product, Account) stay unknown; alternative: ask the LLM; free and predictable, and unknown is never guessed.
+- `minYears` = the largest "N+ years" minimum in the text (1–20), skipping "years old/ago"; alternative: the first match; postings list skill-specific years below the overall bar.
 - Approved by Joey: "Not interested" skips the job on all the user's profiles; the ranker creates new matches for an already-skipped job as skipped, and rescoring never un-skips.
 
 ## Stubs and limitations
@@ -65,3 +69,4 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Greenhouse's jobs endpoint has no work setup, employment type or structured pay; normalize infers them from the text.
 - Assumption: duplicate jobs (duplicateOf set) get no matches, so a skip on the primary covers its copies.
 - Fetch tests run against their own database (`TEST_DATABASE_URL=…/callback_fetch_test` on 5433) so they don't wipe other worktrees' `callback_test`; vitest doesn't read .env, so pass it on the command line.
+- Salary parsing handles $, £ and € symbols plus a trailing 3-letter code; other symbols (¥, ₹, R$) are not parsed yet.
