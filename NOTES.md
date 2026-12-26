@@ -5,7 +5,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 ## Decisions
 - TypeScript ~6.0.3 everywhere; TS 7 is out; typescript-eslint and the Expo template don't support 7 yet.
 - Workspace packages are consumed as TS source (no build step), run with tsx; alternative: compile each package; simpler now, but Docker images will need tsx too.
-- `npm run dev` runs Core and Expo web with plain `&`; alternative: add `concurrently`; no new dependency, but the two outputs interleave.
+- `npm run dev` runs Core and Expo web with `&` plus a trap that kills the whole group on Ctrl-C or when either exits; alternative: add `concurrently`; no new dependency, but the two outputs interleave.
 - Docker Postgres maps to host port 5433; alternative: 5432; avoids clashing with a native Postgres (Joey's Mac runs one).
 - Diagram tooling under docs/ is not linted; alternative: lint it too; it's throwaway generator code.
 - Removed the Expo template's LICENSE and .claude plugin settings, kept its AGENTS.md; alternative: keep them all; the license was Expo's, and the plugin is Joey's call.
@@ -16,9 +16,10 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - user_questions are plain typed columns relying on FileVault, approved by Joey; alternative: per-field AES-GCM bytea; keeps DB types, weaker at-rest protection until v3.
 - Enum values (plan, autopilot, workSetup incl. `unknown`, location kind, match state, degree, EEO) chosen by me in the plan and approved with it.
 - FKs from history tables (applications→matches, matches→jobs) are RESTRICT; alternative: cascade; deleting a search profile that has applications fails until we pick soft-delete or detach.
-- `applications.matchId` is unique (per d2 indexes), so one application row per match; a retry reuses that row.
+- `applications.matchId` is a plain index, not unique: every attempt is its own row, a retry gets a new one (reviewer fix; d2 said unique).
+- `matches.jobId` is indexed so "Not interested" can skip a job across all profiles.
 - `applications.resumeKey` is NOT NULL: an apply can't start without a resume.
-- Seed is idempotent via find-or-create / ON CONFLICT DO NOTHING; alternative: truncate and reload; keeps user data intact on reruns.
+- Seed is idempotent via find-or-create / ON CONFLICT DO NOTHING, and only creates the user when the users table is empty; alternative: truncate and reload; keeps user data intact on reruns.
 - Seed user is `joey@example.com`; real email is set later via PATCH /me, so no personal details sit in git.
 - The auth stub picks the lowest users.id at Core startup; Core refuses to start if nothing is seeded.
 - DB tests use a separate `callback_test` database, dropped and re-migrated at every `npm test`; `npm test` therefore needs `docker compose up -d db`.
@@ -27,7 +28,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Enum value lists live in @callback/shared and the Drizzle pgEnums are built from them; alternative: duplicate them; one source of truth for API and DB.
 - API responses expose `hasResume` / `hasCoverLetter`, not storage keys; alternative: return the keys; keys stay a server detail.
 - Dates are `YYYY-MM-DD` strings and timestamps ISO strings with offset in API bodies.
-- `POST /matches/:id/apply` takes an optional mode (falls back to users.defaultMode); `POST /applications/:id/approve` carries the final, possibly edited answers.
+- `POST /matches/:id/apply` takes an optional mode (falls back to users.defaultMode); `POST /applications/:id/approve` carries the final, possibly edited answers, each with `saveToBank`.
 - Draft answers carry `source` (answerBank | llm) and `confidence` (high | medium | low) per Q40.
 - Assumption: `GET /me/resume` and `/applications/:id/resume` return the file itself, so they have no Zod body; multipart uploads are validated in the route, not here.
 - Split the original PR 3 into API schemas (PR 4) and interfaces (PR 5) to stay under ~500 lines.
@@ -47,6 +48,6 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Field-level encryption of `user_questions` is deferred to v3; v1 relies on FileVault (Joey, 2026-12-23).
 - The Ollama provider is tested only against a mocked fetch; no Ollama server was running when it was written.
 - Fetch and Apply entry points don't start pg-boss workers yet; only the queue setup exists.
-- PATCH /matches mentions a vote "reason", but d2 has no column for it; not stored yet.
+- PATCH /matches: the vote "reason" is dropped; votes are just +1 / -1 (reviewer decision).
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.

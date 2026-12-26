@@ -37,7 +37,6 @@ export const matchDetailSchema = matchSchema.extend({
 export const patchMatchSchema = z
   .object({
     vote: z.union([z.literal(1), z.literal(-1)]).nullable(),
-    reason: z.string().trim().max(500),
     state: z.enum(['saved', 'skipped']),
   })
   .partial()

@@ -27,9 +27,11 @@ export const applicationDetailSchema = applicationListItemSchema.extend({
 });
 export type ApplicationDetail = z.infer<typeof applicationDetailSchema>;
 
-// Review mode: the user may edit drafts before approving.
+// Review mode: the user may edit drafts before approving, and choose which go into the answer bank.
 export const approveApplicationSchema = z.object({
-  answers: z.array(z.object({ question: z.string(), answer: z.string().max(10000) })),
+  answers: z.array(
+    z.object({ question: z.string(), answer: z.string().max(10000), saveToBank: z.boolean() }),
+  ),
 });
 
 export const confidenceSchema = z.enum(['high', 'medium', 'low']);

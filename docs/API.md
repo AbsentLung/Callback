@@ -50,7 +50,7 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 |---|---|---|
 | GET | /search-profiles/:id/matches?state=&cursor= | Ranked matches with job + company |
 | GET | /matches/:id | One match with full job details |
-| PATCH | /matches/:id | Vote (+1 / -1) with optional reason, or state (skipped, saved) |
+| PATCH | /matches/:id | Vote (+1 / -1), or state (skipped, saved) |
 | POST | /matches/:id/not-interested | Skip this job in all your search profiles |
 
 ## Applications
@@ -61,7 +61,7 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 | GET | /applications/:id | Detail: job as applied, answers, resume |
 | GET | /applications/:id/events | SSE: live progress from Apply |
 | PUT | /applications/:id/cover-letter | Upload a cover letter for this application (multipart), sets coverLetterKey |
-| POST | /applications/:id/approve | Review mode: approve drafted answers, let Apply submit |
+| POST | /applications/:id/approve | Review mode: approve drafted answers (each with saveToBank), let Apply submit |
 | POST | /applications/:id/cancel | Stop a queued or running apply |
 | GET | /applications/:id/resume | Download the resume that was sent |
 

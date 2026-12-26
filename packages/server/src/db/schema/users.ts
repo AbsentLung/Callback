@@ -71,7 +71,8 @@ export const userEducation = pgTable('user_education', {
   fieldOfStudy: text(),
   startDate: date(),
   endDate: date(),
-  gpa: numeric({ precision: 3, scale: 2 }),
+  // Postgres returns numeric as a string; mode 'number' converts it on read.
+  gpa: numeric({ precision: 3, scale: 2, mode: 'number' }),
 });
 
 export const userAnswers = pgTable(

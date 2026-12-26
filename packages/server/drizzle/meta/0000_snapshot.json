@@ -1,5 +1,5 @@
 {
-  "id": "3b17db98-d1fe-4ca2-a6ef-136a7be17dff",
+  "id": "d370140b-6880-4099-8adc-f0f23fc0a424",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1765,6 +1765,21 @@
         }
       },
       "indexes": {
+        "applications_matchId_index": {
+          "name": "applications_matchId_index",
+          "columns": [
+            {
+              "expression": "matchId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "applications_appliedAt_index": {
           "name": "applications_appliedAt_index",
           "columns": [
@@ -1797,15 +1812,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "applications_matchId_unique": {
-          "name": "applications_matchId_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "matchId"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2187,6 +2194,21 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "matches_jobId_index": {
+          "name": "matches_jobId_index",
+          "columns": [
+            {
+              "expression": "jobId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
