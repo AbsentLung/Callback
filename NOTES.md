@@ -52,6 +52,9 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Fake ATS is a Fastify app in src/apply/fakeAts with in-memory sessions; form bodies parsed with Node's `Request.formData()`; alternative: @fastify/multipart + @fastify/formbody; no new dependency.
 - Fake ATS variants: standard, captcha, login, unsupported (a required custom listbox); its CAPTCHA widget is a stand-in a human clicks, Apply never touches it.
 - Vitest loads `.env` (process.loadEnvFile) when it exists, so a worktree can set TEST_DATABASE_URL (this one: `callback_apply_test`); the Fetch branch adds the same, and whoever merges second drops their copy (Joey).
+- Apply reads forms from the DOM (labels, `for`, aria-labelledby, fieldset legend) with no per-ATS adapters yet; alternative: Greenhouse/Lever/Ashby-specific readers first; one generic path tested on the fake ATS, adapters can come when real forms break it.
+- Screen change is detected by heading + field names (a "fingerprint"), not URL or navigation events; alternative: wait for navigation; also works for single-page forms, but two screens with the same heading and fields would look the same.
+- In-page reader is sent to Playwright as source text with a no-op `__name`; alternative: plain function; tsx's keepNames breaks a plain function in the browser (verified).
 
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
@@ -63,3 +66,4 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - PATCH /matches: the vote "reason" is dropped; votes are just +1 / -1 (reviewer decision).
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.
+- Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
