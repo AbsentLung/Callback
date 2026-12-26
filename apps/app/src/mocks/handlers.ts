@@ -1,13 +1,29 @@
-import type { ApplicationsPage } from '@callback/shared';
+import {
+  applyRequestSchema,
+  patchMatchSchema,
+  type ApplicationsPage,
+  type Match,
+  type MatchesPage,
+} from '@callback/shared';
 import { http, HttpResponse } from 'msw/http';
 import { API_URL } from '../api/client';
-import { applications } from './fixtures';
+import { db } from './db';
+
+function toMatch({ searchProfileId: _p, summary: _s, ...m }: (typeof db.matches)[number]): Match {
+  return m;
+}
+
+function findMatch(id: string | readonly string[] | undefined) {
+  return db.matches.find((m) => m.id === Number(id));
+}
+
+const notFound = () => HttpResponse.json({ message: 'Not found' }, { status: 404 });
 
 export const handlers = [
   http.get(`${API_URL}/applications`, ({ request }) => {
     const tab = new URL(request.url).searchParams.get('tab') ?? 'applied';
-    const needsYou = applications.filter((a) => a.appliedAt === null);
-    const applied = applications
+    const needsYou = db.applications.filter((a) => a.appliedAt === null);
+    const applied = db.applications
       .filter((a) => a.appliedAt !== null)
       .sort((a, b) => (b.appliedAt ?? '').localeCompare(a.appliedAt ?? ''));
     const body: ApplicationsPage = {
@@ -16,5 +32,63 @@ export const handlers = [
       counts: { needsYou: needsYou.length, applied: applied.length },
     };
     return HttpResponse.json(body);
+  }),
+
+  http.get(`${API_URL}/search-profiles`, () =>
+    HttpResponse.json({ items: db.searchProfiles, nextCursor: null }),
+  ),
+
+  http.post(`${API_URL}/search-profiles/:id/refresh`, () => new HttpResponse(null, { status: 202 })),
+
+  http.get(`${API_URL}/search-profiles/:id/matches`, ({ params, request }) => {
+    const state = new URL(request.url).searchParams.get('state') ?? 'new';
+    const mine = db.matches.filter((m) => m.searchProfileId === Number(params.id));
+    const count = (s: Match['state']) => mine.filter((m) => m.state === s).length;
+    const body: MatchesPage = {
+      items: mine.filter((m) => m.state === state).sort((a, b) => b.score - a.score).map(toMatch),
+      nextCursor: null,
+      counts: { new: count('new'), saved: count('saved'), skipped: count('skipped'), applied: count('applied') },
+    };
+    return HttpResponse.json(body);
+  }),
+
+  http.get(`${API_URL}/matches/:id`, ({ params }) => {
+    const m = findMatch(params.id);
+    if (!m) return notFound();
+    return HttpResponse.json({ ...toMatch(m), job: { ...m.job, summary: m.summary } });
+  }),
+
+  http.patch(`${API_URL}/matches/:id`, async ({ params, request }) => {
+    const m = findMatch(params.id);
+    if (!m) return notFound();
+    const body = patchMatchSchema.safeParse(await request.json());
+    if (!body.success) return HttpResponse.json({ message: body.error.message }, { status: 400 });
+    if (body.data.vote !== undefined) m.vote = body.data.vote;
+    if (body.data.state) m.state = body.data.state;
+    return HttpResponse.json(toMatch(m));
+  }),
+
+  http.post(`${API_URL}/matches/:id/apply`, async ({ params, request }) => {
+    const m = findMatch(params.id);
+    if (!m) return notFound();
+    const company = m.job.company.name;
+    if (db.cappedCompanies.includes(company)) {
+      return HttpResponse.json(
+        { message: `${company}: 3 of 3 applications in the last 90 days` },
+        { status: 409 },
+      );
+    }
+    const { mode } = applyRequestSchema.parse(await request.json());
+    const application = {
+      id: db.applications.length + 1,
+      title: m.job.title,
+      companyName: company,
+      mode: mode ?? 'A',
+      handoff: null,
+      appliedAt: null,
+    };
+    db.applications.push(application);
+    m.state = 'applied';
+    return HttpResponse.json(application, { status: 201 });
   }),
 ];
