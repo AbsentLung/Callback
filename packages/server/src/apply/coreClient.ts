@@ -1,11 +1,12 @@
-import type { ApplyResult, DraftAnswersResponse, Id } from '@callback/shared';
+import type { ApplyResult, ApprovedAnswers, DraftAnswersResponse, Id } from '@callback/shared';
 
 export type DraftQuestion = { question: string; options?: string[] };
 export type DraftAnswer = DraftAnswersResponse['answers'][number];
 
-/** Apply's only way to reach Core: the three /internal/applications/:id routes. */
+/** Apply's only way to reach Core: the /internal/applications/:id routes. */
 export interface CoreClient {
   draftAnswers(applicationId: Id, questions: DraftQuestion[]): Promise<DraftAnswer[]>;
+  approvedAnswers(applicationId: Id): Promise<ApprovedAnswers>;
   progress(applicationId: Id, step: string, message: string): Promise<void>;
   result(applicationId: Id, result: ApplyResult): Promise<void>;
 }
@@ -15,6 +16,8 @@ export class MemoryCoreClient implements CoreClient {
   readonly drafted: DraftQuestion[][] = [];
   readonly events: { step: string; message: string }[] = [];
   readonly results: ApplyResult[] = [];
+  // What Core would have in application_answers; tests set it to stand in for an approval.
+  approved: ApprovedAnswers = { appliedAt: null, answers: [] };
 
   constructor(private readonly bank: ReadonlyMap<string, Omit<DraftAnswer, 'question'>>) {}
 
@@ -24,6 +27,10 @@ export class MemoryCoreClient implements CoreClient {
       question,
       ...(this.bank.get(question) ?? { answer: '', source: 'llm', confidence: 'low' }),
     }));
+  }
+
+  async approvedAnswers(_id: Id): Promise<ApprovedAnswers> {
+    return this.approved;
   }
 
   async progress(_id: Id, step: string, message: string): Promise<void> {
