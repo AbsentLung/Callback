@@ -47,6 +47,8 @@ export async function seed(db: Db): Promise<void> {
     await tx.insert(skills).values(byName(skillNames)).onConflictDoNothing();
     await tx.insert(companySizes).values(companySizeRows).onConflictDoNothing();
     await seedLocations(tx, locationTree, []);
-    await tx.insert(users).values(seedUser).onConflictDoNothing();
+    // Skip once any user exists: after Joey edits his email, a rerun must not add a second user.
+    const [anyUser] = await tx.select({ id: users.id }).from(users).limit(1);
+    if (!anyUser) await tx.insert(users).values(seedUser);
   });
 }
