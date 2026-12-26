@@ -45,6 +45,14 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Queue payloads are Zod-checked on send and again on receive; pg-boss sits behind a small `JobQueue` interface (Q9).
 - Every process that creates the queue upserts the schedules; alternative: only the Fetch Service does it; idempotent, so simpler.
 
+- App UI built against MSW mocks (Joey); handlers follow docs/API.md under `http://127.0.0.1:4000/api/v1`; alternative: wait for Core routes; screens progress in parallel, and turning MSW off later is the only switch.
+- App deps approved by Joey: msw, expo-router (+ its required peers expo-linking, expo-constants, react-native-safe-area-context, react-native-screens), @tanstack/react-query, Jest via jest-expo + @testing-library/react-native.
+- App tests run with Jest (jest-expo), not Vitest; root `npm test` runs Vitest then the app's Jest; alternative: Vitest for RN; RN/Expo modules need jest-expo's transforms and mocks.
+- Top bar combines both wireframes (Matches, Applications, Needs you, settings); profile picker and Refresh sit in the matches screen's toolbar; alternative: put them in the global bar; they only apply to matches.
+- Metro gets a small resolver that maps `./x.js` to `x.ts` for workspace packages; alternative: drop `.js` from shared imports; server packages keep NodeNext-style imports.
+- Jest: custom environment keeps Node's fetch (Expo replaces it with a stubbed native fetch) and fake timers leave nextTick/setImmediate/queueMicrotask real, because renderRouter enables fake timers and MSW needs those queues.
+- Tests live outside src/app: Expo Router treats every file there as a route.
+
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
 - docker-compose runs Postgres only; the three services get added once they do real work (CLAUDE.md says compose runs all of them).
@@ -54,4 +62,6 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Fetch and Apply entry points don't start pg-boss workers yet; only the queue setup exists.
 - PATCH /matches: the vote "reason" is dropped; votes are just +1 / -1 (reviewer decision).
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
-- No app tests yet; Vitest covers packages/* only.
+- App UI runs only against MSW mocks; no screen has talked to the real Core yet. Core will also need CORS for the Expo web origin.
+- MSW mock list endpoints ignore `cursor`/`limit` and always return `nextCursor: null`.
+- Settings, matches and applications routes are placeholders until their screen PRs land.
