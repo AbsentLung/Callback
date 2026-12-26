@@ -32,6 +32,10 @@ const single = new RegExp(
   'i',
 );
 
+// Pay is introduced by one of these; benefits ("HRA up to $10,000 per year") are not.
+const payWords = /salary|\bpay\b|compensation|wage|\brate\b|\bbase\b|earnings|\bote\b|\brange\b/i;
+const introducedAsPay = (text: string, at: number) => payWords.test(text.slice(Math.max(0, at - 80), at));
+
 function toNumber(digits: string, k: string | undefined): number {
   // "114.000" and "114,000" are both thousands; "52.50" is a decimal.
   const n = /[,.]\d{3}$/.test(digits) ? Number(digits.replace(/[,.]/g, '')) : Number(digits);
@@ -59,13 +63,13 @@ export function parseSalaryText(text: string): AnnualPay | null {
   for (const m of text.matchAll(range)) {
     const [whole, sym1, n1, k1, sym2, n2, k2, code] = m;
     const sym = sym1 ?? sym2;
-    if (!sym && !code) continue;
+    if ((!sym && !code) || !introducedAsPay(text, m.index)) continue;
     const context = text.slice(Math.max(0, m.index - 40), m.index + whole.length + 20);
     const pay = scaled(toNumber(n1!, k1 ?? k2), toNumber(n2!, k2), intervalFromText(context), code ?? symbols[sym!] ?? null);
     if (pay) return pay;
   }
   const s = text.match(single);
-  if (!s) return null;
+  if (!s || !introducedAsPay(text, s.index!)) return null;
   const n = toNumber(s[2]!, s[3]);
   return scaled(n, n, intervalFromText(s[4]!), symbols[s[1]!] ?? null);
 }

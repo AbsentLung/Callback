@@ -26,6 +26,7 @@ describe('parseSalaryText (phrasings from recorded postings)', () => {
     ['Target Base Salary £92K – £126K • Offers Equity', { min: 92000, max: 126000, currency: 'GBP' }],
     ['Mexico Monthly Pay Range $147,000 — $183,000 MXN Reasonable', { min: 1764000, max: 2196000, currency: 'MXN' }],
     ['Currency: USD Pay Rate: $4500 biweekly Equal Employment', { min: 117000, max: 117000, currency: 'USD' }],
+    ['The salary range for this position is estimated to be $10,000/month.', { min: 120000, max: 120000, currency: 'USD' }],
     ['Pay: $55 - $70 per hour', { min: 114400, max: 145600, currency: 'USD' }],
   ])('%s', (text, expected) => {
     expect(parseSalaryText(text)).toEqual(expected);
@@ -35,5 +36,7 @@ describe('parseSalaryText (phrasings from recorded postings)', () => {
     expect(parseSalaryText('close first orders worth at least $100,000 in annual contract value')).toBeNull();
     expect(parseSalaryText('3-5 years of experience, 2024-2025 roadmap')).toBeNull();
     expect(parseSalaryText('No salary here.')).toBeNull();
+    expect(parseSalaryText('Fertility HRA (up to $10,000 per year)')).toBeNull();
+    expect(parseSalaryText('Relocation support of $10,000 - $20,000 USD')).toBeNull();
   });
 });
