@@ -69,6 +69,9 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Mode A approved pass matches approved answers to questions by exact label text; a question not in the approved list is drafted (so Core records it) and sent back to review.
 - A mode A job for an application that already has appliedAt does nothing and sends no result (outcome `alreadySubmitted`, internal to Apply); alternative: report failed; a duplicate job must not change a submitted application.
 - Modes A and C share one walker with nobody at the browser (`autoWalk`): login wall / unsupported field = handoff, CAPTCHA = handoff `login` before Next or Submit, never clicked.
+- Mode C bar (Q40): `answeredOnly` takes only answer-bank drafts; `confident` also takes generated drafts labelled high or medium, never low; alternative: confident = high only; Q40 labels story-based drafts medium, so high-only would make `confident` the same as `answeredOnly`.
+- Mode C leaves optional questions blank when their draft is below the bar; a required one below the bar = handoff `newQuestions`.
+- `ApplyContext.autopilot` unset falls back to `answeredOnly` (the stricter bar); the worker will pass the user's setting.
 
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
@@ -81,5 +84,4 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
-- `runApply` returns failed "Mode C is not built yet" until that PR lands.
 - Apply has no cancel support yet (POST /applications/:id/cancel); it comes with the worker.
