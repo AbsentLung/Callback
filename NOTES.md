@@ -44,6 +44,12 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Queue payloads are Zod-checked on send and again on receive; pg-boss sits behind a small `JobQueue` interface (Q9).
 - Every process that creates the queue upserts the schedules; alternative: only the Fetch Service does it; idempotent, so simpler.
 
+- Core handlers parse bodies with the shared Zod schemas by hand and one error handler maps ZodError to 400; alternative: fastify-type-provider-zod; no new dependency, but no Fastify-level schema/OpenAPI yet.
+- Unexpected (5xx) errors return a generic message and are logged; Fastify's own 4xx keep their message.
+- DB route tests use `createTestApp()`, which truncates every public table and reseeds before each file; alternative: transactions rolled back per test; simpler, and each test sees real commits.
+- Each worktree runs its own Postgres via `DB_PORT` (core-api uses 5435) and sets `TEST_DATABASE_URL`, because the test setup drops `callback_test` and would clobber another worktree's run on a shared port.
+- Joey's answers (2026-12-23): votes are only +1/-1 (no reason); not-interested sets every match for that job to skipped across the user's profiles; the company cap counts only submitted applications and also blocks an apply while another attempt at that company is queued or running; saving a search profile only enqueues a rescore (fetch owns the ranker).
+
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
 - docker-compose runs Postgres only; the three services get added once they do real work (CLAUDE.md says compose runs all of them).
