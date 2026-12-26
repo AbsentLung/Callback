@@ -44,6 +44,14 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Queue payloads are Zod-checked on send and again on receive; pg-boss sits behind a small `JobQueue` interface (Q9).
 - Every process that creates the queue upserts the schedules; alternative: only the Fetch Service does it; idempotent, so simpler.
 
+- Fetch sources return a common `SourcePosting` (fields mapped, nothing inferred); salary from text, annualizing, level, years and location ids happen in normalize; alternative: each source normalizes fully; one place for the shared rules, sources stay thin.
+- Each posting is Zod-checked on its own and bad ones are skipped and counted; alternative: fail the whole board; one odd posting doesn't hide a company's other jobs.
+- Polite HTTP: at least 1.5 s between requests to the same host, 30 s timeout, generic user agent; alternative: a rate-limit library; no dependency, and ATS boards are one request each.
+- Ashby: only the base `Salary` component counts (equity, bonus, commission ignored); unlisted jobs are dropped.
+- Source fixtures are trimmed real responses (GitLab and Airbnb on Greenhouse, Palantir and an empty Spotify board on Lever, Ramp and Linear on Ashby, recorded 2026-12-23); like migrations, they're left out of the ~500-line PR budget.
+- Approved by Joey (2026-12-23): `company_boards` + `user_watch_companies`; `jobs.level`, `jobs.minYears`, `jobs.titleKey` with index (companyId, titleKey); no job_skills table, skills matched against posting text at scoring time; nullable `matches.pickedAt` for the daily pick.
+- Approved by Joey: "Not interested" skips the job on all the user's profiles; the ranker creates new matches for an already-skipped job as skipped, and rescoring never un-skips.
+
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
 - docker-compose runs Postgres only; the three services get added once they do real work (CLAUDE.md says compose runs all of them).
@@ -54,3 +62,6 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - PATCH /matches: the vote "reason" is dropped; votes are just +1 / -1 (reviewer decision).
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.
+- Greenhouse's jobs endpoint has no work setup, employment type or structured pay; normalize infers them from the text.
+- Assumption: duplicate jobs (duplicateOf set) get no matches, so a skip on the primary covers its copies.
+- Local dev: this worktree's Postgres runs on 5434 (foundation's uses 5433); `testDb.ts` defaults to 5433, so run tests with TEST_DATABASE_URL pointing at your own container.
