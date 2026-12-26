@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import type { Page } from 'playwright';
+import { MemoryCoreClient } from './coreClient.js';
+import { type ApplyContext, runApply } from './engine.js';
+import type { Variant } from './fakeAts/forms.js';
+import { useFakeAts } from './fakeAts/testHarness.js';
+
+const { h } = useFakeAts();
+
+const fullBank: [string, string][] = [
+  ['First name', 'Joey'],
+  ['Last name', 'B'],
+  ['Email', 'joey@example.com'],
+  ['Why do you want to work here?', 'I have used your product for two years.'],
+  ['Years of professional experience', '6-9'],
+  ['Are you authorized to work in the US?', 'Yes'],
+  ['I agree to the privacy policy', 'Yes'],
+];
+
+function core(bank = fullBank): MemoryCoreClient {
+  return new MemoryCoreClient(new Map(bank.map(([q, answer]) => [q, { answer, source: 'answerBank', confidence: 'high' }])));
+}
+
+async function start(variant: Variant, c: MemoryCoreClient, over: Partial<ApplyContext> = {}) {
+  const page = await h.browser.newPage();
+  await page.goto(h.ats.applyUrl(variant));
+  const run = runApply({
+    applicationId: 1, mode: 'B', page, core: c, resumePath: h.resumePath,
+    dryRun: true, humanWaitMs: 20_000, ...over,
+  });
+  return { page, run };
+}
+
+/** Waits until the engine asks the user to act, as the person watching the browser would. */
+async function yourTurn(c: MemoryCoreClient, count = 1): Promise<void> {
+  await expect.poll(() => c.events.filter((e) => e.step === 'yourTurn').length, { timeout: 15_000 }).toBe(count);
+}
+
+async function closeAll(page: Page) {
+  if (!page.isClosed()) await page.close();
+}
+
+describe('mode B', () => {
+  it('fills every screen and stops before Submit in dry run', async () => {
+    const before = h.ats.submissions.length;
+    const c = core();
+    const { page, run } = await start('standard', c);
+    expect(await run).toEqual({ outcome: 'dryRun' });
+    expect(h.ats.submissions.length).toBe(before);
+    expect(c.results).toEqual([]);
+    expect(c.events.map((e) => e.step)).toEqual(['filled', 'filled', 'filled', 'dryRun']);
+    expect(c.drafted[1]).toContainEqual({ question: 'Years of professional experience', options: ['0-2', '3-5', '6-9', '10+'] });
+    await closeAll(page);
+  });
+
+  it('with dry run off, waits on the last screen for the user to click Submit', async () => {
+    const before = h.ats.submissions.length;
+    const c = core();
+    const { page, run } = await start('standard', c, { dryRun: false });
+    await yourTurn(c);
+    expect(h.ats.submissions.length).toBe(before);
+    await page.getByRole('button', { name: 'Submit application' }).click();
+    expect(await run).toMatchObject({ outcome: 'submitted' });
+    expect(h.ats.submissions.length).toBe(before + 1);
+    expect(c.results).toEqual([expect.objectContaining({ outcome: 'submitted' })]);
+    await closeAll(page);
+  });
+
+  it('asks the user for a required answer it does not have, then carries on', async () => {
+    const c = core(fullBank.filter(([q]) => q !== 'Why do you want to work here?'));
+    const { page, run } = await start('standard', c);
+    await yourTurn(c);
+    expect(c.events.at(-1)?.message).toContain('Why do you want to work here?');
+    await page.getByLabel('Why do you want to work here?').fill('Typed by me.');
+    await page.getByRole('button', { name: 'Next' }).click();
+    expect(await run).toEqual({ outcome: 'dryRun' });
+    await closeAll(page);
+  });
+
+  it('hands an unsupported control to the user', async () => {
+    const c = core();
+    const { page, run } = await start('unsupported', c);
+    await yourTurn(c);
+    await page.getByRole('option', { name: 'In 2 weeks' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    expect(await run).toEqual({ outcome: 'dryRun' });
+    await closeAll(page);
+  });
+
+  it('hands off to login when nobody signs in in time', async () => {
+    const c = core();
+    const { page, run } = await start('login', c, { humanWaitMs: 500 });
+    expect(await run).toEqual({ outcome: 'handoff', handoff: 'login' });
+    expect(c.results).toEqual([{ outcome: 'handoff', handoff: 'login' }]);
+    await closeAll(page);
+  });
+
+  it('waits on a CAPTCHA screen without touching it when dry run is off', async () => {
+    const before = h.ats.submissions.length;
+    const c = core();
+    const { page, run } = await start('captcha', c, { dryRun: false, humanWaitMs: 1_000 });
+    await yourTurn(c);
+    expect(c.events.at(-1)?.message).toContain('CAPTCHA');
+    expect(await run).toEqual({ outcome: 'handoff', handoff: 'login' });
+    expect(h.ats.submissions.length).toBe(before);
+    await closeAll(page);
+  });
+
+  it('fails cleanly when the user closes the window', async () => {
+    const c = core(fullBank.filter(([q]) => q !== 'Email'));
+    const { page, run } = await start('standard', c);
+    await yourTurn(c);
+    await page.close();
+    expect(await run).toEqual({ outcome: 'failed', error: 'The browser window was closed' });
+  });
+});

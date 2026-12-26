@@ -55,6 +55,15 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Apply reads forms from the DOM (labels, `for`, aria-labelledby, fieldset legend) with no per-ATS adapters yet; alternative: Greenhouse/Lever/Ashby-specific readers first; one generic path tested on the fake ATS, adapters can come when real forms break it.
 - Screen change is detected by heading + field names (a "fingerprint"), not URL or navigation events; alternative: wait for navigation; also works for single-page forms, but two screens with the same heading and fields would look the same.
 - In-page reader is sent to Playwright as source text with a no-op `__name`; alternative: plain function; tsx's keepNames breaks a plain function in the browser (verified).
+- Apply reaches Core only through a `CoreClient` interface (draftAnswers, progress, result); tests use `MemoryCoreClient`; the HTTP client comes with the worker.
+- Added optional `options` to the draft-answers request; alternative: Apply maps free-text drafts onto options itself; Core can't draft a valid select/radio answer without the choices.
+- Exported `ApplyMode` and `Handoff` types from @callback/shared next to their schemas.
+- `APPLY_DRY_RUN` defaults to true and only the exact value `false` turns it off; anything else fails config validation.
+- Dry run returns outcome `dryRun` and sends Core progress only, no result; alternative: a `dryRun` result outcome; the application stays unfinished (appliedAt null, no handoff), which is what it is.
+- Mode B waits for the user (sign-in, CAPTCHA, unsupported field, unanswered required field, final Submit) up to `APPLY_HUMAN_WAIT_MINUTES` (default 30), then hands off; closing the window = failed.
+- A CAPTCHA that isn't cleared is handoff `login` (Joey); alternative: add `captcha` to the enum; both mean a person has to finish it in the browser, so no schema change.
+- Mode B never fills a sign-in form (no passwords are stored); the user signs in.
+- "Submitted" means the screen after Submit has no form fields, no blocker and no errors; alternative: per-ATS confirmation checks; generic, could misread an odd confirmation page.
 
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
@@ -67,3 +76,5 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
+- `runApply` returns failed "Mode A/C is not built yet" until those PRs land.
+- Apply has no cancel support yet (POST /applications/:id/cancel); it comes with the worker.

@@ -17,6 +17,7 @@ export const locationKinds = [
   'region', 'country', 'state', 'metro', 'city', 'borough', 'neighborhood',
 ] as const;
 export const matchStates = ['new', 'saved', 'skipped', 'applied'] as const;
+// login also covers CAPTCHAs: both mean a person has to finish this in the browser.
 export const handoffs = ['login', 'newQuestions', 'unsupported'] as const;
 
 export const planSchema = z.enum(plans);
@@ -31,3 +32,6 @@ export const workSetupSchema = z.enum(workSetups);
 export const locationKindSchema = z.enum(locationKinds);
 export const matchStateSchema = z.enum(matchStates);
 export const handoffSchema = z.enum(handoffs);
+
+export type ApplyMode = z.infer<typeof applyModeSchema>;
+export type Handoff = z.infer<typeof handoffSchema>;
