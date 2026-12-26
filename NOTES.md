@@ -44,6 +44,15 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Queue payloads are Zod-checked on send and again on receive; pg-boss sits behind a small `JobQueue` interface (Q9).
 - Every process that creates the queue upserts the schedules; alternative: only the Fetch Service does it; idempotent, so simpler.
 
+- Apply mode A walks the form filling drafts (required fields block Next), records every question, stops before Submit; after approval it walks again with the approved answers (Joey); alternative: read all screens up front; impossible on real multi-step forms.
+- Mode B with dry run off stops on the final screen for Joey to click Submit; modes A (after approval) and C submit themselves (Joey).
+- POST /applications/:id/approve enqueues an `apply.resume` pg-boss job (Joey); alternative: Apply polls Core; no polling loop.
+- Company cap is checked only by Core at enqueue time (Joey); alternative: internal cap route re-checked by Apply; small race if two applies are queued at once.
+- Playwright is a runtime dependency of @callback/server (Apply drives Chromium in production); browsers come from `npx playwright install chromium`.
+- Fake ATS is a Fastify app in src/apply/fakeAts with in-memory sessions; form bodies parsed with Node's `Request.formData()`; alternative: @fastify/multipart + @fastify/formbody; no new dependency.
+- Fake ATS variants: standard, captcha, login, unsupported (a required custom listbox); its CAPTCHA widget is a stand-in a human clicks, Apply never touches it.
+- Vitest loads `.env` (process.loadEnvFile) when it exists, so a worktree can set TEST_DATABASE_URL (this one: `callback_apply_test`); the Fetch branch adds the same, and whoever merges second drops their copy (Joey).
+
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
 - docker-compose runs Postgres only; the three services get added once they do real work (CLAUDE.md says compose runs all of them).
