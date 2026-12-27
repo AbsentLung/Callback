@@ -84,6 +84,8 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Resume text sent to the model is capped at 8,000 chars (~2k tokens) so prompt + JSON reply fit Ollama's default 4k context; alternative: raise num_ctx in the provider; that's a foundation-owned change and costs RAM on an 8GB Mac.
 - Resume parse validates each skill, job and school on its own and drops only the bad ones, returning `dropped: n` (Joey); a malformed basics field (bad email/URL) is set to null and not counted in `dropped`; only a non-JSON or non-object reply is a 502. Empty strings become null first because small models write "" for unknowns.
 - LLM failures (down, timeout) are 502; unreadable or text-less files are 422.
+- Picklist search (skills, companies, locations) is a case-insensitive substring match, prefix matches first, then shorter names, capped at 25; `%` and `_` match literally; alternative: trigram or full-text search; enough for picklists of this size.
+- Picklists live in the jobs module (core/jobs); locations return `path` from location_ancestors (depth > 0, nearest first), loaded in one extra query.
 
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
