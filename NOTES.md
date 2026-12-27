@@ -59,6 +59,8 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - The (companyId, titleKey) index replaces the plain (companyId) index; alternative: keep both; the composite serves companyId lookups too.
 - `company_boards` PK is (sourceId, boardToken) with an index on companyId; it's global, not per user, because a board is a fact about the company. `user_watch_companies` (userId, companyId) is the per-user part (Q16) and cascades when the user goes.
 - vitest.config.ts loads .env with process.loadEnvFile when the file exists (Joey's fix), so TEST_DATABASE_URL comes from .env; variables already set in the shell still win.
+- Rescore (the `rescore` job) scores one profile against open, primary (duplicateOf null) jobs at the companies its user watches, in one transaction: upsert matches on (searchProfileId, jobId) changing only `score`, so state, vote, fitNote and pickedAt are never touched; a new match starts `skipped` when the job is skipped on another of the user's profiles, and rescoring never un-skips; untouched matches (state new, no vote) whose open job no longer passes are deleted; matches on closed jobs are kept.
+- The Fetch Service entry point works both `fetch` and `rescore`; a fetch queues a rescore per affected profile, and Core queues one when a profile is saved.
 - Ranker (Q21) is a pure `scoreJob(job, profileContext)`: dealbreakers first (excluded company, source or company size; work setup not allowed; employment type not allowed, unknown counting as full-time; USD pay whose top is below the floor; an excluded keyword or skill as a whole word in title or description; a resolved place outside every profile place), then a 0–100 score = skills 35 + title 20 + level 15 + years 10 + location 10 + recency 10.
 - Parts: skills = share of the skills the posting mentions that the user has; title = best share of a profile title's words found in the job's titleKey; level = 1 for a wanted level, 0.5 one step away; years = 1 if the user has enough, 0.5 if up to 2 short; location = 1 inside (or a wider area holding) a profile place; recency = 1 up to 3 days old, fading to 0 at 30 (postedAt, else firstSeen). Anything the job or profile doesn't say scores 0.5, so missing data neither helps nor sinks a job; alternative: score unknowns 0; most postings lack years or a resolvable place today.
 - Salary isn't a score part: below the floor is a dealbreaker, and no-salary jobs sort last (Q24) in the feed and the daily pick; alternative: penalize no salary in the score; keeps the score about fit.
@@ -99,7 +101,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - LLM failures (down, timeout) are 502; unreadable or text-less files are 422.
 
 ## Stubs and limitations
-- The Apply entry point is still a stub; the Fetch entry point runs the `fetch` worker (rescore and dailyPick workers come with the ranker).
+- The Apply entry point is still a stub; the Fetch entry point runs the `fetch` worker (rescore too; dailyPick comes next).
 - docker-compose runs Postgres only; the three services get added once they do real work (CLAUDE.md says compose runs all of them).
 - docs/diagrams/2-data-model.png is not re-rendered: render.mjs needs puppeteer, Excalidraw fonts and a Linux Chrome path not set up here. d2.mjs is current.
 - Field-level encryption of `user_questions` is deferred to v3; v1 relies on FileVault (Joey, 2026-12-23).
@@ -127,3 +129,4 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Only USD pay is checked against the salary floor (no currency conversion); a GBP or EUR posting is never excluded for pay.
 - `sp_exc_markets` can't be applied yet: companies have no market column.
 - Jobs whose place doesn't resolve can't be excluded by location, so with today's small tree many out-of-area jobs still get matches (scored neutral on location).
+- Rescore passes the kept job ids in one NOT IN list, so a single profile with more than ~65k candidate jobs would hit Postgres' parameter cap.
