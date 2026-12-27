@@ -1,4 +1,5 @@
-import type { ApplicationDetail, ApplicationDraft, Location, Match, Me, SearchProfileListItem } from '@callback/shared';
+import type { ApplicationDetail, ApplicationDraft, Location, Match, Me, SearchProfileView } from '@callback/shared';
+import { manhattan, nyc, us, williamsburg } from './picklists';
 
 // Stored fields only; handlers derive unansweredDrafts and capUsed like Core would.
 export type MockApplication = Omit<ApplicationDetail, 'drafts' | 'unansweredDrafts' | 'capUsed'> & {
@@ -8,9 +9,7 @@ export type MockDraft = ApplicationDraft & { applicationId: number };
 
 type MockMatch = Match & { searchProfileId: number; summary: string };
 
-const manhattan: Location = { id: 10, name: 'Manhattan', kind: 'borough', path: ['New York City', 'New York', 'United States'] };
-const nyc: Location = { id: 11, name: 'New York City', kind: 'city', path: ['New York', 'United States'] };
-const us: Location = { id: 1, name: 'US', kind: 'country', path: [] };
+const noExclusions: SearchProfileView['exclusions'] = { keywords: [], companies: [], skills: [], markets: [], companySizes: [], sources: [] };
 
 let nextId = 100;
 let nextDraftId = 1;
@@ -88,6 +87,16 @@ export function draftsFor(applicationId: number, company: string): MockDraft[] {
   return rows.map((row) => ({ ...row, id: nextDraftId++, applicationId }));
 }
 
+// Typed return, so seeded values widen to the full SearchProfileView types.
+function searchProfiles(): SearchProfileView[] {
+  return [
+    { id: 1, name: 'Senior SWE', salaryFloor: 180_000, salaryCeiling: null, remoteOk: true, hybridOk: true, onsiteOk: false, fullTimeOk: true, partTimeOk: false, contractOk: false, internOk: false,
+      jobTitles: ['Senior Software Engineer', 'Staff Backend Engineer'], locations: [manhattan, williamsburg, us], exclusions: { ...noExclusions, markets: [{ id: 1, name: 'Crypto' }], companies: [{ id: 1, name: 'Meta' }] } },
+    { id: 2, name: 'Staff, remote', salaryFloor: 210_000, salaryCeiling: null, remoteOk: true, hybridOk: false, onsiteOk: false, fullTimeOk: true, partTimeOk: false, contractOk: false, internOk: false,
+      jobTitles: ['Staff Engineer'], locations: [us], exclusions: noExclusions },
+  ];
+}
+
 function seed() {
   return {
     me: {
@@ -95,10 +104,7 @@ function seed() {
       linkedinUrl: null, githubUrl: null, companyCapMax: 3, companyCapDays: 90, defaultMode: 'A',
       autopilot: 'answeredOnly', skipCoverLetter: false, plan: 'owner', hasResume: true,
     } satisfies Me,
-    searchProfiles: [
-      { id: 1, name: 'Senior SWE', salaryFloor: 180_000, salaryCeiling: null, remoteOk: true, hybridOk: true, onsiteOk: false, fullTimeOk: true, partTimeOk: false, contractOk: false, internOk: false, locations: [manhattan, us] },
-      { id: 2, name: 'Staff, remote', salaryFloor: 210_000, salaryCeiling: null, remoteOk: true, hybridOk: false, onsiteOk: false, fullTimeOk: true, partTimeOk: false, contractOk: false, internOk: false, locations: [us] },
-    ] satisfies SearchProfileListItem[],
+    searchProfiles: searchProfiles(),
     matches: [
       match(1, 'Ramp', 'Senior Backend Engineer', 92, { salary: [190_000, 240_000], daysAgo: 2, fitNote: 'Node + Postgres payments team; queues like your Textline work' }),
       match(1, 'Hex', 'Staff Engineer', 88, { where: us, remote: true, workSetup: 'remote', salary: [210_000, 260_000], fitNote: 'TypeScript backend on a data product, small team' }),
