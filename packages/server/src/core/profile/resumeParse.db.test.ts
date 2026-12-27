@@ -55,7 +55,7 @@ describe('POST /me/resume/parse', () => {
     await uploadFixture('resume.docx', 'application/octet-stream');
     const res = await parse();
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual(modelReply);
+    expect(res.json()).toEqual({ ...modelReply, dropped: 0, truncated: false });
     expect(llm.requests[0]).toMatchObject({ json: true, temperature: 0 });
     expect(llm.requests[0]!.prompt).toContain('Acme Corp, Senior Engineer');
 
