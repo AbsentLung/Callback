@@ -1,8 +1,10 @@
 import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
-// Lets each worktree set its own TEST_DATABASE_URL in .env, so test runs don't wipe each other.
-if (existsSync('.env')) process.loadEnvFile('.env');
+// Load .env so TEST_DATABASE_URL (and the rest) apply without passing them by hand.
+const envFile = fileURLToPath(new URL('.env', import.meta.url));
+if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 export default defineConfig({
   test: {

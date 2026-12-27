@@ -48,7 +48,7 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 ## Matches (jobs found for you)
 | Method | Path | What it does |
 |---|---|---|
-| GET | /search-profiles/:id/matches?state=&cursor= | Ranked matches with job + company |
+| GET | /search-profiles/:id/matches?state=&cursor= | Ranked matches with job + company, plus `counts` { new, saved, skipped, applied } for the whole profile |
 | GET | /matches/:id | One match with full job details |
 | PATCH | /matches/:id | Vote (+1 / -1), or state (skipped, saved) |
 | POST | /matches/:id/not-interested | Skip this job in all your search profiles |
@@ -57,7 +57,7 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 | Method | Path | What it does |
 |---|---|---|
 | POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C) |
-| GET | /applications?cursor= | List (title, company, appliedAt) |
+| GET | /applications?tab=needsYou\|applied&cursor= | List (title, company, appliedAt). `needsYou` = not yet submitted (appliedAt null); `applied` (default) = submitted, newest first. Response has `counts` { needsYou, applied } across all tabs |
 | GET | /applications/:id | Detail: job as applied, answers, resume |
 | GET | /applications/:id/events | SSE: live progress from Apply |
 | PUT | /applications/:id/cover-letter | Upload a cover letter for this application (multipart), sets coverLetterKey |
