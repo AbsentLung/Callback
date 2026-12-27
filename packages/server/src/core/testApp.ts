@@ -53,6 +53,9 @@ export function recordingQueue(): RecordingQueue {
       sent.push({ name, data });
     },
     async work() {},
+    async cancel() {
+      return 0;
+    },
     async stop() {},
   };
 }
