@@ -52,6 +52,18 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Fake ATS is a Fastify app in src/apply/fakeAts with in-memory sessions; form bodies parsed with Node's `Request.formData()`; alternative: @fastify/multipart + @fastify/formbody; no new dependency.
 - Fake ATS variants: standard, captcha, login, unsupported (a required custom listbox); its CAPTCHA widget is a stand-in a human clicks, Apply never touches it.
 - Vitest loads `.env` (process.loadEnvFile) when it exists, so a worktree can set TEST_DATABASE_URL (this one: `callback_apply_test`); the Fetch branch adds the same, and whoever merges second drops their copy (Joey).
+- Core handlers parse bodies with the shared Zod schemas by hand and one error handler maps ZodError to 400; alternative: fastify-type-provider-zod; no new dependency, but no Fastify-level schema/OpenAPI yet.
+- Unexpected (5xx) errors return a generic message and are logged; Fastify's own 4xx keep their message; Postgres unique violations (23505) become 409 `Already exists`.
+- DB route tests use `createTestApp()`, which truncates every public table and reseeds before each file; alternative: transactions rolled back per test; simpler, and each test sees real commits.
+- Worktrees share the one Postgres on 5433 but each gets its own test database via `TEST_DATABASE_URL` (core-api uses `callback_core_test`), because test setup drops its database; alternative: a Postgres per worktree; one container, no port juggling. `npm test` doesn't read .env, so export it in the shell.
+- Joey's answers (2026-12-23): votes are only +1/-1 (no reason); not-interested sets every match for that job to skipped across the user's profiles; the company cap counts only submitted applications and also blocks an apply while another attempt at that company is queued or running; saving a search profile only enqueues a rescore (fetch owns the ranker).
+- POST /me/skills by name reuses an existing skill case-insensitively, else creates it; alternative: exact-name match; avoids "typescript" vs "TypeScript" duplicates in the shared picklist.
+- POST /me/skills for a skill you already have updates its years (201 either way); alternative: 409; simpler for the resume-confirm flow.
+- GET /me/questions returns all nulls before the first PUT; alternative: 404; the client always gets the same shape.
+- Added `@fastify/multipart` (approved by Joey) for resume and cover-letter uploads; 10 MB limit, one file per request.
+- Uploads are PDF or DOCX, decided by the file's magic bytes (a DOCX zip also needs a .docx name or DOCX mimetype); alternative: trust the client mimetype; a renamed .txt can't get in.
+- Each resume upload gets a new key (`resumes/<userId>/<uuid>.<ext>`); the old blob is deleted only if no application row points at it; alternative: overwrite one key per user; applications keep the exact file they sent.
+- Resume parse (POST /me/resume/parse) is split into its own PR because it needs a PDF/DOCX text-extraction library, not yet approved.
 
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
@@ -63,3 +75,6 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - PATCH /matches: the vote "reason" is dropped; votes are just +1 / -1 (reviewer decision).
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.
+- Work history and education don't check endDate >= startDate (the shared schemas don't either).
+- The original upload filename isn't stored (no column); downloads are named `resume.pdf` / `resume.docx`.
+- If the DB update fails after a resume upload, the new blob is left orphaned on disk.
