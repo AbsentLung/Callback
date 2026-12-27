@@ -21,6 +21,7 @@ export const jobLevels = [
 ] as const;
 export const employmentTypes = ['fullTime', 'partTime', 'contract', 'intern', 'unknown'] as const;
 export const matchStates = ['new', 'saved', 'skipped', 'applied'] as const;
+// login also covers CAPTCHAs: both mean a person has to finish this in the browser.
 export const handoffs = ['login', 'newQuestions', 'unsupported'] as const;
 
 export const planSchema = z.enum(plans);
@@ -37,3 +38,6 @@ export const jobLevelSchema = z.enum(jobLevels);
 export const employmentTypeSchema = z.enum(employmentTypes);
 export const matchStateSchema = z.enum(matchStates);
 export const handoffSchema = z.enum(handoffs);
+
+export type ApplyMode = z.infer<typeof applyModeSchema>;
+export type Handoff = z.infer<typeof handoffSchema>;
