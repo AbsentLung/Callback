@@ -6,7 +6,7 @@ import {
   type approveApplicationSchema,
   type PatchApplicationDraft,
 } from '@callback/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api } from './client';
 
@@ -14,6 +14,24 @@ export function useApplications(tab: ApplicationTab) {
   return useQuery({
     queryKey: ['applications', tab],
     queryFn: () => api(`/applications?tab=${tab}`, applicationsPageSchema),
+  });
+}
+
+export const applicationsPageSize = 25;
+
+export function useApplicationList(tab: ApplicationTab, q: string) {
+  const search = q.trim();
+  return useInfiniteQuery({
+    queryKey: ['applications', 'list', tab, search],
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ tab, limit: String(applicationsPageSize) });
+      if (search) params.set('q', search);
+      if (pageParam) params.set('cursor', pageParam);
+      return api(`/applications?${params}`, applicationsPageSchema);
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    placeholderData: keepPreviousData,
   });
 }
 

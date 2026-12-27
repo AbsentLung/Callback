@@ -1,6 +1,89 @@
-import { Text } from 'react-native';
+import { applicationTabs, applicationTabSchema, type ApplicationTab } from '@callback/shared';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { FlatList, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useApplicationList } from '../api/applications';
+import { ApplicationDetailPane } from '../components/ApplicationDetailPane';
+import { ApplicationRow } from '../components/ApplicationRow';
+import { Button } from '../components/Button';
+import { Tabs } from '../components/Tabs';
+import { colors } from '../theme';
 
-// Placeholder until this screen's PR lands.
+const tabLabels: Record<ApplicationTab, string> = { needsYou: 'Needs you', applied: 'Applied' };
+const twoPaneMinWidth = 900;
+
 export default function ApplicationsScreen() {
-  return <Text>Applications</Text>;
+  const wide = useWindowDimensions().width >= twoPaneMinWidth;
+  // The tab lives in the URL so the top bar's "Needs you" link can open it.
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const tab = applicationTabSchema.catch('applied').parse(params.tab);
+  const [q, setQ] = useState('');
+  const list = useApplicationList(tab, q);
+  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const counts = list.data?.pages[0]?.counts;
+  const [chosenId, setChosenId] = useState<number>();
+  const selected = items.find((a) => a.id === chosenId) ?? (wide ? items[0] : undefined);
+
+  if (!wide && selected) {
+    return (
+      <View style={styles.screen}>
+        <Button label="← Back to applications" onPress={() => setChosenId(undefined)} />
+        <ApplicationDetailPane key={selected.id} applicationId={selected.id} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.toolbar}>
+        <Tabs
+          tabs={applicationTabs.map((key) => ({ key, label: tabLabels[key], count: counts?.[key] }))}
+          active={tab}
+          onChange={(next) => router.setParams({ tab: next })}
+        />
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder="🔍 Search company or title"
+          placeholderTextColor={colors.muted}
+          accessibilityLabel="Search company or title"
+          style={styles.search}
+        />
+      </View>
+
+      {list.error && <Text style={styles.error}>Couldn’t load applications: {list.error.message}</Text>}
+
+      <View style={styles.panes}>
+        <FlatList
+          style={styles.list}
+          accessibilityLabel="Applications"
+          data={items}
+          keyExtractor={(a) => String(a.id)}
+          ItemSeparatorComponent={Separator}
+          renderItem={({ item }) => (
+            <ApplicationRow application={item} selected={wide && item.id === selected?.id} onSelect={() => setChosenId(item.id)} />
+          )}
+          onEndReached={() => {
+            if (list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage();
+          }}
+          onEndReachedThreshold={0.5}
+          ListEmptyComponent={list.data ? <Text style={styles.muted}>{q.trim() ? 'No matches.' : 'Nothing here yet.'}</Text> : undefined}
+        />
+        {wide && selected && <ApplicationDetailPane key={selected.id} applicationId={selected.id} />}
+      </View>
+    </View>
+  );
 }
+
+const Separator = () => <View style={styles.separator} />;
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, padding: 24, gap: 20 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 24, flexWrap: 'wrap' },
+  search: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, minWidth: 260, fontSize: 15 },
+  panes: { flex: 1, flexDirection: 'row', gap: 24 },
+  list: { flex: 1, maxWidth: 760 },
+  separator: { height: 16 },
+  muted: { color: colors.muted },
+  error: { color: '#c92a2a' },
+});

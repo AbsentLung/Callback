@@ -60,7 +60,7 @@ export function application(
   mode: MockApplication['mode'],
   handoff: MockApplication['handoff'],
   appliedAt: string | null,
-  job: Partial<Pick<MockApplication, 'matchId' | 'url' | 'workSetup' | 'salaryMin' | 'salaryMax' | 'location' | 'summary'>> = {},
+  job: Partial<Pick<MockApplication, 'matchId' | 'url' | 'workSetup' | 'salaryMin' | 'salaryMax' | 'location' | 'summary' | 'answers'>> = {},
 ): MockApplication {
   return {
     id, companyName, title, mode, handoff, appliedAt,
@@ -116,10 +116,18 @@ function seed() {
       match(2, 'Figma', 'Staff Engineer', 90, { where: us, remote: true, workSetup: 'remote', salary: [230_000, 280_000] }),
     ],
     applications: [
-      application(1, 'Ramp', 'Senior Backend Engineer', 'A', null, '2026-12-22T14:14:00Z'),
-      application(2, 'Hex', 'Staff Engineer', 'B', null, '2026-12-21T16:02:00Z'),
+      application(1, 'Ramp', 'Senior Backend Engineer', 'A', null, '2026-12-22T14:14:00Z', {
+        answers: [
+          { id: 1, question: 'Authorized to work in the US?', answer: 'Yes' },
+          { id: 2, question: 'Desired salary', answer: '$200,000' },
+          { id: 3, question: 'Why Ramp?', answer: "I like that Ramp's product saves finance teams real hours." },
+          { id: 4, question: 'A system you designed end to end', answer: 'At Textline I led the Instagram DM integration.' },
+          { id: 5, question: 'On-call one week per month?', answer: 'Yes' },
+        ],
+      }),
+      application(2, 'Hex', 'Staff Engineer', 'B', null, '2026-12-21T16:02:00Z', { location: 'Remote (US)', workSetup: 'remote', salaryMin: 210_000, salaryMax: 260_000 }),
       application(3, 'Plaid', 'Senior Software Engineer', 'C', null, '2026-12-20T11:40:00Z'),
-      application(4, 'Ramp', 'Staff Backend Engineer', 'A', null, '2026-12-18T09:30:00Z'),
+      application(4, 'Ramp', 'Staff Backend Engineer', 'A', null, '2026-12-18T09:30:00Z', { salaryMin: 230_000, salaryMax: 280_000 }),
       application(5, 'Acme', 'Software Engineer III', 'A', 'newQuestions', null),
       application(6, 'Linear', 'Backend Engineer', 'C', 'login', null),
     ],

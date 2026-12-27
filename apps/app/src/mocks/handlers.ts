@@ -1,4 +1,5 @@
 import {
+  applicationsQuerySchema,
   applyRequestSchema,
   approveApplicationSchema,
   patchApplicationDraftSchema,
@@ -47,14 +48,21 @@ export const handlers = [
   http.get(`${API_URL}/me`, () => HttpResponse.json(db.me)),
 
   http.get(`${API_URL}/applications`, ({ request }) => {
-    const tab = new URL(request.url).searchParams.get('tab') ?? 'applied';
-    const needsYou = db.applications.filter((a) => a.appliedAt === null);
+    const query = applicationsQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
+    const needsYou = db.applications.filter((a) => a.appliedAt === null && a.dismissedAt === null);
     const applied = db.applications
       .filter((a) => a.appliedAt !== null)
       .sort((a, b) => (b.appliedAt ?? '').localeCompare(a.appliedAt ?? ''));
+    const q = query.q?.toLowerCase();
+    const found = (query.tab === 'needsYou' ? needsYou : applied).filter(
+      (a) => !q || a.title.toLowerCase().includes(q) || a.companyName.toLowerCase().includes(q),
+    );
+    // Cursor is an offset in the mock; Core's is opaque.
+    const start = Number(query.cursor ?? 0);
+    const end = start + query.limit;
     const body: ApplicationsPage = {
-      items: (tab === 'needsYou' ? needsYou : applied).map(toListItem),
-      nextCursor: null,
+      items: found.slice(start, end).map(toListItem),
+      nextCursor: end < found.length ? String(end) : null,
       counts: { needsYou: needsYou.length, applied: applied.length },
     };
     return HttpResponse.json(body);

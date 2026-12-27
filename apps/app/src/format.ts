@@ -35,3 +35,17 @@ export function postedAgo(iso: string, now = Date.now()): string {
   if (days <= 0) return 'posted today';
   return `posted ${days}d ago`;
 }
+
+// "Dec 22" in the viewer's time zone.
+export function formatDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+// "Dec 22, 9:14 AM" in the viewer's time zone.
+export function formatDayTime(iso: string): string {
+  return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+export function placeAndSalary(location: string | null, min: number | null, max: number | null): string {
+  return [location ?? 'Location not listed', formatSalary(min, max) ?? 'No salary listed'].join(' · ');
+}

@@ -1,3 +1,4 @@
+import ApplicationsScreen from '../app/applications';
 import ApplyScreen from '../app/apply/[id]';
 import RootLayout from '../app/_layout';
 import Index from '../app/index';
@@ -11,6 +12,6 @@ export const appRoutes = {
   'matches/index': MatchesScreen,
   'matches/[id]': MatchScreen,
   'apply/[id]': ApplyScreen,
-  applications: () => null,
+  applications: ApplicationsScreen,
   settings: () => null,
 };
