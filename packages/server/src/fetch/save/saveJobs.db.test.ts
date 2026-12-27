@@ -65,6 +65,12 @@ describe('saveJobs', () => {
     expect(b).toMatchObject({ closedAt: null, lastSeen: at(4) });
   });
 
+  it('closes nothing when a board comes back empty', async () => {
+    expect(await save(ids.greenhouse, [], new Date(at(4).getTime() + 30 * 60_000))).toEqual({ inserted: 0, updated: 0, closed: 0 });
+    const open = (await jobsBySource(ids.greenhouse)).filter((j) => j.closedAt === null);
+    expect(open.map((j) => j.externalId)).toEqual(['a', 'b']);
+  });
+
   it('links a copy on another source to the career-page job seen first', async () => {
     await save(ids.lever, [job('lv-1')], at(5));
     const [primary] = await jobsBySource(ids.greenhouse);

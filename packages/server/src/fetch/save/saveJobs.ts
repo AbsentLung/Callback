@@ -101,7 +101,8 @@ export async function saveJobs(db: Db, input: SaveInput): Promise<SaveResult> {
   return db.transaction(async (tx) => {
     const saved = await upsertJobs(tx, input, list);
     await replaceLocations(tx, saved, byExternalId);
-    const closed = input.complete ? await closeMissing(tx, input) : [];
+    // An empty board is treated as a glitch (an empty 200), never as "every job closed".
+    const closed = input.complete && list.length > 0 ? await closeMissing(tx, input) : [];
     const touchedTitles = new Set([...list.map((j) => j.titleKey), ...closed.map((c) => c.titleKey)]);
     await dedupeTitles(tx, input.companyId, [...touchedTitles]);
     const inserted = saved.filter((s) => s.inserted).length;
