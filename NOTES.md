@@ -64,6 +64,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Keyboard shortcuts (J/K, S, A, ↑/↓) are web only and ignored while typing or with Cmd/Ctrl/Alt; A applies in the default mode, the menu is for other modes.
 - Apply ▾ marks the default mode from `GET /me` (`defaultMode`); card Apply and the A key send no mode, so Core uses the default.
 - Matches list is a FlatList with infinite scroll (`useInfiniteQuery`, 25 per page, next page on `onEndReached` via `nextCursor`), per the design (reviewer); tab counts come from the first page.
+- Apply review tags: unchanged answer-bank answer = "Saved answer" (no toggle, already in the bank); LLM draft = "Drafted · will save/not saved"; empty = "Needs you"; typed into an empty one = "Your answer"; changed draft = "Edited". All but Saved answer toggle `saveToBank`.
 - Core handlers parse bodies with the shared Zod schemas by hand and one error handler maps ZodError to 400; alternative: fastify-type-provider-zod; no new dependency, but no Fastify-level schema/OpenAPI yet.
 - Unexpected (5xx) errors return a generic message and are logged; Fastify's own 4xx keep their message; Postgres unique violations (23505) become 409 `Already exists`.
 - DB route tests use `createTestApp()`, which truncates every public table and reseeds before each file; alternative: transactions rolled back per test; simpler, and each test sees real commits.
@@ -88,7 +89,9 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - App UI runs only against MSW mocks; no screen has talked to the real Core yet. Core will also need CORS for the Expo web origin.
 - MSW mock list endpoints ignore `cursor`/`limit` and return `nextCursor: null`, except the matches list, whose mock cursor is a plain offset.
-- Settings, applications and apply/[id] routes are placeholders until their screen PRs land.
+- Settings and applications routes are placeholders until their screen PRs land.
+- Apply review: the resume row says "from your profile" (no filename is stored); the cover-letter row shows only whether one is attached. Upload needs a file picker (e.g. expo-document-picker), a new dependency not yet approved.
+- Apply review edits are local until the next PR adds Approve & submit / Save for later.
 - The detail pane has no Requirements section: jobs store one `summary`, not separate requirements.
 - The wireframe's grey "possible" card (e.g. location unclear) isn't shown: no API field says a match is uncertain.
 - Salaries are always shown with `$`; `jobs.currency` is ignored for now.

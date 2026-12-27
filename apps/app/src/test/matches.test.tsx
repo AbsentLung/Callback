@@ -55,7 +55,7 @@ it('switches tabs and search profiles', async () => {
 it('applying opens the apply screen for the new application', async () => {
   const router = await openFeed();
   await fireEvent.press(screen.getByLabelText(`Apply to ${ramp}`));
-  await screen.findByText('Apply 7');
+  await screen.findByRole('header', { name: /Apply · Ramp · Senior Backend Engineer/ });
   expect(router.getPathname()).toBe('/apply/7');
 });
 

@@ -1,5 +1,7 @@
 import {
   applyRequestSchema,
+  type ApplicationDetail,
+  type ApplicationListItem,
   patchMatchSchema,
   type ApplicationsPage,
   type Match,
@@ -7,7 +9,7 @@ import {
 } from '@callback/shared';
 import { http, HttpResponse } from 'msw/http';
 import { API_URL } from '../api/client';
-import { db } from './db';
+import { application, db, draftsFor, type MockApplication } from './db';
 
 function toMatch({ searchProfileId: _p, summary: _s, ...m }: (typeof db.matches)[number]): Match {
   return m;
@@ -15,6 +17,10 @@ function toMatch({ searchProfileId: _p, summary: _s, ...m }: (typeof db.matches)
 
 function findMatch(id: string | readonly string[] | undefined) {
   return db.matches.find((m) => m.id === Number(id));
+}
+
+function toListItem({ id, title, companyName, mode, handoff, appliedAt }: MockApplication): ApplicationListItem {
+  return { id, title, companyName, mode, handoff, appliedAt };
 }
 
 const notFound = () => HttpResponse.json({ error: 'Not found' }, { status: 404 });
@@ -29,11 +35,19 @@ export const handlers = [
       .filter((a) => a.appliedAt !== null)
       .sort((a, b) => (b.appliedAt ?? '').localeCompare(a.appliedAt ?? ''));
     const body: ApplicationsPage = {
-      items: tab === 'needsYou' ? needsYou : applied,
+      items: (tab === 'needsYou' ? needsYou : applied).map(toListItem),
       nextCursor: null,
       counts: { needsYou: needsYou.length, applied: applied.length },
     };
     return HttpResponse.json(body);
+  }),
+
+  http.get(`${API_URL}/applications/:id`, ({ params }) => {
+    const app = db.applications.find((a) => a.id === Number(params.id));
+    if (!app) return notFound();
+    const drafts = app.appliedAt === null ? db.drafts.filter((d) => d.applicationId === app.id) : [];
+    const detail: ApplicationDetail = { ...app, drafts: drafts.map(({ applicationId: _a, ...d }) => d) };
+    return HttpResponse.json(detail);
   }),
 
   http.get(`${API_URL}/search-profiles`, () =>
@@ -86,16 +100,18 @@ export const handlers = [
       );
     }
     const { mode } = applyRequestSchema.parse(await request.json());
-    const application = {
-      id: db.applications.length + 1,
-      title: m.job.title,
-      companyName: company,
-      mode: mode ?? 'A',
-      handoff: null,
-      appliedAt: null,
-    };
-    db.applications.push(application);
+    const created = application(db.applications.length + 1, company, m.job.title, mode ?? db.me.defaultMode, null, null, {
+      matchId: m.id,
+      url: m.job.url,
+      workSetup: m.job.workSetup,
+      salaryMin: m.job.salaryMin,
+      salaryMax: m.job.salaryMax,
+      location: m.job.locations[0]?.name ?? null,
+      summary: m.summary,
+    });
+    db.applications.push(created);
+    db.drafts.push(...draftsFor(created.id, company));
     m.state = 'applied';
-    return HttpResponse.json(application, { status: 201 });
+    return HttpResponse.json(toListItem(created), { status: 201 });
   }),
 ];
