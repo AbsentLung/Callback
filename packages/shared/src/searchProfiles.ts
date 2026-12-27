@@ -77,7 +77,7 @@ export type SearchProfileView = z.infer<typeof searchProfileViewSchema>;
 
 // PUT /search-profiles/:id: replaces the whole profile in one transaction and queues one rescore.
 export const putSearchProfileSchema = profileFields.extend({
-  titles: putJobTitlesSchema.shape.titles,
+  jobTitles: putJobTitlesSchema.shape.titles,
   locationIds: ids,
   exclusions: exclusionsSchema,
 });

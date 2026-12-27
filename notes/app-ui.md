@@ -3,7 +3,7 @@
 Decision log for the app (apps/app) and its shared contracts. One line each: decision; alternative; trade-off. Moved here from the root NOTES.md on 2026-12-27; add new entries here, not to NOTES.md.
 
 ## Decisions
-- Search profiles contract (Joey, 2026-12-27): `GET /search-profiles/:id` and `POST …/exclusions/parse` return exclusions as named lists (`namedExclusionsSchema`; sizes use their label, keywords stay strings); list items carry `locations`; `PUT /search-profiles/:id` saves the whole profile in one transaction with one rescore; per-list PUTs stay for now.
+- Search profiles contract (Joey, 2026-12-27): `GET /search-profiles/:id` and `POST …/exclusions/parse` return exclusions as named lists (`namedExclusionsSchema`; sizes use their label, keywords stay strings); list items carry `locations`; `PUT /search-profiles/:id` saves the whole profile in one transaction with one rescore, with `jobTitles` named as in the view (Joey); per-list PUTs stay for now (`PUT …/job-titles` keeps its `titles` body).
 - New schema names (`searchProfileViewSchema`, `searchProfileListItemSchema`) instead of reshaping `searchProfileDetailSchema` and `searchProfileSchema`, which Core's code returns today; changing them in place would break main's typecheck before Core switches. The old detail schema is marked for removal.
 - `GET /search-profiles` is an array (what Core returns), not a cursor page as the app's mock assumed.
 - List pages carry `counts` for every tab (matches: new/saved/skipped/applied per search profile; applications: needsYou/applied), and `GET /applications` takes `?tab=needsYou|applied` (default applied), approved by Joey; alternative: a separate counts endpoint; one request fills both the list and the tab labels.

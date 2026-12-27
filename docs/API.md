@@ -31,7 +31,7 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 |---|---|---|
 | GET / POST | /search-profiles | List (an array; each item carries `locations` in the detail's shape) / create (queues a fetch for the new profile) |
 | GET / PATCH / DELETE | /search-profiles/:id | Read (with children) / edit (saving queues a rescore; Fetch re-ranks) / delete (409 if it has applications) |
-| PUT | /search-profiles/:id | Save: replaces the whole profile (fields, `titles`, `locationIds`, `exclusions` as ids) in one transaction and queues one rescore; returns the detail |
+| PUT | /search-profiles/:id | Save: replaces the whole profile (fields, `jobTitles`, `locationIds`, `exclusions` as ids) in one transaction and queues one rescore; returns the detail |
 | PUT | /search-profiles/:id/job-titles | Replace sp_job_titles |
 | PUT | /search-profiles/:id/locations | Replace sp_locations (locationIds) |
 | PUT | /search-profiles/:id/exclusions | Replace all sp_exc_* lists in one call: keywords, companyIds, skillIds, marketIds, companySizeIds, sourceIds |
