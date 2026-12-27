@@ -17,7 +17,7 @@ function findMatch(id: string | readonly string[] | undefined) {
   return db.matches.find((m) => m.id === Number(id));
 }
 
-const notFound = () => HttpResponse.json({ message: 'Not found' }, { status: 404 });
+const notFound = () => HttpResponse.json({ error: 'Not found' }, { status: 404 });
 
 export const handlers = [
   http.get(`${API_URL}/applications`, ({ request }) => {
@@ -62,7 +62,7 @@ export const handlers = [
     const m = findMatch(params.id);
     if (!m) return notFound();
     const body = patchMatchSchema.safeParse(await request.json());
-    if (!body.success) return HttpResponse.json({ message: body.error.message }, { status: 400 });
+    if (!body.success) return HttpResponse.json({ error: 'Invalid request', issues: body.error.issues }, { status: 400 });
     if (body.data.vote !== undefined) m.vote = body.data.vote;
     if (body.data.state) m.state = body.data.state;
     return HttpResponse.json(toMatch(m));
@@ -74,7 +74,7 @@ export const handlers = [
     const company = m.job.company.name;
     if (db.cappedCompanies.includes(company)) {
       return HttpResponse.json(
-        { message: `${company}: 3 of 3 applications in the last 90 days` },
+        { error: `${company}: 3 of 3 applications in the last 90 days` },
         { status: 409 },
       );
     }
