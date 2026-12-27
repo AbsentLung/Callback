@@ -7,6 +7,7 @@ import { createDb, type Db } from '../db/client.js';
 import { seed } from '../db/seed/seed.js';
 import { assertTestDbName, testDatabaseUrl } from '../db/testDb.js';
 import type { LlmProvider } from '../llm/llm.js';
+import type { JobQueue, QueueName, QueuePayload } from '../queue/jobQueue.js';
 import type { BlobStorage } from '../storage/blobStorage.js';
 import { createLocalDiskStorage } from '../storage/localDisk.js';
 import { buildApp } from './app.js';
@@ -16,6 +17,7 @@ export type TestApp = {
   app: FastifyInstance;
   db: Db;
   storage: BlobStorage;
+  queue: RecordingQueue;
   userId: number;
   close: () => Promise<void>;
 };
@@ -40,17 +42,34 @@ export const noLlm: LlmProvider = {
   },
 };
 
+// Stands in for pg-boss: records what Core sent so tests can assert on it.
+export type RecordingQueue = JobQueue & { sent: { name: QueueName; data: unknown }[] };
+
+export function recordingQueue(): RecordingQueue {
+  const sent: { name: QueueName; data: unknown }[] = [];
+  return {
+    sent,
+    async send<N extends QueueName>(name: N, data: QueuePayload<N>) {
+      sent.push({ name, data });
+    },
+    async work() {},
+    async stop() {},
+  };
+}
+
 export async function createTestApp(opts: { llm?: LlmProvider } = {}): Promise<TestApp> {
   const { db, pool } = createDb(testDatabaseUrl);
   const userId = await resetDb(db);
   // Real local-disk storage in a throwaway folder, so uploads are exercised end to end.
   const blobDir = await mkdtemp(path.join(tmpdir(), 'callback-blobs-'));
   const storage = createLocalDiskStorage(blobDir);
-  const app = buildApp({ db, storage, llm: opts.llm ?? noLlm, userId });
+  const queue = recordingQueue();
+  const app = buildApp({ db, storage, llm: opts.llm ?? noLlm, queue, userId });
   return {
     app,
     db,
     storage,
+    queue,
     userId,
     close: async () => {
       await app.close();
