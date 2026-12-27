@@ -1,12 +1,23 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { createDb, type Db } from '../db/client.js';
 import { seed } from '../db/seed/seed.js';
 import { assertTestDbName, testDatabaseUrl } from '../db/testDb.js';
+import type { BlobStorage } from '../storage/blobStorage.js';
+import { createLocalDiskStorage } from '../storage/localDisk.js';
 import { buildApp } from './app.js';
 import { findSeededUserId } from './authStub.js';
 
-export type TestApp = { app: FastifyInstance; db: Db; userId: number; close: () => Promise<void> };
+export type TestApp = {
+  app: FastifyInstance;
+  db: Db;
+  storage: BlobStorage;
+  userId: number;
+  close: () => Promise<void>;
+};
 
 // Wipe every table and reseed, so each test starts from the same picklists and one user.
 export async function resetDb(db: Db): Promise<number> {
@@ -24,14 +35,19 @@ export async function resetDb(db: Db): Promise<number> {
 export async function createTestApp(): Promise<TestApp> {
   const { db, pool } = createDb(testDatabaseUrl);
   const userId = await resetDb(db);
-  const app = buildApp({ db, userId });
+  // Real local-disk storage in a throwaway folder, so uploads are exercised end to end.
+  const blobDir = await mkdtemp(path.join(tmpdir(), 'callback-blobs-'));
+  const storage = createLocalDiskStorage(blobDir);
+  const app = buildApp({ db, storage, userId });
   return {
     app,
     db,
+    storage,
     userId,
     close: async () => {
       await app.close();
       await pool.end();
+      await rm(blobDir, { recursive: true, force: true });
     },
   };
 }

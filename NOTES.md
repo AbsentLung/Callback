@@ -52,6 +52,10 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - POST /me/skills by name reuses an existing skill case-insensitively, else creates it; alternative: exact-name match; avoids "typescript" vs "TypeScript" duplicates in the shared picklist.
 - POST /me/skills for a skill you already have updates its years (201 either way); alternative: 409; simpler for the resume-confirm flow.
 - GET /me/questions returns all nulls before the first PUT; alternative: 404; the client always gets the same shape.
+- Added `@fastify/multipart` (approved by Joey) for resume and cover-letter uploads; 10 MB limit, one file per request.
+- Uploads are PDF or DOCX, decided by the file's magic bytes (a DOCX zip also needs a .docx name or DOCX mimetype); alternative: trust the client mimetype; a renamed .txt can't get in.
+- Each resume upload gets a new key (`resumes/<userId>/<uuid>.<ext>`); the old blob is deleted only if no application row points at it; alternative: overwrite one key per user; applications keep the exact file they sent.
+- Resume parse (POST /me/resume/parse) is split into its own PR because it needs a PDF/DOCX text-extraction library, not yet approved.
 
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
@@ -64,3 +68,5 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.
 - Work history and education don't check endDate >= startDate (the shared schemas don't either).
+- The original upload filename isn't stored (no column); downloads are named `resume.pdf` / `resume.docx`.
+- If the DB update fails after a resume upload, the new blob is left orphaned on disk.

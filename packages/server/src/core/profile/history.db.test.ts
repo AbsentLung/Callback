@@ -18,7 +18,7 @@ async function otherUsersRowId(path: string, body: object): Promise<number> {
     .insert(users)
     .values({ email: 'other@example.com', fullName: 'Other' })
     .returning();
-  const otherApp = buildApp({ db: t.db, userId: other!.id });
+  const otherApp = buildApp({ db: t.db, storage: t.storage, userId: other!.id });
   const res = await otherApp.inject({ method: 'POST', url: `/api/v1${path}`, payload: body });
   await otherApp.close();
   return res.json().id;
