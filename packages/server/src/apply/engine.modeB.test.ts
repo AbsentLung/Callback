@@ -66,6 +66,28 @@ describe('mode B', () => {
     await closeAll(page);
   });
 
+  it('reports failed, not a handoff, when the user never clicks Submit', async () => {
+    const c = core();
+    const { page, run } = await start('standard', c, { dryRun: false, humanWaitMs: 500 });
+    expect(await run).toEqual({ outcome: 'failed', error: 'Timed out waiting for you to Submit' });
+    await closeAll(page);
+  });
+
+  it('never ticks an attestation from a generated draft; the user ticks it', async () => {
+    const before = h.ats.submissions.length;
+    const c = core();
+    c.override('I agree to the privacy policy', { answer: 'Yes', source: 'llm', confidence: 'high' });
+    const { page, run } = await start('standard', c, { dryRun: false });
+    await yourTurn(c);
+    expect(c.events.at(-1)?.message).toContain('I agree to the privacy policy');
+    expect(await page.getByLabel('I agree to the privacy policy').isChecked()).toBe(false);
+    await page.getByLabel('I agree to the privacy policy').check();
+    await page.getByRole('button', { name: 'Submit application' }).click();
+    expect(await run).toMatchObject({ outcome: 'submitted' });
+    expect(h.ats.submissions.length).toBe(before + 1);
+    await closeAll(page);
+  });
+
   it('asks the user for a required answer it does not have, then carries on', async () => {
     const c = core(fullBank.filter(([q]) => q !== 'Why do you want to work here?'));
     const { page, run } = await start('standard', c);

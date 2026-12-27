@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import type { ApplyMode, ApplyResult, Handoff, Id } from '@callback/shared';
+import { guardAttestation } from './attestations.js';
 import type { CoreClient } from './coreClient.js';
 import { fillScreen } from './formFiller.js';
 import { type Blocker, type FormQuestion, type Screen, readScreen } from './formReader.js';
@@ -48,7 +49,10 @@ async function draftFor(ctx: ApplyContext, questions: FormQuestion[]): Promise<M
   const drafts = await ctx.core.draftAnswers(ctx.applicationId, askable.map((q) => ({
     question: q.label, ...(q.options.length ? { options: q.options } : {}),
   })));
-  return new Map(askable.map((q, i) => [q.name, drafts[i]?.answer ?? '']));
+  return new Map(askable.map((q, i) => {
+    const d = drafts[i];
+    return [q.name, d ? guardAttestation(q, d).answer : ''];
+  }));
 }
 
 async function clickButton(page: Page, name: RegExp): Promise<void> {
@@ -58,13 +62,15 @@ async function clickButton(page: Page, name: RegExp): Promise<void> {
 type Ctx = ApplyContext & { report(step: string, message: string): Promise<void> };
 
 /** Mode B hands the browser to the user and waits for them to move to the next screen. */
-async function waitForUser(ctx: Ctx, screen: Screen, message: string, handoff: Handoff): Promise<ApplyOutcome | null> {
+async function waitForUser(ctx: Ctx, screen: Screen, message: string, onTimeout: ApplyOutcome): Promise<ApplyOutcome | null> {
   await ctx.report('yourTurn', message);
   const next = await waitForScreen(ctx.page, screen.fingerprint, ctx.humanWaitMs, false);
   if (next) return null;
   if (ctx.page.isClosed()) return { outcome: 'failed', error: 'The browser window was closed' };
-  return { outcome: 'handoff', handoff };
+  return onTimeout;
 }
+
+const handoff = (h: Handoff): ApplyOutcome => ({ outcome: 'handoff', handoff: h });
 
 function isConfirmation(screen: Screen): boolean {
   return screen.questions.length === 0 && !screen.blocker && screen.errors.length === 0;
@@ -74,7 +80,7 @@ async function walk(ctx: Ctx): Promise<ApplyOutcome> {
   for (let i = 0; i < maxScreens; i += 1) {
     const screen = await readScreen(ctx.page);
     if (screen.blocker === 'login') {
-      const stop = await waitForUser(ctx, screen, blockerHelp.login, 'login');
+      const stop = await waitForUser(ctx, screen, blockerHelp.login, handoff('login'));
       if (stop) return stop;
       continue;
     }
@@ -89,20 +95,23 @@ async function walk(ctx: Ctx): Promise<ApplyOutcome> {
       return { outcome: 'dryRun' };
     }
     if (screen.blocker) {
-      const stop = await waitForUser(ctx, screen, blockerHelp[screen.blocker], handoffFor[screen.blocker]);
+      const stop = await waitForUser(ctx, screen, blockerHelp[screen.blocker], handoff(handoffFor[screen.blocker]));
       if (stop) return stop;
     } else if (missing.length > 0) {
       const labels = missing.map((q) => q.label).join('; ');
-      const stop = await waitForUser(ctx, screen, `Please answer: ${labels}. Then click Next.`, 'newQuestions');
+      const stop = await waitForUser(ctx, screen, `Please answer: ${labels}. Then click Next.`, handoff('newQuestions'));
       if (stop) return stop;
     } else if (screen.isFinal) {
-      const stop = await waitForUser(ctx, screen, 'Everything is filled in. Check it and click Submit.', 'newQuestions');
+      // In mode B the user clicks the final Submit.
+      const stop = await waitForUser(ctx, screen, 'Everything is filled in. Check it and click Submit.', {
+        outcome: 'failed', error: 'Timed out waiting for you to Submit',
+      });
       if (stop) return stop;
     } else {
       await clickButton(ctx.page, /next|continue/i);
       const next = await waitForScreen(ctx.page, screen.fingerprint, advanceWaitMs, true);
       if (!next || next.fingerprint === screen.fingerprint) {
-        const stop = await waitForUser(ctx, screen, 'Next did not go through. Please fix the form and click Next.', 'newQuestions');
+        const stop = await waitForUser(ctx, screen, 'Next did not go through. Please fix the form and click Next.', handoff('newQuestions'));
         if (stop) return stop;
       }
     }

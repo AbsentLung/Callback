@@ -16,7 +16,15 @@ export class MemoryCoreClient implements CoreClient {
   readonly events: { step: string; message: string }[] = [];
   readonly results: ApplyResult[] = [];
 
-  constructor(private readonly bank: ReadonlyMap<string, Omit<DraftAnswer, 'question'>>) {}
+  private readonly bank: Map<string, Omit<DraftAnswer, 'question'>>;
+
+  constructor(bank: ReadonlyMap<string, Omit<DraftAnswer, 'question'>>) {
+    this.bank = new Map(bank);
+  }
+
+  override(question: string, draft: Omit<DraftAnswer, 'question'>): void {
+    this.bank.set(question, draft);
+  }
 
   async draftAnswers(_id: Id, questions: DraftQuestion[]): Promise<DraftAnswer[]> {
     this.drafted.push(questions);
