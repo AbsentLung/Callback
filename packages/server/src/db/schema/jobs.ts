@@ -4,7 +4,8 @@ import {
   text, timestamp, uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import {
-  applyModeEnum, employmentTypeEnum, handoffEnum, jobLevelEnum, matchStateEnum, workSetupEnum,
+  applyModeEnum, confidenceEnum, draftSourceEnum, employmentTypeEnum, handoffEnum, jobLevelEnum,
+  matchStateEnum, workSetupEnum,
 } from './enums.js';
 import { companies, locations, sources } from './picklists.js';
 import { searchProfiles } from './searchProfiles.js';
@@ -119,3 +120,19 @@ export const applicationAnswers = pgTable('application_answers', {
   question: text().notNull(),
   answer: text().notNull(),
 });
+
+// Review drafts for an attempt not yet submitted; application_answers keeps only what was sent.
+export const applicationDrafts = pgTable(
+  'application_drafts',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    applicationId: integer().notNull().references(() => applications.id, { onDelete: 'cascade' }),
+    question: text().notNull(),
+    // Null = Apply couldn't draft it: "Needs you".
+    answer: text(),
+    source: draftSourceEnum(),
+    confidence: confidenceEnum(),
+    saveToBank: boolean().notNull().default(false),
+  },
+  (t) => [index().on(t.applicationId)],
+);

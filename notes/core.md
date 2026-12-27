@@ -23,6 +23,10 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - If queueing the apply fails, the attempt is ended with `error` set, so it doesn't look running and block the company.
 - `applications.location` snapshots one place name (the job's first location by name), not a joined list, per the no-lists rule; alternative: an application_locations child table; the job row keeps the full set.
 - POST /applications/:id/cancel sets cancelledAt = endedAt = now (only if still running), then `queue.cancel('apply', { applicationId })` per Apply's #34; 204, or 409 if it already ended.
+- POST /answers saves with `approved: true` (API.md: "Save an approved answer"); one answer per question per user, compared case-insensitively, so a second copy is a 409; alternative: upsert; assumption, not confirmed by Joey.
+- `application_drafts` (app-ui #25 shape): answer/source/confidence nullable, saveToBank default false, indexed by applicationId, cascades with its application; no uniqueness on question yet (decided with draft-answers).
+- Applications list: Needs you = appliedAt null and not dismissed, newest id first; Applied = submitted, newest appliedAt first. Cursor and sort use appliedAt rounded to milliseconds, since JS dates can't hold Postgres microseconds; `q` is a literal ILIKE on title or company; counts ignore `q`.
+- `capUsed` on detail counts the user's submitted applications to the same companyId (match → job) with appliedAt inside companyCapDays, the same rule the apply cap check uses.
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
