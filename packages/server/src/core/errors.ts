@@ -5,8 +5,9 @@ export class HttpError extends Error {
   constructor(
     readonly statusCode: number,
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
   }
 }
 
@@ -25,6 +26,7 @@ export function registerErrorHandler(app: FastifyInstance): void {
       return reply.status(400).send({ error: 'Invalid request', issues: err.issues });
     }
     if (err instanceof HttpError) {
+      if (err.statusCode >= 500) request.log.error(err);
       return reply.status(err.statusCode).send({ error: err.message });
     }
     if (isUniqueViolation(err)) {
