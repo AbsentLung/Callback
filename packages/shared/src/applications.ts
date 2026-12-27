@@ -39,6 +39,8 @@ export const applyTargetSchema = z.object({
   mode: applyModeSchema,
   url: z.url(),
   resumeKey: z.string().min(1),
+  // The file name the user uploaded; the key itself is a UUID, which an employer shouldn't see.
+  resumeName: z.string().max(255).nullable(),
   autopilot: autopilotSchema,
 });
 export type ApplyTarget = z.infer<typeof applyTargetSchema>;
