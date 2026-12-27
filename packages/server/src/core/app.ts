@@ -40,7 +40,7 @@ export function buildApp(deps: CoreDeps): FastifyInstance {
       await api.register(searchProfileRoutes, { db: deps.db, queue: deps.queue, llm: deps.llm });
       if (deps.serviceToken) {
         await api.register(internalRoutes, {
-          prefix: '/internal', db: deps.db, serviceToken: deps.serviceToken,
+          prefix: '/internal', db: deps.db, llm: deps.llm, serviceToken: deps.serviceToken,
         });
       }
       await api.register(applyRoutes, { db: deps.db, queue: deps.queue });

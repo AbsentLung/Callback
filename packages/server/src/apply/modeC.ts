@@ -18,7 +18,8 @@ export function walkC(ctx: Ctx): Promise<ApplyOutcome> {
       const drafts = await draftFor(ctx, screen.questions);
       // Optional questions below the bar are left blank rather than guessed.
       return {
-        answers: new Map([...drafts].filter(([, d]) => acceptable(d, level)).map(([name, d]) => [name, d.answer])),
+        answers: new Map([...drafts].flatMap(([name, d]) =>
+          d.answer !== null && acceptable(d, level) ? [[name, d.answer] as const] : [])),
       };
     },
     stuck: () => ({ outcome: 'handoff', handoff: 'newQuestions' }),

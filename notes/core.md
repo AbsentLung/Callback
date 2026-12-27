@@ -27,6 +27,12 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - `application_drafts` (app-ui #25 shape): answer/source/confidence nullable, saveToBank default false, indexed by applicationId, cascades with its application; no uniqueness on question yet (decided with draft-answers).
 - Applications list: Needs you = appliedAt null and not dismissed, newest id first; Applied = submitted, newest appliedAt first. Cursor and sort use appliedAt rounded to milliseconds, since JS dates can't hold Postgres microseconds; `q` is a literal ILIKE on title or company; counts ignore `q`.
 - `capUsed` on detail counts the user's submitted applications to the same companyId (match → job) with appliedAt inside companyCapDays, the same rule the apply cap check uses.
+- draft-answers (Joey): verbatim reuse of an approved user_answers row only on an exact match after `normalizeQuestion` (lowercase, no punctuation, single spaces), and for select/radio only if it equals an option; similar saved Q&As (word_similarity ≥ 0.3, top 3) go to the LLM as examples, never reused as-is; sets user_answers.firstUsedAt on first reuse.
+- draft-answers sends every new question to the LLM in one call (Apply allows 180 s per request), with work history and skills only; salary and EEO answers are never sent; the LLM may only say medium or low confidence (high is for the bank).
+- Repeat draft-answers calls insert new questions only and return existing drafts unchanged (Joey); a question repeated within one request is drafted once.
+- Unanswerable (model down, unreadable reply, no answer, or not one of the options) = answer null, source null, confidence low, stored as Needs you (Joey); `draftAnswersResponseSchema` answer and source are now nullable.
+- saveToBank defaults true for llm drafts, false for answerBank ones (Joey).
+- To keep the nullable answer compiling, Apply's modeC.ts and screens.ts now skip null drafts (never filled); the Apply session owns the real handling (C → newQuestions handoff, B → wait for the user).
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
@@ -35,3 +41,4 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Exclusions parse is tested with a fake LLM only; prompt quality with qwen3:4b is unverified.
 - Answer search doesn't use the GIN trigram index (word_similarity with a custom threshold isn't indexable); fine at one user's scale.
 - awaitingApproval stores nothing yet; drafts land with application_drafts (app-ui #25). No SSE fan-out of results yet.
+- draft-answers is tested with a fake LLM only; drafting quality and the 180 s budget with qwen3:4b are unverified.
