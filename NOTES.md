@@ -53,7 +53,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Pay is stored annual: year ×1, month ×12, biweekly ×26, week ×52, day ×260, hour ×2080 (Q24); amounts outside 10k–5M a year are dropped as misreads; alternative: keep whatever parses; a wrong salary is worse than none (no-salary jobs just sort last).
 - Salary from description text only counts as a range, or a single amount with a period ("$10,000/month"), and needs a currency symbol or code; "$" alone means USD, and a pay word (salary, pay, compensation, wage, rate, base, earnings, OTE, range) must come within 80 characters before it; alternative: accept any money figure; avoids reading deal sizes, revenue or benefits ("HRA up to $10,000 per year") as pay.
 - `jobLevels` enum (intern, junior, mid, senior, staff, principal, manager, director, executive, unknown) detected from the title only; "lead" counts as senior, plain "Manager" titles (Product, Account) stay unknown; alternative: ask the LLM; free and predictable, and unknown is never guessed.
-- `minYears` = the largest "N+ years" minimum in the text (1–20), skipping "years old/ago"; alternative: the first match; postings list skill-specific years below the overall bar.
+- `minYears` = the largest minimum (1–20) among "N years" tied to experience ("N+ years of/in … experience", "N years experience", same sentence, no other number between); alternative: any "N years" (review: "grown 10x in 2 years … 15 years of history" returned 15); misses phrasings without the word "experience", which is the safer error.
 - Approved by Joey: "Not interested" skips the job on all the user's profiles; the ranker creates new matches for an already-skipped job as skipped, and rescoring never un-skips.
 
 ## Stubs and limitations
