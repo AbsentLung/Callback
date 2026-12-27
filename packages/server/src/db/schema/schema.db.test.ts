@@ -41,7 +41,10 @@ describe('schema', () => {
     const [source] = await db.insert(sources).values({ name: 'TestSource' }).returning();
     const [company] = await db.insert(companies).values({ name: 'TestCo' }).returning();
     const job = { companyId: company!.id, sourceId: source!.id, externalId: 'x1', url: 'https://x' };
-    const [saved] = await db.insert(jobs).values({ ...job, title: 'SWE', raw: {} }).returning();
+    const [saved] = await db
+      .insert(jobs)
+      .values({ ...job, title: 'SWE', titleKey: 'swe', raw: {} })
+      .returning();
     const base = { searchProfileId: profile!.id, jobId: saved!.id, score: 0.5 };
     await expect(db.insert(matches).values({ ...base, vote: 2 })).rejects.toThrow();
     await expect(db.insert(matches).values({ ...base, vote: -1 })).resolves.toBeDefined();

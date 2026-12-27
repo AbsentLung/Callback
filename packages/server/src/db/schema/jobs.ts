@@ -3,7 +3,9 @@ import {
   type AnyPgColumn, boolean, check, index, integer, jsonb, pgTable, primaryKey, real, smallint,
   text, timestamp, uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { handoffEnum, applyModeEnum, matchStateEnum, workSetupEnum } from './enums.js';
+import {
+  applyModeEnum, employmentTypeEnum, handoffEnum, jobLevelEnum, matchStateEnum, workSetupEnum,
+} from './enums.js';
 import { companies, locations, sources } from './picklists.js';
 import { searchProfiles } from './searchProfiles.js';
 
@@ -16,8 +18,13 @@ export const jobs = pgTable(
     externalId: text().notNull(),
     url: text().notNull(),
     title: text().notNull(),
+    // Normalized title; same company + titleKey + a shared location marks a duplicate.
+    titleKey: text().notNull(),
     summary: text(),
     workSetup: workSetupEnum().notNull().default('unknown'),
+    employmentType: employmentTypeEnum().notNull().default('unknown'),
+    level: jobLevelEnum().notNull().default('unknown'),
+    minYears: integer(),
     salaryMin: integer(),
     salaryMax: integer(),
     currency: text(),
@@ -30,7 +37,7 @@ export const jobs = pgTable(
   },
   (t) => [
     uniqueIndex().on(t.sourceId, t.externalId),
-    index().on(t.companyId),
+    index().on(t.companyId, t.titleKey),
     index().on(t.lastSeen),
   ],
 );
@@ -55,6 +62,8 @@ export const matches = pgTable(
     fitNote: text(),
     vote: smallint(),
     state: matchStateEnum().notNull().default('new'),
+    // Set by the daily pick on the ~10 it shows that morning.
+    pickedAt: timestamp({ withTimezone: true }),
   },
   (t) => [
     uniqueIndex().on(t.searchProfileId, t.jobId),

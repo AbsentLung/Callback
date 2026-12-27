@@ -50,6 +50,11 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Ashby: only the base `Salary` component counts (equity, bonus, commission ignored); unlisted jobs are dropped.
 - Source fixtures are trimmed real responses (GitLab and Airbnb on Greenhouse, Palantir and an empty Spotify board on Lever, Ramp and Linear on Ashby, recorded 2026-12-23); like migrations, they're left out of the ~500-line PR budget.
 - Approved by Joey (2026-12-23): `company_boards` + `user_watch_companies`; `jobs.level`, `jobs.minYears`, `jobs.titleKey` with index (companyId, titleKey); no job_skills table, skills matched against posting text at scoring time; nullable `matches.pickedAt` for the daily pick.
+- `jobs.employmentType` enum (fullTime, partTime, contract, intern, unknown; default unknown), approved by Joey 2026-12-27, so the profile's fullTimeOk/partTimeOk/contractOk/internOk can be applied after saving.
+- `jobs.titleKey` is NOT NULL with no default; alternative: default ''; an empty key would silently dedupe unrelated jobs. Safe to add because nothing has written jobs yet.
+- The (companyId, titleKey) index replaces the plain (companyId) index; alternative: keep both; the composite serves companyId lookups too.
+- `company_boards` PK is (sourceId, boardToken) with an index on companyId; it's global, not per user, because a board is a fact about the company. `user_watch_companies` (userId, companyId) is the per-user part (Q16) and cascades when the user goes.
+- vitest.config.ts loads .env with process.loadEnvFile when the file exists (Joey's fix), so TEST_DATABASE_URL comes from .env; variables already set in the shell still win.
 - Location text resolves to the most specific seeded place consistent with every part ("New York, NY (HQ)" → New York City); noise words (Remote, HQ, Office) are dropped; if any other part is unknown, contradicts, or two places tie, no location is stored; alternative: best effort on the parts we know; "Paris, Texas" must not become Paris, France. This compares names only at ingest; matching jobs to profiles stays a join on location ids.
 - A two-letter part after the first is read as a US state code ("Miami, FL"); on its own it's a country alias ("DE" = Germany).
 - `jobs.summary` holds the full plain-text description, since skills are matched against posting text and `raw` is never read by app logic; alternative: a new `description` column; reuses the existing column, but the name undersells it.
@@ -72,7 +77,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - No app tests yet; Vitest covers packages/* only.
 - Greenhouse's jobs endpoint has no work setup, employment type or structured pay; normalize infers them from the text.
 - Assumption: duplicate jobs (duplicateOf set) get no matches, so a skip on the primary covers its copies.
-- Fetch tests run against their own database (`TEST_DATABASE_URL=…/callback_fetch_test` on 5433) so they don't wipe other worktrees' `callback_test`; vitest doesn't read .env, so pass it on the command line.
+- Fetch tests run against their own database (`TEST_DATABASE_URL=…/callback_fetch_test` on 5433) so they don't wipe other worktrees' `callback_test`; set it in .env (vitest loads it).
 - Salary parsing handles $, £ and € symbols plus a trailing 3-letter code; other symbols (¥, ₹, R$) are not parsed yet.
 - The seeded location tree is small (NYC, SF, London, Berlin, Paris and their parents), so most posting locations don't resolve until GeoNames is seeded; those jobs are saved with no job_locations.
-- Employment type (full-time, part-time, contract, intern) is normalized but `jobs` has no column for it yet, so the profile's fullTimeOk/partTimeOk/contractOk/internOk can't be applied after saving; waiting on Joey.
+- d2.mjs is updated but only syntax-checked: running it needs `roughjs`, which isn't installed (same as on main), so the PNG isn't re-rendered.
