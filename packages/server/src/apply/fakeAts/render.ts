@@ -87,6 +87,24 @@ export function renderLogin(): string {
     + `<button type="submit">Sign in</button></form>`);
 }
 
+export const postingKinds = ['link', 'button', 'external', 'chain', 'none'] as const;
+export type PostingKind = (typeof postingKinds)[number];
+
+const applyControl: Record<PostingKind, string> = {
+  link: '<a href="/jobs/standard/apply">Apply</a>',
+  button: `<button type="button" onclick="location.href='/jobs/standard/apply'">Apply now</button>`,
+  external: '<a href="https://jobs.example.invalid/apply">Apply</a>',
+  // Leads to another posting page, to prove Apply is clicked only once.
+  chain: '<a href="/postings/link">Apply</a>',
+  none: '',
+};
+
+/** A job description page; the form sits behind an Apply control (or nowhere). */
+export function renderPosting(kind: PostingKind): string {
+  return page('Senior Engineer', `<h1>Senior Engineer (${kind})</h1><p>We build things.</p>`
+    + '<a href="/tips">Applying tips</a>' + applyControl[kind]);
+}
+
 export function renderDone(): string {
   return page('Application submitted', '<h1>Thanks! Your application was submitted.</h1>');
 }

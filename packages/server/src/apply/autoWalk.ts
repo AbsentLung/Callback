@@ -16,6 +16,7 @@ export type AutoWalkOptions = {
 };
 
 async function submitAndConfirm(ctx: Ctx, screen: Screen): Promise<ApplyOutcome> {
+  await ctx.report('submitting', 'Clicking Submit');
   await clickButton(ctx.page, submitButton);
   const next = await waitForScreen(ctx.page, screen.fingerprint, advanceWaitMs, true);
   if (!next) return { outcome: 'failed', error: 'Submit did not go through' };
@@ -32,17 +33,18 @@ async function stepAuto(ctx: Ctx, screen: Screen, opts: AutoWalkOptions): Promis
   }
   if (screen.questions.length === 0) return { outcome: 'failed', error: 'No application form on this page' };
 
+  await ctx.report('reading', `Reading ${screen.questions.length} fields`);
   const result = await opts.answer(screen);
   if ('stop' in result) return result.stop;
   const unfilled = await fillScreen(ctx.page, screen.questions, result.answers, ctx.resumePath);
-  await ctx.report('filled', `Filled ${screen.questions.length - unfilled.length} of ${screen.questions.length} fields`);
+  await ctx.report('drafting', `Filled ${screen.questions.length - unfilled.length} of ${screen.questions.length} fields`);
   const missing = unfilled.filter((q) => q.required);
   if (missing.length > 0) return opts.stuck(missing);
 
   if (screen.isFinal) {
     if (opts.atFinal) return opts.atFinal;
     if (ctx.dryRun) {
-      await ctx.report('dryRun', 'Dry run: stopped before Submit');
+      await ctx.report('submitting', 'Dry run: stopped before Submit');
       return { outcome: 'dryRun' };
     }
     // Never touch a CAPTCHA: leave it for the user to finish by hand.

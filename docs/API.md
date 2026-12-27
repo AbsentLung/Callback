@@ -76,8 +76,11 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 | PATCH / DELETE | /answers/:id | Edit / remove |
 
 ## Internal (Apply Service → Core, service token, not public)
+Every /internal/* request carries `Authorization: Bearer <CORE_SERVICE_TOKEN>`. Core compares it in constant time (`crypto.timingSafeEqual`) and refuses any /internal/* request without the right token (401), and refuses to serve /internal/* at all if the token isn't configured.
+
 | Method | Path | What it does |
 |---|---|---|
+| GET | /internal/applications/:id | `{ mode, url, resumeKey, resumeName, autopilot }` (`applyTargetSchema`): what the Apply worker needs to start; `resumeName` is the uploaded file name (null if unknown), `autopilot` the user's setting |
 | GET | /internal/applications/:id/answers | `{ appliedAt, answers: [{ question, answer }] }` from application_answers (Core writes them on approve). Mode A: answers present and appliedAt null → approved pass; no answers → review pass |
 | POST | /internal/applications/:id/draft-answers | Form questions (with options for select/radio) in → drafted answers out (answer bank first, then LLM) |
 | POST | /internal/applications/:id/progress | Apply reports a step (opening \| reading \| drafting \| waitingForYou \| submitting); Core fans it out over SSE |
