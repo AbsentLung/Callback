@@ -21,6 +21,9 @@ const envSchema = z.object({
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
   STORAGE_DIR: z.string().min(1).default(defaultStorageDir),
   SCHEDULE_TZ: z.string().refine(isTimeZone, 'Unknown time zone').default(machineTimeZone),
+  // Dry run stays on unless explicitly turned off (Q48).
+  APPLY_DRY_RUN: z.enum(['true', 'false']).default('true'),
+  APPLY_HUMAN_WAIT_MINUTES: z.coerce.number().positive().default(30),
 });
 
 export type Config = {
@@ -29,6 +32,7 @@ export type Config = {
   ollama: { baseUrl: string; model: string; timeoutMs: number };
   storageDir: string;
   scheduleTimeZone: string;
+  apply: { dryRun: boolean; humanWaitMs: number };
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -39,5 +43,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ollama: { baseUrl: e.OLLAMA_URL, model: e.OLLAMA_MODEL, timeoutMs: e.OLLAMA_TIMEOUT_MS },
     storageDir: e.STORAGE_DIR,
     scheduleTimeZone: e.SCHEDULE_TZ,
+    apply: { dryRun: e.APPLY_DRY_RUN !== 'false', humanWaitMs: e.APPLY_HUMAN_WAIT_MINUTES * 60_000 },
   };
 }
