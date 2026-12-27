@@ -1,6 +1,6 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import type { BrowserContext } from 'playwright';
 import type { ApplyMode, Id } from '@callback/shared';
 import type { BlobStorage } from '../storage/blobStorage.js';
@@ -16,10 +16,26 @@ export type WorkerDeps = {
   humanWaitMs: number;
 };
 
-/** Writes the resume to a temp file for the upload field, keeping its file name (the employer sees it). */
-async function resumeFile(storage: BlobStorage, key: string): Promise<{ path: string; cleanup(): Promise<void> }> {
+/**
+ * The upload's file name, which the employer sees: the user's own name made safe for a path,
+ * or resume.<ext> when there is none. The key is a UUID, so it only lends its extension.
+ */
+export function resumeFileName(name: string | null, key: string): string {
+  const cleaned = basename((name ?? '').replace(/\\/g, '/'))
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9 ._()-]+/g, '_')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s._-]+|[\s._-]+$/g, '');
+  const ownExt = extname(cleaned).slice(0, 10);
+  const stem = cleaned.slice(0, cleaned.length - extname(cleaned).length).slice(0, 100).trim();
+  const ext = ownExt || extname(key).slice(0, 10);
+  return `${stem || 'resume'}${ext}`;
+}
+
+/** Writes the resume to a temp file for the upload field, under the name the employer will see. */
+async function resumeFile(storage: BlobStorage, key: string, name: string | null): Promise<{ path: string; cleanup(): Promise<void> }> {
   const dir = await mkdtemp(join(tmpdir(), 'callback-resume-'));
-  const path = join(dir, basename(key));
+  const path = join(dir, resumeFileName(name, key));
   await writeFile(path, await storage.get(key));
   return { path, cleanup: () => rm(dir, { recursive: true, force: true }) };
 }
@@ -36,7 +52,7 @@ export async function handleApplyJob(deps: WorkerDeps, applicationId: Id, signal
   signal.addEventListener('abort', closeOnCancel, { once: true });
   try {
     const target = await deps.core.getApplication(applicationId);
-    resume = await resumeFile(deps.storage, target.resumeKey);
+    resume = await resumeFile(deps.storage, target.resumeKey, target.resumeName);
     context = await deps.launch(target.mode);
     if (signal.aborted) throw new Error('Cancelled');
     const page = context.pages()[0] ?? (await context.newPage());
