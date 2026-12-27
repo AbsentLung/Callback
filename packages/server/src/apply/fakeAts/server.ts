@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { type Field, type Variant, isVariant, stepsFor } from './forms.js';
-import { renderCaptchaWidget, renderDone, renderLogin, renderStep } from './render.js';
+import {
+  postingKinds, renderCaptchaWidget, renderDone, renderLogin, renderPosting, renderStep, type PostingKind,
+} from './render.js';
 
 export type FakeSubmission = {
   variant: Variant;
@@ -16,6 +18,7 @@ export type FakeAts = {
   url: string;
   submissions: FakeSubmission[];
   applyUrl(variant: Variant): string;
+  postingUrl(kind: PostingKind): string;
   close(): Promise<void>;
 };
 
@@ -110,6 +113,10 @@ export function buildFakeAts(submissions: FakeSubmission[]): FastifyInstance {
     return reply.redirect('/done', 303);
   });
 
+  app.get<{ Params: { kind: string } }>('/postings/:kind', (req, reply) => {
+    const kind = postingKinds.find((k) => k === req.params.kind);
+    return kind ? html(reply, renderPosting(kind)) : reply.code(404).send();
+  });
   app.get('/captcha', (_req, reply) => html(reply, renderCaptchaWidget()));
   app.get('/login', (_req, reply) => html(reply, renderLogin()));
   app.get('/done', (_req, reply) => html(reply, renderDone()));
@@ -124,6 +131,7 @@ export async function startFakeAts(port = 0): Promise<FakeAts> {
     url,
     submissions,
     applyUrl: (variant) => `${url}/jobs/${variant}/apply`,
+    postingUrl: (kind) => `${url}/postings/${kind}`,
     close: () => app.close(),
   };
 }
