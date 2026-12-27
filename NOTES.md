@@ -50,6 +50,10 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Ashby: only the base `Salary` component counts (equity, bonus, commission ignored); unlisted jobs are dropped.
 - Source fixtures are trimmed real responses (GitLab and Airbnb on Greenhouse, Palantir and an empty Spotify board on Lever, Ramp and Linear on Ashby, recorded 2026-12-23); like migrations, they're left out of the ~500-line PR budget.
 - Approved by Joey (2026-12-23): `company_boards` + `user_watch_companies`; `jobs.level`, `jobs.minYears`, `jobs.titleKey` with index (companyId, titleKey); no job_skills table, skills matched against posting text at scoring time; nullable `matches.pickedAt` for the daily pick.
+- Pay is stored annual: year ×1, month ×12, biweekly ×26, week ×52, day ×260, hour ×2080 (Q24); amounts outside 10k–5M a year are dropped as misreads; alternative: keep whatever parses; a wrong salary is worse than none (no-salary jobs just sort last).
+- Salary from description text only counts as a range, or a single amount with a period ("$10,000/month"), and needs a currency symbol or code; "$" alone means USD, and a pay word (salary, pay, compensation, wage, rate, base, earnings, OTE, range) must come within 80 characters before it; alternative: accept any money figure; avoids reading deal sizes, revenue or benefits ("HRA up to $10,000 per year") as pay.
+- `jobLevels` enum (intern, junior, mid, senior, staff, principal, manager, director, executive, unknown) detected from the title only; "lead" counts as senior, plain "Manager" titles (Product, Account) stay unknown; alternative: ask the LLM; free and predictable, and unknown is never guessed.
+- `minYears` = the largest minimum (1–20) among "N years" tied to experience ("N+ years of/in … experience", "N years experience", same sentence, no other number between); alternative: any "N years" (review: "grown 10x in 2 years … 15 years of history" returned 15); misses phrasings without the word "experience", which is the safer error.
 - Approved by Joey: "Not interested" skips the job on all the user's profiles; the ranker creates new matches for an already-skipped job as skipped, and rescoring never un-skips.
 - Core handlers parse bodies with the shared Zod schemas by hand and one error handler maps ZodError to 400; alternative: fastify-type-provider-zod; no new dependency, but no Fastify-level schema/OpenAPI yet.
 - Unexpected (5xx) errors return a generic message and are logged; Fastify's own 4xx keep their message; Postgres unique violations (23505) become 409 `Already exists`.
@@ -77,6 +81,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Greenhouse's jobs endpoint has no work setup, employment type or structured pay; normalize infers them from the text.
 - Assumption: duplicate jobs (duplicateOf set) get no matches, so a skip on the primary covers its copies.
 - Fetch tests run against their own database (`TEST_DATABASE_URL=…/callback_fetch_test` on 5433) so they don't wipe other worktrees' `callback_test`; vitest doesn't read .env, so pass it on the command line.
+- Salary parsing handles $, £ and € symbols plus a trailing 3-letter code; other symbols (¥, ₹, R$) are not parsed yet.
 - Work history and education don't check endDate >= startDate (the shared schemas don't either).
 - The original upload filename isn't stored (no column); downloads are named `resume.pdf` / `resume.docx`.
 - If the DB update fails after a resume upload, the new blob is left orphaned on disk.

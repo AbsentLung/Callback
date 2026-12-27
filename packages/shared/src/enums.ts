@@ -16,6 +16,9 @@ export const workSetups = ['remote', 'hybrid', 'onsite', 'unknown'] as const;
 export const locationKinds = [
   'region', 'country', 'state', 'metro', 'city', 'borough', 'neighborhood',
 ] as const;
+export const jobLevels = [
+  'intern', 'junior', 'mid', 'senior', 'staff', 'principal', 'manager', 'director', 'executive', 'unknown',
+] as const;
 export const matchStates = ['new', 'saved', 'skipped', 'applied'] as const;
 export const handoffs = ['login', 'newQuestions', 'unsupported'] as const;
 
@@ -29,5 +32,6 @@ export const disabilitySchema = z.enum(disabilityStatuses);
 export const degreeSchema = z.enum(degrees);
 export const workSetupSchema = z.enum(workSetups);
 export const locationKindSchema = z.enum(locationKinds);
+export const jobLevelSchema = z.enum(jobLevels);
 export const matchStateSchema = z.enum(matchStates);
 export const handoffSchema = z.enum(handoffs);
