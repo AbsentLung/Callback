@@ -10,8 +10,12 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Downloads send `Content-Disposition` with an ASCII fallback plus `filename*=UTF-8''…` (RFC 6266), so accented or quoted names survive; falls back to `resume.<ext>` when no name is stored.
 - `applications.dismissedAt` (nullable, Joey) hides an attempt from the Applications screen; nothing reads it until the screen-7 routes.
 - Matches list will sort jobs with a listed salary first, then by score (Fetch's ask, Q24).
+- Matches list order: listed salary first (salaryMin or salaryMax set, Q24), then score desc, then id desc; keyset cursor (base64url JSON of that key); the cursor score is cast to `real` so float rounding can't skip or repeat rows; alternative: offset paging; stable under inserts.
+- No `state` on GET matches means all states; `counts` always covers the whole profile.
+- PATCH /matches/:id can't change the state of an applied match (409) but can still vote; not-interested skips that jobId in all the user's profiles except applied matches; returns 204.
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
 - docs/diagrams/2-data-model.png is not re-rendered (same tooling gap as in NOTES.md); d2.mjs is current.
+- The matches list doesn't hide duplicate jobs (`duplicateOf`) or closed ones; assumption: Fetch only matches canonical jobs.
