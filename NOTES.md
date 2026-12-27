@@ -91,7 +91,11 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - MSW mock list endpoints ignore `cursor`/`limit` and return `nextCursor: null`, except the matches list, whose mock cursor is a plain offset.
 - Settings and applications routes are placeholders until their screen PRs land.
 - Apply review: the resume row says "from your profile" (no filename is stored); the cover-letter row shows only whether one is attached. Upload needs a file picker (e.g. expo-document-picker), a new dependency not yet approved.
-- Apply review edits are local until the next PR adds Approve & submit / Save for later.
+- Save for later keeps nothing: there is no route to store edited drafts, so it just goes to Needs you and typed answers are lost. Needs a decision (e.g. PATCH /applications/:id/drafts/:draftId) before Core builds it.
+- Apply progress SSE is web only: React Native has no built-in EventSource, and a polyfill would be a new dependency. Native shows the step from page state only.
+- Core doesn't replay past steps, so a review opened after the fact starts the tracker at "Waiting for you" (assumed; drafts present means Apply already stopped there).
+- Mock SSE handler is registered in the browser worker only (MSW's sse() needs EventSource, which Jest's Node lacks); screen tests set the step locally after approve, and `subscribeToProgress` has its own unit test with a fake EventSource.
+- Approve and cancel responses aren't specified; the app only relies on 2xx. Mock approve returns 202 and pushes one "submitting" step; mock cancel deletes the application and its drafts.
 - The detail pane has no Requirements section: jobs store one `summary`, not separate requirements.
 - The wireframe's grey "possible" card (e.g. location unclear) isn't shown: no API field says a match is uncertain.
 - Salaries are always shown with `$`; `jobs.currency` is ignored for now.

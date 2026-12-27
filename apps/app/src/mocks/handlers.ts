@@ -1,5 +1,6 @@
 import {
   applyRequestSchema,
+  approveApplicationSchema,
   type ApplicationDetail,
   type ApplicationListItem,
   patchMatchSchema,
@@ -10,6 +11,7 @@ import {
 import { http, HttpResponse } from 'msw/http';
 import { API_URL } from '../api/client';
 import { application, db, draftsFor, type MockApplication } from './db';
+import { pushStep } from './progress';
 
 function toMatch({ searchProfileId: _p, summary: _s, ...m }: (typeof db.matches)[number]): Match {
   return m;
@@ -48,6 +50,29 @@ export const handlers = [
     const drafts = app.appliedAt === null ? db.drafts.filter((d) => d.applicationId === app.id) : [];
     const detail: ApplicationDetail = { ...app, drafts: drafts.map(({ applicationId: _a, ...d }) => d) };
     return HttpResponse.json(detail);
+  }),
+
+  // Approved answers become what is sent; Apply's second pass is mocked as one "submitting" step.
+  http.post(`${API_URL}/applications/:id/approve`, async ({ params, request }) => {
+    const app = db.applications.find((a) => a.id === Number(params.id));
+    if (!app) return notFound();
+    const body = approveApplicationSchema.safeParse(await request.json());
+    if (!body.success) return HttpResponse.json({ error: 'Invalid request', issues: body.error.issues }, { status: 400 });
+    app.answers = body.data.answers.map((a, i) => ({ id: i + 1, question: a.question, answer: a.answer }));
+    app.handoff = null;
+    pushStep(app.id, 'submitting', 'Submitting your application');
+    return new HttpResponse(null, { status: 202 });
+  }),
+
+  http.post(`${API_URL}/applications/:id/cancel`, ({ params }) => {
+    const id = Number(params.id);
+    const app = db.applications.find((a) => a.id === id);
+    if (!app) return notFound();
+    db.applications = db.applications.filter((a) => a.id !== id);
+    db.drafts = db.drafts.filter((d) => d.applicationId !== id);
+    const m = findMatch(String(app.matchId));
+    if (m) m.state = 'new';
+    return new HttpResponse(null, { status: 204 });
   }),
 
   http.get(`${API_URL}/search-profiles`, () =>

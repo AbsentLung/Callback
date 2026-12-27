@@ -1,5 +1,11 @@
-import { applicationDetailSchema, applicationsPageSchema, type ApplicationTab } from '@callback/shared';
-import { useQuery } from '@tanstack/react-query';
+import {
+  applicationDetailSchema,
+  applicationsPageSchema,
+  type ApplicationTab,
+  type approveApplicationSchema,
+} from '@callback/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import { api } from './client';
 
 export function useApplications(tab: ApplicationTab) {
@@ -13,5 +19,28 @@ export function useApplication(id: number) {
   return useQuery({
     queryKey: ['applications', 'detail', id],
     queryFn: () => api(`/applications/${id}`, applicationDetailSchema),
+  });
+}
+
+type ApproveBody = z.infer<typeof approveApplicationSchema>;
+
+// Neither route's response body is specified yet, so the app only relies on success.
+export function useApprove(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ApproveBody) =>
+      api(`/applications/${id}/approve`, z.unknown(), { method: 'POST', body: JSON.stringify(body) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['applications'] }),
+  });
+}
+
+export function useCancel(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api(`/applications/${id}/cancel`, z.unknown(), { method: 'POST' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['applications'] });
+      queryClient.invalidateQueries({ queryKey: ['matches'] });
+    },
   });
 }

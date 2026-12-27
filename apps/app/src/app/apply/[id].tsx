@@ -1,9 +1,11 @@
 import type { ApplicationDetail } from '@callback/shared';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useApplication } from '../../api/applications';
+import { useApplication, useApprove, useCancel } from '../../api/applications';
 import { DraftCard } from '../../components/DraftCard';
-import { useReviewAnswers } from '../../review';
+import { ReviewFooter } from '../../components/ReviewFooter';
+import { StepTracker } from '../../components/StepTracker';
+import { approvalAnswers, useApplyStep, useReviewAnswers } from '../../review';
 import { colors } from '../../theme';
 
 export default function ApplyScreen() {
@@ -18,6 +20,17 @@ export default function ApplyScreen() {
 function Review({ application }: { application: ApplicationDetail }) {
   const { drafts } = application;
   const review = useReviewAnswers(drafts);
+  const router = useRouter();
+  const [step, setStep] = useApplyStep(application.id, drafts.length > 0);
+  const approve = useApprove(application.id);
+  const cancel = useCancel(application.id);
+  const approved = approve.isSuccess;
+  const reviewing = step === 'waitingForYou' && drafts.length > 0 && !approved;
+
+  const onApprove = () =>
+    approve.mutate({ answers: approvalAnswers(drafts, review.values) }, { onSuccess: () => setStep('submitting') });
+  const onCancel = () => cancel.mutate(undefined, { onSuccess: () => router.replace('/matches') });
+  const error = approve.error ?? cancel.error;
 
   return (
     <ScrollView contentContainerStyle={styles.screen}>
@@ -32,6 +45,8 @@ function Review({ application }: { application: ApplicationDetail }) {
           <Text style={styles.link}>Open posting ↗</Text>
         </Pressable>
       </View>
+
+      <StepTracker current={step} />
 
       <View style={styles.files}>
         <View style={styles.file}>
@@ -58,6 +73,20 @@ function Review({ application }: { application: ApplicationDetail }) {
             />
           ))}
         </>
+      )}
+
+      {approved && <Text style={styles.muted}>Approved. Apply is submitting your answers.</Text>}
+      {reviewing && (
+        <ReviewFooter
+          mode={application.mode}
+          unanswered={review.unanswered}
+          busy={approve.isPending || cancel.isPending}
+          error={error ? error.message : null}
+          onCancel={onCancel}
+          // Edits aren't kept yet: there is no route to save drafts.
+          onSaveForLater={() => router.push('/applications?tab=needsYou')}
+          onApprove={onApprove}
+        />
       )}
     </ScrollView>
   );

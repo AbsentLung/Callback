@@ -1,5 +1,6 @@
 import { waitFor } from '@testing-library/react-native';
 import { resetDb } from '../mocks/db';
+import { resetProgress } from '../mocks/progress';
 import { server } from '../mocks/server';
 
 declare global {
@@ -26,5 +27,6 @@ afterEach(async () => {
   await waitFor(() => expect(inFlight).toBe(0));
   server.resetHandlers();
   resetDb();
+  resetProgress();
 });
 afterAll(() => server.close());

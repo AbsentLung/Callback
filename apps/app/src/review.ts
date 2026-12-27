@@ -1,5 +1,8 @@
-import type { ApplicationDraft } from '@callback/shared';
-import { useState } from 'react';
+import type { ApplicationDraft, approveApplicationSchema, ProgressEvent } from '@callback/shared';
+import { useEffect, useState } from 'react';
+import type { z } from 'zod';
+import { subscribeToProgress } from './api/progress';
+import type { ApplyStep } from './components/StepTracker';
 
 export type DraftValue = { answer: string; saveToBank: boolean };
 export type TagTone = 'saved' | 'drafted' | 'notSaved' | 'needsYou';
@@ -38,4 +41,24 @@ export function useReviewAnswers(drafts: ApplicationDraft[]) {
     // Submit unlocks once every question has an answer.
     unanswered: drafts.filter((d) => !values[d.id]?.answer.trim()).length,
   };
+}
+
+export function approvalAnswers(
+  drafts: ApplicationDraft[],
+  values: Record<number, DraftValue>,
+): z.infer<typeof approveApplicationSchema>['answers'] {
+  return drafts.map((d) => {
+    const value = values[d.id] ?? { answer: d.answer ?? '', saveToBank: d.saveToBank };
+    return { question: d.question, answer: value.answer.trim(), saveToBank: value.saveToBank };
+  });
+}
+
+// Core doesn't replay past steps, so a review opened later starts at "waiting for you".
+export function useApplyStep(applicationId: number, hasDrafts: boolean) {
+  const [step, setStep] = useState<ApplyStep>(hasDrafts ? 'waitingForYou' : 'opening');
+  useEffect(
+    () => subscribeToProgress(applicationId, (event: ProgressEvent) => setStep(event.step)),
+    [applicationId],
+  );
+  return [step, setStep] as const;
 }
