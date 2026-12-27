@@ -1,7 +1,7 @@
-import type { ApplyResult } from '@callback/shared';
 import type { ApplyContext, ApplyOutcome, Ctx } from './context.js';
 import { walkA } from './modeA.js';
 import { walkB } from './modeB.js';
+import { walkC } from './modeC.js';
 
 export type { ApplyContext, ApplyOutcome } from './context.js';
 
@@ -9,7 +9,7 @@ function walk(ctx: Ctx): Promise<ApplyOutcome> {
   switch (ctx.mode) {
     case 'A': return walkA(ctx);
     case 'B': return walkB(ctx);
-    default: return Promise.resolve({ outcome: 'failed', error: `Mode ${ctx.mode} is not built yet` } as ApplyResult);
+    case 'C': return walkC(ctx);
   }
 }
 

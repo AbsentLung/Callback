@@ -41,3 +41,4 @@ export const handoffSchema = z.enum(handoffs);
 
 export type ApplyMode = z.infer<typeof applyModeSchema>;
 export type Handoff = z.infer<typeof handoffSchema>;
+export type Autopilot = z.infer<typeof autopilotSchema>;
