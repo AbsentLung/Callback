@@ -58,6 +58,9 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - The (companyId, titleKey) index replaces the plain (companyId) index; alternative: keep both; the composite serves companyId lookups too.
 - `company_boards` PK is (sourceId, boardToken) with an index on companyId; it's global, not per user, because a board is a fact about the company. `user_watch_companies` (userId, companyId) is the per-user part (Q16) and cascades when the user goes.
 - vitest.config.ts loads .env with process.loadEnvFile when the file exists (Joey's fix), so TEST_DATABASE_URL comes from .env; variables already set in the shell still win.
+- saveJobs works per (company, source) in one transaction: upsert on (sourceId, externalId) refreshing every source field, replace job_locations, then close open jobs not seen this fetch; a job seen again is reopened (closedAt = null). Callers pass all of a company's boards on that source together, with `complete: false` if any failed so nothing is closed by mistake; alternative: per board; jobs carry no board token, so closing per board isn't possible.
+- firstSeen = first fetch, lastSeen = latest fetch, postedAt = source's date; upserts go in chunks of 500 rows (Postgres' 65,535-parameter cap).
+- Dedupe (Q20): open jobs of one company with the same titleKey sharing a location id are one group; primary = career-page source (Greenhouse, Lever, Ashby) first, then earliest firstSeen, then lowest id; only copies on another source get duplicateOf. Recomputed for touched titles after every save, so a copy is freed when its primary closes; alternative: link same-board twins too; on the recorded boards those were separate roles ("(Evening Shift)", a fixed-term contract, different salaries).
 - Location text resolves to the most specific seeded place consistent with every part ("New York, NY (HQ)" → New York City); noise words (Remote, HQ, Office) are dropped; if any other part is unknown, contradicts, or two places tie, no location is stored; alternative: best effort on the parts we know; "Paris, Texas" must not become Paris, France. This compares names only at ingest; matching jobs to profiles stays a join on location ids.
 - A two-letter part after the first is read as a US state code ("Miami, FL"); on its own it's a country alias ("DE" = Germany).
 - `jobs.summary` holds the full plain-text description, since skills are matched against posting text and `raw` is never read by app logic; alternative: a new `description` column; reuses the existing column, but the name undersells it.
@@ -100,3 +103,6 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Work history and education don't check endDate >= startDate (the shared schemas don't either).
 - The original upload filename isn't stored (no column); downloads are named `resume.pdf` / `resume.docx`.
 - If the DB update fails after a resume upload, the new blob is left orphaned on disk.
+- Dedupe needs a shared location id, so jobs whose locations don't resolve (most, until GeoNames) are never linked as duplicates.
+- titleKey drops parentheticals, so a cross-source copy titled "Market Manager (Fixed-Term)" would merge with a permanent "Market Manager" in the same city.
+- The career-page source list is hardcoded in dedupe.ts; it moves to a column on `sources` if aggregators need ranking too.
