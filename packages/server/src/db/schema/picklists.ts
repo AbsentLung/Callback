@@ -50,3 +50,14 @@ export const locationAncestors = pgTable(
   },
   (t) => [primaryKey({ columns: [t.ancestorId, t.descendantId] }), index().on(t.descendantId)],
 );
+
+// Where a company posts its jobs: the board token on each ATS (e.g. Greenhouse "gitlab").
+export const companyBoards = pgTable(
+  'company_boards',
+  {
+    companyId: integer().notNull().references(() => companies.id, { onDelete: 'cascade' }),
+    sourceId: integer().notNull().references(() => sources.id),
+    boardToken: text().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.sourceId, t.boardToken] }), index().on(t.companyId)],
+);

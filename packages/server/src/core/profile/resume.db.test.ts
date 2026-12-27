@@ -42,7 +42,7 @@ async function applicationSentWith(resumeKey: string): Promise<void> {
     .insert(jobs)
     .values({
       companyId: company!.id, sourceId: source!.id, externalId: 'x1',
-      url: 'https://example.com/job', title: 'Engineer', raw: {},
+      url: 'https://example.com/job', title: 'Engineer', titleKey: 'engineer', raw: {},
     })
     .returning();
   const [profile] = await t.db
