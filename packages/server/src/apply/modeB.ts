@@ -14,7 +14,7 @@ const blockerHelp: Record<Blocker, string> = {
 
 /** Hands the browser to the user and waits for them to move to the next screen. */
 async function waitForUser(ctx: Ctx, screen: Screen, message: string, onTimeout: ApplyOutcome): Promise<ApplyOutcome | null> {
-  await ctx.report('yourTurn', message);
+  await ctx.report('waitingForYou', message);
   const next = await waitForScreen(ctx.page, screen.fingerprint, ctx.humanWaitMs, false);
   if (next) return null;
   if (ctx.page.isClosed()) return { outcome: 'failed', error: 'The browser window was closed' };
@@ -28,13 +28,14 @@ async function stepB(ctx: Ctx, screen: Screen): Promise<ApplyOutcome | null> {
   if (screen.blocker === 'login') return waitForUser(ctx, screen, blockerHelp.login, handoff('login'));
   if (screen.questions.length === 0) return { outcome: 'failed', error: 'No application form on this page' };
 
+  await ctx.report('reading', `Reading ${screen.questions.length} fields`);
   const drafts = answersOf(await draftFor(ctx, screen.questions));
   const unfilled = await fillScreen(ctx.page, screen.questions, drafts, ctx.resumePath);
   const missing = unfilled.filter((q) => q.required);
-  await ctx.report('filled', `Filled ${screen.questions.length - unfilled.length} of ${screen.questions.length} fields`);
+  await ctx.report('drafting', `Filled ${screen.questions.length - unfilled.length} of ${screen.questions.length} fields`);
 
   if (screen.isFinal && ctx.dryRun) {
-    await ctx.report('dryRun', 'Dry run: stopped before Submit');
+    await ctx.report('submitting', 'Dry run: stopped before Submit');
     return { outcome: 'dryRun' };
   }
   if (screen.blocker) {
