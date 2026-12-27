@@ -47,6 +47,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 
 - Apply mode A walks the form filling drafts (required fields block Next), records every question, stops before Submit; after approval it walks again with the approved answers (Joey); alternative: read all screens up front; impossible on real multi-step forms.
 - Mode B with dry run off stops on the final screen for Joey to click Submit; modes A (after approval) and C submit themselves (Joey).
+- Mode A picks its pass from GET /internal/applications/:id/answers (Joey): approved answers present with appliedAt null = approved pass, none = review pass; Core writes them into application_answers on approve and implements the route (core-api); alternative: answers in the queue payload; keeps answers out of pg-boss.
 - Company cap is checked only by Core at enqueue time (Joey); alternative: internal cap route re-checked by Apply; small race if two applies are queued at once.
 - Playwright is a runtime dependency of @callback/server (Apply drives Chromium in production); browsers come from `npx playwright install chromium`.
 - Fake ATS is a Fastify app in src/apply/fakeAts with in-memory sessions; form bodies parsed with Node's `Request.formData()`; alternative: @fastify/multipart + @fastify/formbody; no new dependency.
@@ -63,6 +64,11 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - A CAPTCHA that isn't cleared is handoff `login` (Joey); alternative: add `captcha` to the enum; both mean a person has to finish it in the browser, so no schema change.
 - Mode B never fills a sign-in form (no passwords are stored); the user signs in.
 - "Submitted" means the screen after Submit has no form fields, no blocker and no errors; alternative: per-ATS confirmation checks; generic, could misread an odd confirmation page.
+- Mode A sends Core a new result outcome `awaitingApproval` when drafts are ready; alternative: a progress step only; progress is free text for SSE, review needs a typed signal.
+- Mode A review pass stops where a required field has no usable draft and asks for review then; the next pass gets further and any new question goes back to review; alternative: fill a placeholder to see later screens; never puts a made-up answer in the form.
+- Mode A approved pass matches approved answers to questions by exact label text; a question not in the approved list is drafted (so Core records it) and sent back to review.
+- A mode A job for an application that already has appliedAt does nothing and sends no result (outcome `alreadySubmitted`, internal to Apply); alternative: report failed; a duplicate job must not change a submitted application.
+- Modes A and C share one walker with nobody at the browser (`autoWalk`): login wall / unsupported field = handoff, CAPTCHA = handoff `login` before Next or Submit, never clicked.
 - Attestation checkboxes (label says agree, certify, attest, acknowledge, consent, confirm, declare, affirm, authorize, understand, have read) are ticked only from an answer-bank answer, never a generated draft, in every mode (review); alternative: trust high-confidence drafts; a model must never certify something for the user. Detection is by label, so an oddly worded attestation could slip past.
 - Mode B final screen: if the user never clicks Submit, the result is failed "Timed out waiting for you to Submit", not a handoff (review).
 - Fetch sources return a common `SourcePosting` (fields mapped, nothing inferred); salary from text, annualizing, level, years and location ids happen in normalize; alternative: each source normalizes fully; one place for the shared rules, sources stay thin.
@@ -125,7 +131,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
-- `runApply` returns failed "Mode A/C is not built yet" until those PRs land.
+- `runApply` returns failed "Mode C is not built yet" until that PR lands.
 - Apply has no cancel support yet (POST /applications/:id/cancel); it comes with the worker.
 - Greenhouse's jobs endpoint has no work setup, employment type or structured pay; normalize infers them from the text.
 - Assumption: duplicate jobs (duplicateOf set) get no matches, so a skip on the primary covers its copies.
