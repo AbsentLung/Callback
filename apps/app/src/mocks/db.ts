@@ -1,4 +1,10 @@
-import type { ApplicationListItem, Location, Match, Me, SearchProfile } from '@callback/shared';
+import type { ApplicationDetail, ApplicationDraft, Location, Match, Me, SearchProfile } from '@callback/shared';
+
+// Stored fields only; handlers derive unansweredDrafts and capUsed like Core would.
+export type MockApplication = Omit<ApplicationDetail, 'drafts' | 'unansweredDrafts' | 'capUsed'> & {
+  dismissedAt: string | null;
+};
+export type MockDraft = ApplicationDraft & { applicationId: number };
 
 type MockMatch = Match & { searchProfileId: number; summary: string };
 
@@ -7,6 +13,7 @@ const nyc: Location = { id: 11, name: 'New York City', kind: 'city', path: ['New
 const us: Location = { id: 1, name: 'US', kind: 'country', path: [] };
 
 let nextId = 100;
+let nextDraftId = 1;
 export function match(
   searchProfileId: number,
   company: string,
@@ -46,6 +53,41 @@ export function match(
   };
 }
 
+export function application(
+  id: number,
+  companyName: string,
+  title: string,
+  mode: MockApplication['mode'],
+  handoff: MockApplication['handoff'],
+  appliedAt: string | null,
+  job: Partial<Pick<MockApplication, 'matchId' | 'url' | 'workSetup' | 'salaryMin' | 'salaryMax' | 'location' | 'summary' | 'answers'>> = {},
+): MockApplication {
+  return {
+    id, companyName, title, mode, handoff, appliedAt,
+    matchId: id + 500,
+    url: `https://jobs.example.com/${companyName.toLowerCase()}/${id}`,
+    workSetup: 'hybrid', salaryMin: 190_000, salaryMax: 240_000, location: 'Manhattan',
+    summary: `${companyName} is hiring a ${title}.`,
+    hasCoverLetter: false,
+    resumeName: 'Joey_Resume_2026.pdf',
+    dismissedAt: null,
+    answers: [],
+    ...job,
+  };
+}
+
+// The wireframe's five questions: two saved answers, two LLM drafts, one it couldn't draft.
+export function draftsFor(applicationId: number, company: string): MockDraft[] {
+  const rows: Omit<ApplicationDraft, 'id'>[] = [
+    { question: 'Are you authorized to work in the US?', answer: 'Yes', source: 'answerBank', confidence: 'high', saveToBank: false },
+    { question: 'Desired salary', answer: '$200,000', source: 'answerBank', confidence: 'high', saveToBank: false },
+    { question: `Why do you want to work at ${company}?`, answer: `The backend work at ${company} (payments, queues, rate limits) is close to what I built at Textline.`, source: 'llm', confidence: 'medium', saveToBank: true },
+    { question: 'Tell us about a system you designed end to end.', answer: 'At Textline I led the Instagram DM integration: queues, flush jobs, and round-robin rate limiting.', source: 'llm', confidence: 'medium', saveToBank: false },
+    { question: 'Are you comfortable with on-call one week per month?', answer: null, source: null, confidence: null, saveToBank: true },
+  ];
+  return rows.map((row) => ({ ...row, id: nextDraftId++, applicationId }));
+}
+
 function seed() {
   return {
     me: {
@@ -74,13 +116,22 @@ function seed() {
       match(2, 'Figma', 'Staff Engineer', 90, { where: us, remote: true, workSetup: 'remote', salary: [230_000, 280_000] }),
     ],
     applications: [
-      { id: 1, title: 'Senior Backend Engineer', companyName: 'Ramp', mode: 'A', handoff: null, appliedAt: '2026-12-22T14:14:00Z' },
-      { id: 2, title: 'Staff Engineer', companyName: 'Hex', mode: 'B', handoff: null, appliedAt: '2026-12-21T16:02:00Z' },
-      { id: 3, title: 'Senior Software Engineer', companyName: 'Plaid', mode: 'C', handoff: null, appliedAt: '2026-12-20T11:40:00Z' },
-      { id: 4, title: 'Staff Backend Engineer', companyName: 'Ramp', mode: 'A', handoff: null, appliedAt: '2026-12-18T09:30:00Z' },
-      { id: 5, title: 'Software Engineer III', companyName: 'Acme', mode: 'A', handoff: 'newQuestions', appliedAt: null },
-      { id: 6, title: 'Backend Engineer', companyName: 'Linear', mode: 'C', handoff: 'login', appliedAt: null },
-    ] as ApplicationListItem[],
+      application(1, 'Ramp', 'Senior Backend Engineer', 'A', null, '2026-12-22T14:14:00Z', {
+        answers: [
+          { id: 1, question: 'Authorized to work in the US?', answer: 'Yes' },
+          { id: 2, question: 'Desired salary', answer: '$200,000' },
+          { id: 3, question: 'Why Ramp?', answer: "I like that Ramp's product saves finance teams real hours." },
+          { id: 4, question: 'A system you designed end to end', answer: 'At Textline I led the Instagram DM integration.' },
+          { id: 5, question: 'On-call one week per month?', answer: 'Yes' },
+        ],
+      }),
+      application(2, 'Hex', 'Staff Engineer', 'B', null, '2026-12-21T16:02:00Z', { location: 'Remote (US)', workSetup: 'remote', salaryMin: 210_000, salaryMax: 260_000 }),
+      application(3, 'Plaid', 'Senior Software Engineer', 'C', null, '2026-12-20T11:40:00Z'),
+      application(4, 'Ramp', 'Staff Backend Engineer', 'A', null, '2026-12-18T09:30:00Z', { salaryMin: 230_000, salaryMax: 280_000 }),
+      application(5, 'Acme', 'Software Engineer III', 'A', 'newQuestions', null),
+      application(6, 'Linear', 'Backend Engineer', 'C', 'login', null),
+    ],
+    drafts: draftsFor(5, 'Acme'),
     // Companies already at the cap (3 per 90 days), so apply is refused.
     cappedCompanies: ['Plaid'],
   };
@@ -91,5 +142,6 @@ export let db = seed();
 // Handlers mutate db; tests reset it so each starts from the same data.
 export function resetDb() {
   nextId = 100;
+  nextDraftId = 1;
   db = seed();
 }

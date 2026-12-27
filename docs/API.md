@@ -57,12 +57,15 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 | Method | Path | What it does |
 |---|---|---|
 | POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C) |
-| GET | /applications?tab=needsYou\|applied&cursor= | List (title, company, appliedAt). `needsYou` = not yet submitted (appliedAt null); `applied` (default) = submitted, newest first. Response has `counts` { needsYou, applied } across all tabs |
-| GET | /applications/:id | Detail: job as applied, answers, resume |
-| GET | /applications/:id/events | SSE: live progress from Apply |
+| GET | /applications?tab=needsYou\|applied&q=&cursor= | List: title, company, mode, handoff, appliedAt, location, salaryMin/Max, unansweredDrafts. `needsYou` = not yet submitted (appliedAt null) and not dismissed; `applied` (default) = submitted, newest first. `q` matches title or company name, case-insensitive. Response has `counts` { needsYou, applied } across all tabs, ignoring `q` |
+| GET | /applications/:id | Detail: job as applied, answers sent, `resumeName` (original filename), `capUsed` (submitted applications to the same company, by companyId through match → job, within the user's cap window). While `appliedAt` is null it also returns `drafts` from application_drafts: { id, question, answer (null = needs you), source (answerBank \| llm \| null), confidence (high \| medium \| low \| null), saveToBank } |
+| GET | /applications/:id/events | SSE: live progress from Apply. Each event is { step, message, at }; `step` is one of opening, reading, drafting, waitingForYou, submitting |
 | PUT | /applications/:id/cover-letter | Upload a cover letter for this application (multipart), sets coverLetterKey |
+| PATCH | /applications/:id/drafts/:draftId | Save for later: { answer?, saveToBank? } updates one application_drafts row (a blank answer is stored as null, i.e. needs you); returns the updated draft. 409 once appliedAt is set |
 | POST | /applications/:id/approve | Review mode: approve drafted answers (each with saveToBank), let Apply submit |
 | POST | /applications/:id/cancel | Stop a queued or running apply |
+| POST | /applications/:id/retry | Needs you → Resume: re-sends apply with the same applicationId in its mode. Re-checks the company cap (409 if at cap) and 409 if an attempt is already running. 202 with the list item |
+| POST | /applications/:id/dismiss | Sets dismissedAt, so it leaves Needs you; a running attempt is cancelled first. 204 |
 | GET | /applications/:id/resume | Download the resume that was sent |
 
 ## Answers (your answer bank, user_answers)
@@ -80,7 +83,7 @@ Every /internal/* request carries `Authorization: Bearer <CORE_SERVICE_TOKEN>`. 
 | GET | /internal/applications/:id | `{ mode, url, resumeKey, resumeName, autopilot }` (`applyTargetSchema`): what the Apply worker needs to start; `resumeName` is the uploaded file name (null if unknown), `autopilot` the user's setting |
 | GET | /internal/applications/:id/answers | `{ appliedAt, answers: [{ question, answer }] }` from application_answers (Core writes them on approve). Mode A: answers present and appliedAt null → approved pass; no answers → review pass |
 | POST | /internal/applications/:id/draft-answers | Form questions (with options for select/radio) in → drafted answers out (answer bank first, then LLM) |
-| POST | /internal/applications/:id/progress | Apply reports a step; Core fans it out over SSE |
+| POST | /internal/applications/:id/progress | Apply reports a step (opening \| reading \| drafting \| waitingForYou \| submitting); Core fans it out over SSE |
 | POST | /internal/applications/:id/result | Submitted / failed / handoff (login, newQuestions, unsupported) / awaitingApproval (mode A drafts ready for review). A dry run sends no result. |
 
 ## Decisions

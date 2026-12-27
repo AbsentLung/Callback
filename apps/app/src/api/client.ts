@@ -21,7 +21,8 @@ export async function api<T extends z.ZodType>(
   init?: RequestInit,
 ): Promise<z.infer<T>> {
   // Fastify rejects a JSON content-type with an empty body, so only send it with one.
-  const headers = init?.body === undefined ? init?.headers : { 'content-type': 'application/json', ...init.headers };
+  // JSON bodies only: fetch sets the multipart boundary itself, and Fastify rejects JSON with no body.
+  const headers = typeof init?.body === 'string' ? { 'content-type': 'application/json', ...init.headers } : init?.headers;
   const res = await fetch(API_URL + path, { ...init, headers });
   const body = await readJson(res);
   if (!res.ok) {

@@ -37,7 +37,7 @@ it('Apply ▾ lists the modes, marks the default, and applies in the chosen one'
   await fireEvent.press(screen.getByLabelText('Apply, choose mode'));
   expect(await screen.findByText('A · Review every answer (default)')).toBeTruthy();
   await fireEvent.press(screen.getByText('B · Fill screen by screen'));
-  await screen.findByText('Apply 7');
+  await screen.findByRole('header', { name: /Apply · Ramp · Senior Backend Engineer/ });
   expect(router.getPathname()).toBe('/apply/7');
   expect(db.applications.at(-1)?.mode).toBe('B');
 });
