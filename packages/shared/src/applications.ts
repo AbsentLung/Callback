@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { cursorQuerySchema, idSchema, pageSchema, timestampSchema } from './common.js';
-import { applyModeSchema, autopilotSchema, handoffSchema, workSetupSchema } from './enums.js';
+import {
+  applyModeSchema,
+  applyStepSchema,
+  autopilotSchema,
+  confidenceSchema,
+  draftSourceSchema,
+  handoffSchema,
+  workSetupSchema,
+} from './enums.js';
 
 export const applyRequestSchema = z.object({ mode: applyModeSchema.optional() });
 
@@ -11,16 +19,23 @@ export const applicationListItemSchema = z.object({
   mode: applyModeSchema,
   handoff: handoffSchema.nullable(),
   appliedAt: timestampSchema.nullable(),
+  location: z.string().nullable(),
+  salaryMin: z.number().int().nullable(),
+  salaryMax: z.number().int().nullable(),
+  // Drafts with no answer: "New questions (n)" on a Needs you row.
+  unansweredDrafts: z.number().int().nonnegative(),
 });
 export type ApplicationListItem = z.infer<typeof applicationListItemSchema>;
 
-// needsYou = attempts not yet submitted (appliedAt null); applied = submitted, newest first.
+// needsYou = attempts not yet submitted (appliedAt null) and not dismissed; applied = submitted, newest first.
 export const applicationTabs = ['needsYou', 'applied'] as const;
 export const applicationTabSchema = z.enum(applicationTabs);
 export type ApplicationTab = z.infer<typeof applicationTabSchema>;
 
 export const applicationsQuerySchema = cursorQuerySchema.extend({
   tab: applicationTabSchema.default('applied'),
+  // Case-insensitive match on title or company name; counts ignore it.
+  q: z.string().trim().min(1).max(200).optional(),
 });
 
 // Counts cover all of the user's applications, whichever tab was asked for.
@@ -32,18 +47,40 @@ export const applicationsPageSchema = pageSchema(applicationListItemSchema).exte
 });
 export type ApplicationsPage = z.infer<typeof applicationsPageSchema>;
 
+// application_drafts row. A null answer means Apply couldn't draft it: "Needs you".
+export const applicationDraftSchema = z.object({
+  id: idSchema,
+  question: z.string(),
+  answer: z.string().nullable(),
+  source: draftSourceSchema.nullable(),
+  confidence: confidenceSchema.nullable(),
+  saveToBank: z.boolean(),
+});
+export type ApplicationDraft = z.infer<typeof applicationDraftSchema>;
+
 export const applicationDetailSchema = applicationListItemSchema.extend({
   matchId: idSchema,
   url: z.url(),
   workSetup: workSetupSchema,
-  salaryMin: z.number().int().nullable(),
-  salaryMax: z.number().int().nullable(),
-  location: z.string().nullable(),
   summary: z.string().nullable(),
   hasCoverLetter: z.boolean(),
+  // Original filename of the resume sent (or to be sent).
+  resumeName: z.string().nullable(),
+  // Submitted applications to the same company (by companyId) within the user's cap window.
+  capUsed: z.number().int().nonnegative(),
   answers: z.array(z.object({ id: idSchema, question: z.string(), answer: z.string() })),
+  // Empty once appliedAt is set; answers then holds what was sent.
+  drafts: z.array(applicationDraftSchema),
 });
 export type ApplicationDetail = z.infer<typeof applicationDetailSchema>;
+
+// Save for later. A blank answer is stored as null ("Needs you"). Returns the updated draft.
+export const patchApplicationDraftSchema = z
+  .object({ answer: z.string().max(10000).optional(), saveToBank: z.boolean().optional() })
+  .refine((body) => body.answer !== undefined || body.saveToBank !== undefined, {
+    message: 'Send answer or saveToBank',
+  });
+export type PatchApplicationDraft = z.infer<typeof patchApplicationDraftSchema>;
 
 // Review mode: the user may edit drafts before approving, and choose which go into the answer bank.
 export const approveApplicationSchema = z.object({
@@ -70,8 +107,6 @@ export const approvedAnswersResponseSchema = z.object({
 });
 export type ApprovedAnswers = z.infer<typeof approvedAnswersResponseSchema>;
 
-export const confidenceSchema = z.enum(['high', 'medium', 'low']);
-
 export const draftAnswersRequestSchema = z.object({
   questions: z.array(z.object({
     question: z.string().trim().min(1).max(2000),
@@ -84,7 +119,7 @@ export const draftAnswersResponseSchema = z.object({
     z.object({
       question: z.string(),
       answer: z.string(),
-      source: z.enum(['answerBank', 'llm']),
+      source: draftSourceSchema,
       confidence: confidenceSchema,
     }),
   ),
@@ -93,7 +128,7 @@ export type DraftAnswersResponse = z.infer<typeof draftAnswersResponseSchema>;
 
 // Sent by Apply to /internal/.../progress and relayed to the client over SSE.
 export const progressEventSchema = z.object({
-  step: z.string().trim().min(1).max(100),
+  step: applyStepSchema,
   message: z.string().max(1000),
   at: timestampSchema,
 });

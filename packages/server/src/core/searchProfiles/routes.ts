@@ -1,17 +1,19 @@
 import {
-  createSearchProfileSchema, exclusionsSchema, idParamsSchema, patchSearchProfileSchema,
-  putJobTitlesSchema, putLocationsSchema,
+  createSearchProfileSchema, exclusionsSchema, idParamsSchema, parseExclusionsSchema,
+  patchSearchProfileSchema, putJobTitlesSchema, putLocationsSchema,
 } from '@callback/shared';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../../db/client.js';
 import { applications, matches, searchProfiles } from '../../db/schema/index.js';
+import type { LlmProvider } from '../../llm/llm.js';
 import type { JobQueue } from '../../queue/jobQueue.js';
 import { HttpError } from '../errors.js';
 import { listProfiles, loadDetail, ownProfile } from './detail.js';
+import { parseExclusions } from './exclusionsParse.js';
 import { replaceExclusions, replaceJobTitles, replaceLocations } from './replace.js';
 
-type Deps = { db: Db; queue: JobQueue };
+type Deps = { db: Db; queue: JobQueue; llm: LlmProvider };
 
 async function hasApplications(db: Db, profileId: number): Promise<boolean> {
   const [row] = await db
@@ -23,7 +25,7 @@ async function hasApplications(db: Db, profileId: number): Promise<boolean> {
   return row !== undefined;
 }
 
-export async function searchProfileRoutes(api: FastifyInstance, { db, queue }: Deps) {
+export async function searchProfileRoutes(api: FastifyInstance, { db, queue, llm }: Deps) {
   // Fetch owns ranking; Core only asks it to re-rank after an edit.
   const saved = async (userId: number, id: number) => {
     await queue.send('rescore', { searchProfileId: id });
@@ -84,6 +86,13 @@ export async function searchProfileRoutes(api: FastifyInstance, { db, queue }: D
     const { id } = await own(req);
     await replaceExclusions(db, id, exclusionsSchema.parse(req.body));
     return saved(req.userId, id);
+  });
+
+  // Proposals only: the client merges them with the current lists and saves with PUT.
+  api.post('/search-profiles/:id/exclusions/parse', async (req) => {
+    await own(req);
+    const { text } = parseExclusionsSchema.parse(req.body);
+    return parseExclusions(db, llm, text);
   });
 
   api.post('/search-profiles/:id/refresh', async (req, reply) => {
