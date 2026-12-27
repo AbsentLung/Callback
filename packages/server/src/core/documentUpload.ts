@@ -29,15 +29,32 @@ export function kindOfKey(key: string): DocumentKind {
   return key.endsWith('.docx') ? 'docx' : 'pdf';
 }
 
+// Keep only the name itself (browsers may send a path) and drop control characters.
+export function cleanFilename(name: string, kind: DocumentKind): string {
+  const last = name.split(/[/\\]/).pop() ?? '';
+  const printable = [...last].filter((c) => c.charCodeAt(0) > 0x1f && c !== '\u007f').join('');
+  return printable.trim().slice(0, 200) || `resume.${kind}`;
+}
+
+// RFC 6266: an ASCII fallback for old clients plus the exact UTF-8 name.
+export function attachmentHeader(filename: string): string {
+  const ascii = filename.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  const encoded = encodeURIComponent(filename).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
 // Reads the one uploaded file; multipart's fileSize limit turns an oversize file into a 413.
 export async function readDocumentUpload(
   req: FastifyRequest,
-): Promise<{ bytes: Uint8Array; kind: DocumentKind }> {
+): Promise<{ bytes: Uint8Array; kind: DocumentKind; filename: string }> {
   if (!req.isMultipart()) throw new HttpError(415, 'Send the file as multipart/form-data');
   const file = await req.file();
   if (!file) throw new HttpError(400, 'No file uploaded');
   const bytes = new Uint8Array(await file.toBuffer());
   const kind = detectDocumentKind(bytes, file.filename, file.mimetype);
   if (!kind) throw new HttpError(415, 'File must be a PDF or DOCX');
-  return { bytes, kind };
+  return { bytes, kind, filename: cleanFilename(file.filename, kind) };
 }

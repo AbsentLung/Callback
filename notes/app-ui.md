@@ -1,0 +1,42 @@
+# App UI notes
+
+Decision log for the app (apps/app) and its shared contracts. One line each: decision; alternative; trade-off. Moved here from the root NOTES.md on 2026-12-27; add new entries here, not to NOTES.md.
+
+## Decisions
+- List pages carry `counts` for every tab (matches: new/saved/skipped/applied per search profile; applications: needsYou/applied), and `GET /applications` takes `?tab=needsYou|applied` (default applied), approved by Joey; alternative: a separate counts endpoint; one request fills both the list and the tab labels.
+- Review drafts live in their own table, application_drafts (Joey): application_answers keeps only what was sent. `GET /applications/:id` returns `drafts` while `appliedAt` is null; a null answer means "Needs you". Core builds the table and d2.mjs; shared has the schema (`applicationDraftSchema`, `draftSources`, `confidences`).
+- Apply progress steps are the shared `applySteps` enum: opening, reading, drafting, waitingForYou, submitting (Joey); SSE events carry one of them in `step`.
+- App UI built against MSW mocks (Joey); handlers follow docs/API.md under `http://127.0.0.1:4000/api/v1`; alternative: wait for Core routes; screens progress in parallel, and turning MSW off later is the only switch.
+- App deps approved by Joey: msw, expo-router (+ its required peers expo-linking, expo-constants, react-native-safe-area-context, react-native-screens), @tanstack/react-query, Jest via jest-expo + @testing-library/react-native.
+- App tests run with Jest (jest-expo), not Vitest; root `npm test` runs Vitest then the app's Jest; alternative: Vitest for RN; RN/Expo modules need jest-expo's transforms and mocks.
+- Top bar combines both wireframes (Matches, Applications, Needs you, settings); profile picker and Refresh sit in the matches screen's toolbar; alternative: put them in the global bar; they only apply to matches.
+- Metro gets a small resolver that maps `./x.js` to `x.ts` for workspace packages; alternative: drop `.js` from shared imports; server packages keep NodeNext-style imports.
+- Jest: custom environment keeps Node's fetch (Expo replaces it with a stubbed native fetch) and fake timers leave nextTick/setImmediate/queueMicrotask real, because renderRouter enables fake timers and MSW needs those queues.
+- Tests live outside src/app: Expo Router treats every file there as a route.
+- The app's `api()` reads errors as Core's `{ error }` body (core-api errors.ts) and sends `content-type: application/json` only with a body, since Fastify 400s a JSON POST with an empty body (reviewer).
+- Matches feed split into three PRs (mock data + hooks; list + card actions; detail pane, Apply mode menu, keys, mobile) to stay under ~500 lines.
+- Assumption: `GET /search-profiles` returns a cursor page; `POST /matches/:id/apply` returns 201 with the new application (list-item shape); a company-cap refusal is 409 with Core's `{ error }` body holding the message to show.
+- Assumption: starting an apply moves the match to `applied` (so it leaves New), even before `appliedAt` is set.
+- Assumption: match `score` is 0-100 and shown rounded.
+- Skip and Apply are hidden on skipped/applied cards; pressing the active vote again clears it (sends `vote: null`).
+- Matches detail pane shows beside the list at >= 900px wide; narrower screens are list-only and a card opens `/matches/[id]` full screen (wireframe note); alternative: a modal; a route keeps Back working on phones.
+- Keyboard shortcuts (J/K, S, A, ↑/↓) are web only and ignored while typing or with Cmd/Ctrl/Alt; A applies in the default mode, the menu is for other modes.
+- Apply ▾ marks the default mode from `GET /me` (`defaultMode`); card Apply and the A key send no mode, so Core uses the default.
+- Matches list is a FlatList with infinite scroll (`useInfiniteQuery`, 25 per page, next page on `onEndReached` via `nextCursor`), per the design (reviewer); tab counts come from the first page.
+- Apply review tags: unchanged answer-bank answer = "Saved answer" (no toggle, already in the bank); LLM draft = "Drafted · will save/not saved"; empty = "Needs you"; typed into an empty one = "Your answer"; changed draft = "Edited". All but Saved answer toggle `saveToBank`.
+
+## Stubs and limitations
+- App UI runs only against MSW mocks; no screen has talked to the real Core yet. Core will also need CORS for the Expo web origin.
+- MSW mock list endpoints ignore `cursor`/`limit` and return `nextCursor: null`, except the matches list, whose mock cursor is a plain offset.
+- Settings and applications routes are placeholders until their screen PRs land.
+- Apply review: the resume row says "from your profile" (no filename is stored); the cover-letter row shows only whether one is attached. Upload needs a file picker (e.g. expo-document-picker), a new dependency not yet approved.
+- Save for later keeps nothing: there is no route to store edited drafts, so it just goes to Needs you and typed answers are lost. Needs a decision (e.g. PATCH /applications/:id/drafts/:draftId) before Core builds it.
+- Apply progress SSE is web only: React Native has no built-in EventSource, and a polyfill would be a new dependency. Native shows the step from page state only.
+- Core doesn't replay past steps, so a review opened after the fact starts the tracker at "Waiting for you" (assumed; drafts present means Apply already stopped there).
+- Mock SSE handler is registered in the browser worker only (MSW's sse() needs EventSource, which Jest's Node lacks); screen tests set the step locally after approve, and `subscribeToProgress` has its own unit test with a fake EventSource.
+- Approve and cancel responses aren't specified; the app only relies on 2xx. Mock approve returns 202 and pushes one "submitting" step; mock cancel deletes the application and its drafts.
+- The detail pane has no Requirements section: jobs store one `summary`, not separate requirements.
+- The wireframe's grey "possible" card (e.g. location unclear) isn't shown: no API field says a match is uncertain.
+- Salaries are always shown with `$`; `jobs.currency` is ignored for now.
+- MSW mock errors copy Core's `{ error }` shape (400 adds `issues`).
+- MSW mock company cap is hardcoded (Plaid is "at the cap"), not counted from applications.

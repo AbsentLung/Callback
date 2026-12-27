@@ -43,7 +43,7 @@ Job search and auto-apply app. v1 is local and single-user (Joey). Read these be
 - Commit messages: imperative, short summary line.
 
 ## Commands
-- `npm install`, then `cp .env.example .env`
+- `npm install`, then `cp .env.example .env`, then `npx playwright install chromium` (Apply and its tests)
 - `docker compose up -d db` (Postgres on host port 5433; override with `DB_PORT`)
 - `npm run db:migrate` / `npm run db:seed` (`npm run db:generate` after schema changes)
 - `npm run dev` (Expo web + Core on 127.0.0.1:4000), `npm run dev:fetch`, `npm run dev:apply`
