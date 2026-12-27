@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addUserSkillSchema, applicationsPageSchema, applicationsQuerySchema, applyResultSchema, approveApplicationSchema,
-  applicationDraftSchema, cursorQuerySchema, exclusionsSchema, matchesPageSchema, progressEventSchema, patchMatchSchema, patchMeSchema, userQuestionsSchema,
+  applicationDraftSchema, patchApplicationDraftSchema, cursorQuerySchema, exclusionsSchema, matchesPageSchema, progressEventSchema, patchMatchSchema, patchMeSchema, userQuestionsSchema,
 } from './index.js';
 
 describe('API schemas', () => {
@@ -51,6 +51,12 @@ describe('API schemas', () => {
     expect(applicationDraftSchema.safeParse({ ...draft, answer: null, source: null, confidence: null }).success).toBe(true);
     expect(applicationDraftSchema.safeParse({ ...draft, answer: 'Yes', source: 'answerBank', confidence: 'high' }).success).toBe(true);
     expect(applicationDraftSchema.safeParse({ ...draft, answer: 'Yes', source: 'guess', confidence: null }).success).toBe(false);
+  });
+
+  it('patches a draft with answer, saveToBank or both, but not neither', () => {
+    expect(patchApplicationDraftSchema.safeParse({ answer: 'Yes' }).success).toBe(true);
+    expect(patchApplicationDraftSchema.safeParse({ saveToBank: false }).success).toBe(true);
+    expect(patchApplicationDraftSchema.safeParse({}).success).toBe(false);
   });
 
   it('only accepts the five apply steps in progress events', () => {

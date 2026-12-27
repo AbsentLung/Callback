@@ -91,8 +91,22 @@ it('Cancel stops the apply and goes back to matches', async () => {
   expect(db.applications.some((a) => a.id === 5)).toBe(false);
 });
 
-it('Save for later goes to Needs you', async () => {
+it('Save for later keeps edits and goes to Needs you', async () => {
   await openReview();
+  await fireEvent.changeText(screen.getByLabelText(onCallQuestion), 'Yes');
+  await fireEvent.press(screen.getByLabelText('Drafted · will save, save to answer bank'));
   await fireEvent.press(screen.getByRole('button', { name: 'Save for later' }));
   await waitFor(() => expect(screen).toHavePathname('/applications'));
+
+  const drafts = db.drafts.filter((d) => d.applicationId === 5);
+  expect(drafts[4]).toMatchObject({ answer: 'Yes', saveToBank: true });
+  expect(drafts[2]).toMatchObject({ saveToBank: false });
+});
+
+it('reopening a saved review shows the saved edits', async () => {
+  const onCall = db.drafts.find((d) => d.applicationId === 5 && d.answer === null);
+  if (onCall) onCall.answer = 'Yes, saved earlier';
+  await openReview();
+  expect(screen.getByLabelText(onCallQuestion).props.value).toBe('Yes, saved earlier');
+  expect(screen.getByRole('button', { name: 'Approve & submit' })).toBeEnabled();
 });

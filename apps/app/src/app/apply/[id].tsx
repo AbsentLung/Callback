@@ -1,11 +1,11 @@
 import type { ApplicationDetail } from '@callback/shared';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useApplication, useApprove, useCancel } from '../../api/applications';
+import { useApplication, useApprove, useCancel, useSaveDrafts } from '../../api/applications';
 import { DraftCard } from '../../components/DraftCard';
 import { ReviewFooter } from '../../components/ReviewFooter';
 import { StepTracker } from '../../components/StepTracker';
-import { approvalAnswers, useApplyStep, useReviewAnswers } from '../../review';
+import { approvalAnswers, draftChanges, useApplyStep, useReviewAnswers } from '../../review';
 import { colors } from '../../theme';
 
 export default function ApplyScreen() {
@@ -24,13 +24,18 @@ function Review({ application }: { application: ApplicationDetail }) {
   const [step, setStep] = useApplyStep(application.id, drafts.length > 0);
   const approve = useApprove(application.id);
   const cancel = useCancel(application.id);
+  const saveDrafts = useSaveDrafts(application.id);
   const approved = approve.isSuccess;
   const reviewing = step === 'waitingForYou' && drafts.length > 0 && !approved;
 
   const onApprove = () =>
     approve.mutate({ answers: approvalAnswers(drafts, review.values) }, { onSuccess: () => setStep('submitting') });
   const onCancel = () => cancel.mutate(undefined, { onSuccess: () => router.replace('/matches') });
-  const error = approve.error ?? cancel.error;
+  const onSaveForLater = () =>
+    saveDrafts.mutate(draftChanges(drafts, review.values), {
+      onSuccess: () => router.push('/applications?tab=needsYou'),
+    });
+  const error = approve.error ?? cancel.error ?? saveDrafts.error;
 
   return (
     <ScrollView contentContainerStyle={styles.screen}>
@@ -80,11 +85,10 @@ function Review({ application }: { application: ApplicationDetail }) {
         <ReviewFooter
           mode={application.mode}
           unanswered={review.unanswered}
-          busy={approve.isPending || cancel.isPending}
+          busy={approve.isPending || cancel.isPending || saveDrafts.isPending}
           error={error ? error.message : null}
           onCancel={onCancel}
-          // Edits aren't kept yet: there is no route to save drafts.
-          onSaveForLater={() => router.push('/applications?tab=needsYou')}
+          onSaveForLater={onSaveForLater}
           onApprove={onApprove}
         />
       )}

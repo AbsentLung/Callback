@@ -1,4 +1,4 @@
-import type { ApplicationDraft, approveApplicationSchema, ProgressEvent } from '@callback/shared';
+import type { ApplicationDraft, approveApplicationSchema, PatchApplicationDraft, ProgressEvent } from '@callback/shared';
 import { useEffect, useState } from 'react';
 import type { z } from 'zod';
 import { subscribeToProgress } from './api/progress';
@@ -50,6 +50,21 @@ export function approvalAnswers(
   return drafts.map((d) => {
     const value = values[d.id] ?? { answer: d.answer ?? '', saveToBank: d.saveToBank };
     return { question: d.question, answer: value.answer.trim(), saveToBank: value.saveToBank };
+  });
+}
+
+// Only what changed, so Save for later sends one small PATCH per edited draft.
+export function draftChanges(
+  drafts: ApplicationDraft[],
+  values: Record<number, DraftValue>,
+): { id: number; patch: PatchApplicationDraft }[] {
+  return drafts.flatMap((d) => {
+    const value = values[d.id];
+    if (!value) return [];
+    const patch: PatchApplicationDraft = {};
+    if (value.answer.trim() !== (d.answer ?? '')) patch.answer = value.answer.trim();
+    if (value.saveToBank !== d.saveToBank) patch.saveToBank = value.saveToBank;
+    return Object.keys(patch).length > 0 ? [{ id: d.id, patch }] : [];
   });
 }
 

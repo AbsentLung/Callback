@@ -1,8 +1,10 @@
 import {
   applicationDetailSchema,
+  applicationDraftSchema,
   applicationsPageSchema,
   type ApplicationTab,
   type approveApplicationSchema,
+  type PatchApplicationDraft,
 } from '@callback/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -42,5 +44,21 @@ export function useCancel(id: number) {
       queryClient.invalidateQueries({ queryKey: ['applications'] });
       queryClient.invalidateQueries({ queryKey: ['matches'] });
     },
+  });
+}
+
+export function useSaveDrafts(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: { id: number; patch: PatchApplicationDraft }[]) =>
+      Promise.all(
+        changes.map((c) =>
+          api(`/applications/${id}/drafts/${c.id}`, applicationDraftSchema, {
+            method: 'PATCH',
+            body: JSON.stringify(c.patch),
+          }),
+        ),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['applications'] }),
   });
 }

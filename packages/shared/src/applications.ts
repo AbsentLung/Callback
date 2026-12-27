@@ -65,6 +65,14 @@ export const applicationDetailSchema = applicationListItemSchema.extend({
 });
 export type ApplicationDetail = z.infer<typeof applicationDetailSchema>;
 
+// Save for later. A blank answer is stored as null ("Needs you"). Returns the updated draft.
+export const patchApplicationDraftSchema = z
+  .object({ answer: z.string().max(10000).optional(), saveToBank: z.boolean().optional() })
+  .refine((body) => body.answer !== undefined || body.saveToBank !== undefined, {
+    message: 'Send answer or saveToBank',
+  });
+export type PatchApplicationDraft = z.infer<typeof patchApplicationDraftSchema>;
+
 // Review mode: the user may edit drafts before approving, and choose which go into the answer bank.
 export const approveApplicationSchema = z.object({
   answers: z.array(

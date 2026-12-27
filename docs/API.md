@@ -61,6 +61,7 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 | GET | /applications/:id | Detail: job as applied, answers sent, resume. While `appliedAt` is null it also returns `drafts` from application_drafts: { id, question, answer (null = needs you), source (answerBank \| llm \| null), confidence (high \| medium \| low \| null), saveToBank } |
 | GET | /applications/:id/events | SSE: live progress from Apply. Each event is { step, message, at }; `step` is one of opening, reading, drafting, waitingForYou, submitting |
 | PUT | /applications/:id/cover-letter | Upload a cover letter for this application (multipart), sets coverLetterKey |
+| PATCH | /applications/:id/drafts/:draftId | Save for later: { answer?, saveToBank? } updates one application_drafts row (a blank answer is stored as null, i.e. needs you); returns the updated draft. 409 once appliedAt is set |
 | POST | /applications/:id/approve | Review mode: approve drafted answers (each with saveToBank), let Apply submit |
 | POST | /applications/:id/cancel | Stop a queued or running apply |
 | GET | /applications/:id/resume | Download the resume that was sent |

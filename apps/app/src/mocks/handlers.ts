@@ -1,7 +1,9 @@
 import {
   applyRequestSchema,
   approveApplicationSchema,
+  patchApplicationDraftSchema,
   type ApplicationDetail,
+  type ApplicationDraft,
   type ApplicationListItem,
   patchMatchSchema,
   type ApplicationsPage,
@@ -10,7 +12,7 @@ import {
 } from '@callback/shared';
 import { http, HttpResponse } from 'msw/http';
 import { API_URL } from '../api/client';
-import { application, db, draftsFor, type MockApplication } from './db';
+import { application, db, draftsFor, type MockApplication, type MockDraft } from './db';
 import { pushStep } from './progress';
 
 function toMatch({ searchProfileId: _p, summary: _s, ...m }: (typeof db.matches)[number]): Match {
@@ -23,6 +25,10 @@ function findMatch(id: string | readonly string[] | undefined) {
 
 function toListItem({ id, title, companyName, mode, handoff, appliedAt }: MockApplication): ApplicationListItem {
   return { id, title, companyName, mode, handoff, appliedAt };
+}
+
+function toDraft(d: MockDraft): ApplicationDraft {
+  return { id: d.id, question: d.question, answer: d.answer, source: d.source, confidence: d.confidence, saveToBank: d.saveToBank };
 }
 
 const notFound = () => HttpResponse.json({ error: 'Not found' }, { status: 404 });
@@ -48,8 +54,20 @@ export const handlers = [
     const app = db.applications.find((a) => a.id === Number(params.id));
     if (!app) return notFound();
     const drafts = app.appliedAt === null ? db.drafts.filter((d) => d.applicationId === app.id) : [];
-    const detail: ApplicationDetail = { ...app, drafts: drafts.map(({ applicationId: _a, ...d }) => d) };
+    const detail: ApplicationDetail = { ...app, drafts: drafts.map(toDraft) };
     return HttpResponse.json(detail);
+  }),
+
+  http.patch(`${API_URL}/applications/:id/drafts/:draftId`, async ({ params, request }) => {
+    const app = db.applications.find((a) => a.id === Number(params.id));
+    const draft = db.drafts.find((d) => d.applicationId === app?.id && d.id === Number(params.draftId));
+    if (!app || !draft) return notFound();
+    if (app.appliedAt !== null) return HttpResponse.json({ error: 'Already submitted' }, { status: 409 });
+    const body = patchApplicationDraftSchema.safeParse(await request.json());
+    if (!body.success) return HttpResponse.json({ error: 'Invalid request', issues: body.error.issues }, { status: 400 });
+    if (body.data.answer !== undefined) draft.answer = body.data.answer.trim() || null;
+    if (body.data.saveToBank !== undefined) draft.saveToBank = body.data.saveToBank;
+    return HttpResponse.json(toDraft(draft));
   }),
 
   // Approved answers become what is sent; Apply's second pass is mocked as one "submitting" step.

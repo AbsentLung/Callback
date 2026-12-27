@@ -1,7 +1,7 @@
 import type { ApplicationDetail, ApplicationDraft, Location, Match, Me, SearchProfile } from '@callback/shared';
 
 export type MockApplication = Omit<ApplicationDetail, 'drafts'>;
-type MockDraft = ApplicationDraft & { applicationId: number };
+export type MockDraft = ApplicationDraft & { applicationId: number };
 
 type MockMatch = Match & { searchProfileId: number; summary: string };
 
