@@ -1,4 +1,4 @@
-import type { Match } from '@callback/shared';
+import type { Match, SearchProfileListItem } from '@callback/shared';
 
 type Job = Match['job'];
 
@@ -48,4 +48,11 @@ export function formatDayTime(iso: string): string {
 
 export function placeAndSalary(location: string | null, min: number | null, max: number | null): string {
   return [location ?? 'Location not listed', formatSalary(min, max) ?? 'No salary listed'].join(' · ');
+}
+
+// "$180K+ · Manhattan, Williamsburg, United States"
+export function profileSummary(p: SearchProfileListItem): string {
+  const salary = formatSalary(p.salaryFloor || null, p.salaryCeiling) ?? 'Any salary';
+  const places = p.locations.map((l) => l.name).join(', ') || 'Anywhere';
+  return `${salary} · ${places}`;
 }
