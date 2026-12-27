@@ -2,6 +2,7 @@ import type { ApplicationDetail } from '@callback/shared';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useApplication, useApprove, useCancel, useSaveDrafts } from '../../api/applications';
+import { CoverLetterRow } from '../../components/CoverLetterRow';
 import { DraftCard } from '../../components/DraftCard';
 import { ReviewFooter } from '../../components/ReviewFooter';
 import { StepTracker } from '../../components/StepTracker';
@@ -57,9 +58,7 @@ function Review({ application }: { application: ApplicationDetail }) {
         <View style={styles.file}>
           <Text>📄 Resume: from your profile</Text>
         </View>
-        <View style={[styles.file, styles.dashed]}>
-          <Text style={styles.muted}>{application.hasCoverLetter ? 'Cover letter attached' : 'No cover letter'}</Text>
-        </View>
+        <CoverLetterRow applicationId={application.id} attached={application.hasCoverLetter} />
       </View>
 
       {drafts.length === 0 ? (
@@ -103,7 +102,6 @@ const styles = StyleSheet.create({
   link: { color: colors.link, fontSize: 16 },
   files: { flexDirection: 'row', gap: 16, flexWrap: 'wrap' },
   file: { flex: 1, minWidth: 260, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14 },
-  dashed: { borderStyle: 'dashed' },
   heading: { fontSize: 18, color: colors.text },
   muted: { color: colors.muted },
   error: { color: '#c92a2a', padding: 24 },

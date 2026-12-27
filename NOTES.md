@@ -90,7 +90,10 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - App UI runs only against MSW mocks; no screen has talked to the real Core yet. Core will also need CORS for the Expo web origin.
 - MSW mock list endpoints ignore `cursor`/`limit` and return `nextCursor: null`, except the matches list, whose mock cursor is a plain offset.
 - Settings and applications routes are placeholders until their screen PRs land.
-- Apply review: the resume row says "from your profile" (no filename is stored); the cover-letter row shows only whether one is attached. Upload needs a file picker (e.g. expo-document-picker), a new dependency not yet approved.
+- Apply review: the resume row says "from your profile" (no filename is stored); cover letter uploads via expo-document-picker (Joey approved) as multipart `PUT /applications/:id/cover-letter`, field `file`, PDF or Word only; the alternative, a hidden <input type=file>, would be web only.
+- Cover-letter PUT response and size limit aren't specified; the app relies on 2xx and doesn't cap size. Native reads the picked uri into a Blob with fetch (untested on device).
+- Tests mock expo-document-picker (jest.mock), since the OS file dialog can't run in Jest.
+- `api()` sends the JSON content-type only for string bodies, so FormData gets fetch's multipart boundary.
 - Save for later sends `PATCH /applications/:id/drafts/:draftId { answer?, saveToBank? }` (Joey) for each changed draft, only the changed fields, in parallel; the alternative, one bulk PUT, would mean a second route shape. A blank answer is stored as null (needs you). Core builds the route; mocked here.
 - Apply progress SSE is web only: React Native has no built-in EventSource, and a polyfill would be a new dependency. Native shows the step from page state only.
 - Core doesn't replay past steps, so a review opened after the fact starts the tracker at "Waiting for you" (assumed; drafts present means Apply already stopped there).

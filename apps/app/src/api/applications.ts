@@ -62,3 +62,15 @@ export function useSaveDrafts(id: number) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['applications'] }),
   });
 }
+
+export function useUploadCoverLetter(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: { blob: Blob; name: string }) => {
+      const form = new FormData();
+      form.append('file', file.blob, file.name);
+      return api(`/applications/${id}/cover-letter`, z.unknown(), { method: 'PUT', body: form });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['applications', 'detail', id] }),
+  });
+}

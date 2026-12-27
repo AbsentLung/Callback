@@ -58,6 +58,16 @@ export const handlers = [
     return HttpResponse.json(detail);
   }),
 
+  http.put(`${API_URL}/applications/:id/cover-letter`, async ({ params, request }) => {
+    const app = db.applications.find((a) => a.id === Number(params.id));
+    if (!app) return notFound();
+    // React Native's FormData type has no get(), so check the raw multipart body.
+    const body = await request.text();
+    if (!/name="file"; filename="/.test(body)) return HttpResponse.json({ error: 'Attach a file' }, { status: 400 });
+    app.hasCoverLetter = true;
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.patch(`${API_URL}/applications/:id/drafts/:draftId`, async ({ params, request }) => {
     const app = db.applications.find((a) => a.id === Number(params.id));
     const draft = db.drafts.find((d) => d.applicationId === app?.id && d.id === Number(params.draftId));

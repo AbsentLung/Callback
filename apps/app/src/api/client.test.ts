@@ -15,7 +15,7 @@ it('falls back to the status when the error body is not JSON', async () => {
   await expect(api('/thing', z.unknown())).rejects.toThrow('Request failed (500)');
 });
 
-it('sends a JSON content-type only when there is a body', async () => {
+it('sends a JSON content-type only with a JSON body', async () => {
   const seen: (string | null)[] = [];
   server.use(
     http.post(`${API_URL}/thing`, ({ request }) => {
@@ -25,5 +25,9 @@ it('sends a JSON content-type only when there is a body', async () => {
   );
   await api('/thing', z.undefined(), { method: 'POST' });
   await api('/thing', z.undefined(), { method: 'POST', body: '{}' });
-  expect(seen).toEqual([null, 'application/json']);
+  const form = new FormData();
+  form.append('file', new Blob(['hi'], { type: 'application/pdf' }), 'letter.pdf');
+  await api('/thing', z.undefined(), { method: 'POST', body: form });
+  expect(seen.slice(0, 2)).toEqual([null, 'application/json']);
+  expect(seen[2]).toMatch(/^multipart\/form-data; boundary=/);
 });
