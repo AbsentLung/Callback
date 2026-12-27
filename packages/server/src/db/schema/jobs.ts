@@ -85,8 +85,16 @@ export const applications = pgTable(
     mode: applyModeEnum().notNull(),
     handoff: handoffEnum(),
     resumeKey: text().notNull(),
+    // Copied from users.resumeName at apply time, like the job snapshot below.
+    resumeName: text(),
     coverLetterKey: text(),
     appliedAt: timestamp({ withTimezone: true }),
+    // Null while queued or running. Failed = ended with no appliedAt and no handoff.
+    endedAt: timestamp({ withTimezone: true }),
+    cancelledAt: timestamp({ withTimezone: true }),
+    error: text(),
+    // Hidden from the Applications screen by the user.
+    dismissedAt: timestamp({ withTimezone: true }),
     title: text().notNull(),
     companyName: text().notNull(),
     url: text().notNull(),
@@ -96,7 +104,13 @@ export const applications = pgTable(
     location: text(),
     summary: text(),
   },
-  (t) => [index().on(t.matchId), index().on(t.appliedAt)],
+  (t) => [
+    index().on(t.matchId),
+    index().on(t.appliedAt),
+    // A submitted or cancelled attempt has always ended.
+    check('applications_applied_ended_check', sql`${t.appliedAt} IS NULL OR ${t.endedAt} IS NOT NULL`),
+    check('applications_cancelled_ended_check', sql`${t.cancelledAt} IS NULL OR ${t.endedAt} IS NOT NULL`),
+  ],
 );
 
 export const applicationAnswers = pgTable('application_answers', {
