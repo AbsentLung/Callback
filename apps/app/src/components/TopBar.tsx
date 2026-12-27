@@ -10,6 +10,7 @@ export function TopBar() {
       <Text style={styles.brand}>Callback</Text>
       <Link href="/matches" style={styles.nav}>Matches</Link>
       <Link href="/applications" style={styles.nav}>Applications</Link>
+      <Link href="/search-profiles" style={styles.nav}>Search profiles</Link>
       <View style={styles.spacer} />
       {needsYou !== undefined && needsYou > 0 && (
         <Link href="/applications?tab=needsYou" asChild>

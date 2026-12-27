@@ -8,6 +8,7 @@ Decision log for the app (apps/app) and its shared contracts. One line each: dec
 - `GET /search-profiles` is an array (what Core returns), not a cursor page as the app's mock assumed.
 - Search profile Save sends one `PUT /search-profiles/:id` built from the whole draft (names → ids); dealbreakers are carried through unchanged until the dealbreakers panel lands.
 - New profile posts `{ name: 'New profile', salaryFloor: 0 }` (both required) and opens it; the user renames it in the form (Joey OK'd).
+- Location chips read "place · nearest parent" from `path[0]`; places are picked only from `/locations?q=` results, never typed free-form.
 - Salary inputs keep digits only and show "$180,000"; a blank floor saves as 0, a blank ceiling as null.
 - List pages carry `counts` for every tab (matches: new/saved/skipped/applied per search profile; applications: needsYou/applied), and `GET /applications` takes `?tab=needsYou|applied` (default applied), approved by Joey; alternative: a separate counts endpoint; one request fills both the list and the tab labels.
 - Review drafts live in their own table, application_drafts (Joey): application_answers keeps only what was sent. `GET /applications/:id` returns `drafts` while `appliedAt` is null; a null answer means "Needs you". Core builds the table and d2.mjs; shared has the schema (`applicationDraftSchema`, `draftSources`, `confidences`).
@@ -32,6 +33,8 @@ Decision log for the app (apps/app) and its shared contracts. One line each: dec
 - Apply review tags: unchanged answer-bank answer = "Saved answer" (no toggle, already in the bank); LLM draft = "Drafted · will save/not saved"; empty = "Needs you"; typed into an empty one = "Your answer"; changed draft = "Edited". All but Saved answer toggle `saveToBank`.
 
 ## Stubs and limitations
+- Search profile editing has no unsaved-changes warning: switching profiles drops the draft.
+- No delete button for search profiles (not in the wireframe), though Core has DELETE.
 - App UI runs only against MSW mocks; no screen has talked to the real Core yet. Core will also need CORS for the Expo web origin.
 - MSW mock list endpoints ignore `cursor`/`limit` and return `nextCursor: null`, except the matches list, whose mock cursor is a plain offset.
 - The settings route is a placeholder until its screen PR lands.
