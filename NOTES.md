@@ -19,6 +19,9 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - `applications.matchId` is a plain index, not unique: every attempt is its own row, a retry gets a new one (reviewer fix; d2 said unique).
 - `matches.jobId` is indexed so "Not interested" can skip a job across all profiles.
 - `applications.resumeKey` is NOT NULL: an apply can't start without a resume.
+- Seed is idempotent via find-or-create / ON CONFLICT DO NOTHING, and only creates the user when the users table is empty; alternative: truncate and reload; keeps user data intact on reruns.
+- Seed user is `joey@example.com`; real email is set later via PATCH /me, so no personal details sit in git.
+- The auth stub picks the lowest users.id at Core startup; Core refuses to start if nothing is seeded.
 - DB tests use a separate `callback_test` database, dropped and re-migrated at every `npm test`; `npm test` therefore needs `docker compose up -d db`.
 - Migration counting: generated `drizzle/` SQL and snapshot are left out of the ~500-line PR budget.
 
@@ -27,6 +30,5 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - docker-compose runs Postgres only; the three services get added once they do real work (CLAUDE.md says compose runs all of them).
 - docs/diagrams/2-data-model.png is not re-rendered: render.mjs needs puppeteer, Excalidraw fonts and a Linux Chrome path not set up here. d2.mjs is current.
 - PATCH /matches mentions a vote "reason", but d2 has no column for it; not stored yet.
-- The auth stub (seeded userId on each request) lands with the seed in the next PR.
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.
