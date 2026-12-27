@@ -99,7 +99,6 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Salary parsing handles $, £ and € symbols plus a trailing 3-letter code; other symbols (¥, ₹, R$) are not parsed yet.
 - The seeded location tree is small (NYC, SF, London, Berlin, Paris and their parents), so most posting locations don't resolve until GeoNames is seeded; those jobs are saved with no job_locations.
 - d2.mjs is updated but only syntax-checked: running it needs `roughjs`, which isn't installed (same as on main), so the PNG isn't re-rendered.
-- Employment type (full-time, part-time, contract, intern) is normalized but `jobs` has no column for it yet, so the profile's fullTimeOk/partTimeOk/contractOk/internOk can't be applied after saving; waiting on Joey.
 - Work history and education don't check endDate >= startDate (the shared schemas don't either).
 - The original upload filename isn't stored (no column); downloads are named `resume.pdf` / `resume.docx`.
 - If the DB update fails after a resume upload, the new blob is left orphaned on disk.
