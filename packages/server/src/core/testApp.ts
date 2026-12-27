@@ -64,6 +64,8 @@ export function recordingQueue(): RecordingQueue {
   };
 }
 
+export const testServiceToken = 'test-service-token-that-is-long-enough-123';
+
 export async function createTestApp(opts: { llm?: LlmProvider } = {}): Promise<TestApp> {
   const { db, pool } = createDb(testDatabaseUrl);
   const userId = await resetDb(db);
@@ -71,7 +73,9 @@ export async function createTestApp(opts: { llm?: LlmProvider } = {}): Promise<T
   const blobDir = await mkdtemp(path.join(tmpdir(), 'callback-blobs-'));
   const storage = createLocalDiskStorage(blobDir);
   const queue = recordingQueue();
-  const app = buildApp({ db, storage, llm: opts.llm ?? noLlm, queue, userId });
+  const app = buildApp({
+    db, storage, llm: opts.llm ?? noLlm, queue, userId, serviceToken: testServiceToken,
+  });
   return {
     app,
     db,
