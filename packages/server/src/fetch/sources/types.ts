@@ -1,8 +1,8 @@
-import type { workSetups } from '@callback/shared';
+import type { employmentTypes, workSetups } from '@callback/shared';
 import type { JsonGetter } from './http.js';
 
 export type WorkSetup = (typeof workSetups)[number];
-export type Employment = 'fullTime' | 'partTime' | 'contract' | 'intern' | 'unknown';
+export type Employment = (typeof employmentTypes)[number];
 export type PayInterval = 'year' | 'month' | 'week' | 'day' | 'hour';
 
 export type PostedPay = {
