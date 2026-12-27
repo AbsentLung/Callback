@@ -3,16 +3,9 @@ import { http, HttpResponse } from 'msw/http';
 import { API_URL } from '../api/client';
 import { server } from '../mocks/server';
 import { renderApp } from './renderApp';
-import RootLayout from '../app/_layout';
-import Index from '../app/index';
+import { appRoutes } from './routes';
 
-const routes = {
-  _layout: RootLayout,
-  index: Index,
-  matches: () => null,
-  applications: () => null,
-  settings: () => null,
-};
+const routes = { ...appRoutes, 'matches/index': () => null };
 
 it('redirects / to the matches feed', async () => {
   const router = await renderApp(routes, '/');
