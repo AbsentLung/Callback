@@ -93,7 +93,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - `JobQueue.cancel(name, match)` cancels queued or running jobs whose payload contains `match` (pg-boss findJobs + cancel); a running apply sees its job signal abort at the next heartbeat (about 5 s). Core's POST /applications/:id/cancel calls `queue.cancel('apply', { applicationId })`.
 - Worker handlers get `{ signal }` as a second argument; existing one-argument handlers are unaffected.
 - Apply reaches Core with `HttpCoreClient` on CORE_URL (default 127.0.0.1:CORE_PORT) with `Authorization: Bearer CORE_SERVICE_TOKEN` (Joey); Core must compare it in constant time and refuse /internal/* without it (in API.md for core-api).
-- GET /internal/applications/:id returns `{ mode, url, resumeKey, autopilot }` (Joey), documented for core-api; Apply reads the resume straight from blob storage, read-only.
+- GET /internal/applications/:id returns `{ mode, url, resumeKey, resumeName, autopilot }` (Joey; `resumeName` nullable), documented for core-api; Apply reads the resume straight from blob storage, read-only.
 - HttpCoreClient checks every request and response with the shared schemas, and refuses drafts that don't line up one-to-one with the questions asked (drafts are matched to fields by position).
 - CORE_SERVICE_TOKEN is optional in config (Core/Fetch don't all need it) but must be 32+ characters when set; the Apply worker refuses to start without it.
 

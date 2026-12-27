@@ -20,7 +20,7 @@ export class MemoryCoreClient implements CoreClient {
   readonly results: ApplyResult[] = [];
   // What Core would have in application_answers; tests set it to stand in for an approval.
   approved: ApprovedAnswers = { appliedAt: null, answers: [] };
-  application: ApplyTarget = { mode: 'C', url: 'http://127.0.0.1/', resumeKey: 'resumes/test.pdf', autopilot: 'answeredOnly' };
+  application: ApplyTarget = { mode: 'C', url: 'http://127.0.0.1/', resumeKey: 'resumes/test.pdf', resumeName: 'resume.pdf', autopilot: 'answeredOnly' };
 
   private readonly bank: Map<string, Omit<DraftAnswer, 'question'>>;
 
