@@ -75,9 +75,10 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 ## Internal (Apply Service → Core, service token, not public)
 | Method | Path | What it does |
 |---|---|---|
-| POST | /internal/applications/:id/draft-answers | Form questions in → drafted answers out (answer bank first, then LLM) |
+| GET | /internal/applications/:id/answers | `{ appliedAt, answers: [{ question, answer }] }` from application_answers (Core writes them on approve). Mode A: answers present and appliedAt null → approved pass; no answers → review pass |
+| POST | /internal/applications/:id/draft-answers | Form questions (with options for select/radio) in → drafted answers out (answer bank first, then LLM) |
 | POST | /internal/applications/:id/progress | Apply reports a step; Core fans it out over SSE |
-| POST | /internal/applications/:id/result | Submitted / failed / handoff (login, newQuestions, unsupported) |
+| POST | /internal/applications/:id/result | Submitted / failed / handoff (login, newQuestions, unsupported) / awaitingApproval (mode A drafts ready for review). A dry run sends no result. |
 
 ## Decisions
 - Auth: none in v1 (local, single user, localhost only). v3 adds email + password first, then magic link as a second option; both sit on the same users row.

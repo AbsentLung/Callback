@@ -45,6 +45,35 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Queue payloads are Zod-checked on send and again on receive; pg-boss sits behind a small `JobQueue` interface (Q9).
 - Every process that creates the queue upserts the schedules; alternative: only the Fetch Service does it; idempotent, so simpler.
 
+- Apply mode A walks the form filling drafts (required fields block Next), records every question, stops before Submit; after approval it walks again with the approved answers (Joey); alternative: read all screens up front; impossible on real multi-step forms.
+- Mode B with dry run off stops on the final screen for Joey to click Submit; modes A (after approval) and C submit themselves (Joey).
+- Mode A picks its pass from GET /internal/applications/:id/answers (Joey): approved answers present with appliedAt null = approved pass, none = review pass; Core writes them into application_answers on approve and implements the route (core-api); alternative: answers in the queue payload; keeps answers out of pg-boss.
+- Company cap is checked only by Core at enqueue time (Joey); alternative: internal cap route re-checked by Apply; small race if two applies are queued at once.
+- Playwright is a runtime dependency of @callback/server (Apply drives Chromium in production); browsers come from `npx playwright install chromium`.
+- Fake ATS is a Fastify app in src/apply/fakeAts with in-memory sessions; form bodies parsed with Node's `Request.formData()`; alternative: @fastify/multipart + @fastify/formbody; no new dependency.
+- Fake ATS variants: standard, captcha, login, unsupported (a required custom listbox); its CAPTCHA widget is a stand-in a human clicks, Apply never touches it.
+- Apply reads forms from the DOM (labels, `for`, aria-labelledby, fieldset legend) with no per-ATS adapters yet; alternative: Greenhouse/Lever/Ashby-specific readers first; one generic path tested on the fake ATS, adapters can come when real forms break it.
+- Screen change is detected by heading + field names (a "fingerprint"), not URL or navigation events; alternative: wait for navigation; also works for single-page forms, but two screens with the same heading and fields would look the same.
+- In-page reader is sent to Playwright as source text with a no-op `__name`; alternative: plain function; tsx's keepNames breaks a plain function in the browser (verified).
+- Apply reaches Core only through a `CoreClient` interface (draftAnswers, progress, result); tests use `MemoryCoreClient`; the HTTP client comes with the worker.
+- Added optional `options` to the draft-answers request; alternative: Apply maps free-text drafts onto options itself; Core can't draft a valid select/radio answer without the choices.
+- Exported `ApplyMode` and `Handoff` types from @callback/shared next to their schemas.
+- `APPLY_DRY_RUN` defaults to true and only the exact value `false` turns it off; anything else fails config validation.
+- Dry run returns outcome `dryRun` and sends Core progress only, no result; alternative: a `dryRun` result outcome; the application stays unfinished (appliedAt null, no handoff), which is what it is.
+- Mode B waits for the user (sign-in, CAPTCHA, unsupported field, unanswered required field, final Submit) up to `APPLY_HUMAN_WAIT_MINUTES` (default 30), then hands off; closing the window = failed.
+- A CAPTCHA that isn't cleared is handoff `login` (Joey); alternative: add `captcha` to the enum; both mean a person has to finish it in the browser, so no schema change.
+- Mode B never fills a sign-in form (no passwords are stored); the user signs in.
+- "Submitted" means the screen after Submit has no form fields, no blocker and no errors; alternative: per-ATS confirmation checks; generic, could misread an odd confirmation page.
+- Mode A sends Core a new result outcome `awaitingApproval` when drafts are ready; alternative: a progress step only; progress is free text for SSE, review needs a typed signal.
+- Mode A review pass stops where a required field has no usable draft and asks for review then; the next pass gets further and any new question goes back to review; alternative: fill a placeholder to see later screens; never puts a made-up answer in the form.
+- Mode A approved pass matches approved answers to questions by exact label text; a question not in the approved list is drafted (so Core records it) and sent back to review.
+- A mode A job for an application that already has appliedAt does nothing and sends no result (outcome `alreadySubmitted`, internal to Apply); alternative: report failed; a duplicate job must not change a submitted application.
+- Modes A and C share one walker with nobody at the browser (`autoWalk`): login wall / unsupported field = handoff, CAPTCHA = handoff `login` before Next or Submit, never clicked.
+- Mode C bar (Q40): `answeredOnly` takes only answer-bank drafts; `confident` also takes generated drafts labelled high or medium, never low; alternative: confident = high only; Q40 labels story-based drafts medium, so high-only would make `confident` the same as `answeredOnly`.
+- Mode C leaves optional questions blank when their draft is below the bar; a required one below the bar = handoff `newQuestions`.
+- `ApplyContext.autopilot` unset falls back to `answeredOnly` (the stricter bar); the worker will pass the user's setting.
+- Attestation checkboxes (label says agree, certify, attest, acknowledge, consent, confirm, declare, affirm, authorize, understand, have read) are ticked only from an answer-bank answer, never a generated draft, in every mode (review); alternative: trust high-confidence drafts; a model must never certify something for the user. Detection is by label, so an oddly worded attestation could slip past.
+- Mode B final screen: if the user never clicks Submit, the result is failed "Timed out waiting for you to Submit", not a handoff (review).
 - Fetch sources return a common `SourcePosting` (fields mapped, nothing inferred); salary from text, annualizing, level, years and location ids happen in normalize; alternative: each source normalizes fully; one place for the shared rules, sources stay thin.
 - Each posting is Zod-checked on its own and bad ones are skipped and counted; alternative: fail the whole board; one odd posting doesn't hide a company's other jobs.
 - Polite HTTP: at least 1.5 s between requests to the same host, 30 s timeout, generic user agent; alternative: a rate-limit library; no dependency, and ATS boards are one request each.
@@ -97,6 +126,8 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Resume text sent to the model is capped at 8,000 chars (~2k tokens) so prompt + JSON reply fit Ollama's default 4k context; alternative: raise num_ctx in the provider; that's a foundation-owned change and costs RAM on an 8GB Mac.
 - Resume parse validates each skill, job and school on its own and drops only the bad ones, returning `dropped: n` (Joey); a malformed basics field (bad email/URL) is set to null and not counted in `dropped`; only a non-JSON or non-object reply is a 502. Empty strings become null first because small models write "" for unknowns.
 - LLM failures (down, timeout) are 502; unreadable or text-less files are 422.
+- Picklist search (skills, companies, locations) is a case-insensitive substring match, prefix matches first, then shorter names, capped at 25; `%` and `_` match literally; alternative: trigram or full-text search; enough for picklists of this size.
+- Picklists live in the jobs module (core/jobs); locations return `path` from location_ancestors (depth > 0, nearest first), loaded in one extra query.
 
 ## Stubs and limitations
 - The Apply entry point is still a stub; the Fetch entry point runs the `fetch` worker (rescore and dailyPick workers come with the ranker).
@@ -107,6 +138,8 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - PATCH /matches: the vote "reason" is dropped; votes are just +1 / -1 (reviewer decision).
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.
+- Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
+- Apply has no cancel support yet (POST /applications/:id/cancel); it comes with the worker.
 - Greenhouse's jobs endpoint has no work setup, employment type or structured pay; normalize infers them from the text.
 - Assumption: duplicate jobs (duplicateOf set) get no matches, so a skip on the primary covers its copies.
 - Fetch tests run against their own database (`TEST_DATABASE_URL=…/callback_fetch_test` on 5433) so they don't wipe other worktrees' `callback_test`; set it in .env (vitest loads it).

@@ -6,6 +6,7 @@ import type { BlobStorage } from '../storage/blobStorage.js';
 import { registerAuthStub } from './authStub.js';
 import { maxDocumentBytes } from './documentUpload.js';
 import { registerErrorHandler } from './errors.js';
+import { picklistRoutes } from './jobs/picklistRoutes.js';
 import { profileModule } from './profile/index.js';
 
 export type CoreDeps = { db: Db; storage: BlobStorage; llm: LlmProvider; userId: number };
@@ -18,6 +19,7 @@ export function buildApp(deps: CoreDeps): FastifyInstance {
   app.register(
     async (api) => {
       api.get('/health', async () => ({ ok: true }));
+      await api.register(picklistRoutes, { db: deps.db });
       await api.register(profileModule, { db: deps.db, storage: deps.storage, llm: deps.llm });
     },
     { prefix: '/api/v1' },
