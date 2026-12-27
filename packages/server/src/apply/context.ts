@@ -1,8 +1,7 @@
 import type { Page } from 'playwright';
-import type { ApplyMode, ApplyResult, Autopilot, Handoff, Id } from '@callback/shared';
+import type { ApplyMode, ApplyResult, ApplyStep, Autopilot, Handoff, Id } from '@callback/shared';
 import type { CoreClient } from './coreClient.js';
 import type { Blocker } from './formReader.js';
-import type { ApplyStep } from './steps.js';
 
 export type ApplyContext = {
   applicationId: Id;

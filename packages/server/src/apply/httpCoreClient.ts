@@ -1,10 +1,9 @@
 import type { z } from 'zod';
 import {
-  type ApplyResult, type ApplyTarget, type ApprovedAnswers, applyResultSchema, applyTargetSchema,
+  type ApplyResult, type ApplyStep, type ApplyTarget, type ApprovedAnswers, applyResultSchema, applyTargetSchema,
   approvedAnswersResponseSchema, draftAnswersRequestSchema, draftAnswersResponseSchema, type Id, progressEventSchema,
 } from '@callback/shared';
 import type { CoreClient, DraftAnswer, DraftQuestion } from './coreClient.js';
-import type { ApplyStep } from './steps.js';
 
 const defaultTimeoutMs = 30_000;
 // Drafting may wait on the local LLM.

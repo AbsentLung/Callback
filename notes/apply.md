@@ -32,7 +32,7 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - `ApplyContext.autopilot` unset falls back to `answeredOnly` (the stricter bar); the worker passes the user's setting from GET /internal/applications/:id.
 - Attestation checkboxes (label says agree, certify, attest, acknowledge, consent, confirm, declare, affirm, authorize, understand, have read) are ticked only from an answer-bank answer, never a generated draft, in every mode (review); alternative: trust high-confidence drafts; a model must never certify something for the user. Detection is by label, so an oddly worded attestation could slip past.
 - Mode B final screen: if the user never clicks Submit, the result is failed "Timed out waiting for you to Submit", not a handoff (review).
-- Progress steps are typed: opening | reading | drafting | waitingForYou | submitting, message free text (Joey). Apply keeps a local copy in src/apply/steps.ts until app-ui's shared `applySteps` lands, then imports it.
+- Progress steps are typed: opening | reading | drafting | waitingForYou | submitting, message free text (Joey). They come from the shared `applySteps` / `ApplyStep` in @callback/shared; `awaitingApproval` and `dryRun` are outcomes, not steps.
 - Apply-click step (Joey): if the first page has no form, follow one visible link or button named exactly like "Apply" / "Apply now" / "Apply for this job" on the same site, at most once; still no form = handoff `unsupported`. Links are opened with goto (so target=_blank can't open a popup); off-site links are never followed.
 - "Same site" compares the last two hostname labels; alternative: a public-suffix list; no new dependency, but two different sites under e.g. co.uk would count as one.
 - Apply jobs are sent with retryLimit 0, expireInSeconds 7200 and heartbeatSeconds 10, set per job because pg-boss can't change an existing queue's heartbeat; alternative: queue options; existing dev databases already have the `apply` queue.
@@ -49,6 +49,5 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 
 ## Stubs and limitations
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
-- `ApplyStep` is duplicated in Apply until app-ui adds `applySteps` to @callback/shared.
 - Core's internal routes (GET /internal/applications/:id and /answers, draft-answers, progress, result) and the token check are documented but not built yet (core-api); until then `npm run dev:apply` starts but every job fails at its first Core call. The worker is tested only against MemoryCoreClient and a stub Core server.
 - docker-compose still doesn't run the Apply Service; mode B needs a visible browser on the Mac anyway.
