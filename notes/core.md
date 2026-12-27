@@ -33,6 +33,10 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Unanswerable (model down, unreadable reply, no answer, or not one of the options) = answer null, source null, confidence low, stored as Needs you (Joey); `draftAnswersResponseSchema` answer and source are now nullable.
 - saveToBank defaults true for llm drafts, false for answerBank ones (Joey).
 - To keep the nullable answer compiling, Apply's modeC.ts and screens.ts now skip null drafts (never filled); the Apply session owns the real handling (C → newQuestions handoff, B → wait for the user).
+- Retry (Joey): a new applications row copying the old one's match, mode, resumeKey/resumeName, coverLetterKey and job snapshot, plus its drafts (answer, source, confidence, saveToBank); same cap and running checks as apply, under the same advisory lock. Retry keeps the old resume rather than the user's current one, since it resumes that attempt.
+- Assumption (asked, unconfirmed): retry sets dismissedAt on the old row so only the new attempt shows in Needs you; the old row stays as history. Alternative: list only the latest attempt per match.
+- Retry doesn't need the user's current resume (it reuses the attempt's); a closed job is still a 409.
+- PATCH drafts edits only answer and saveToBank; source and confidence stay as drafted. Dismiss is a 409 once submitted.
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.

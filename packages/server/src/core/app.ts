@@ -6,6 +6,7 @@ import type { JobQueue } from '../queue/jobQueue.js';
 import type { BlobStorage } from '../storage/blobStorage.js';
 import { answerRoutes } from './answers/answerRoutes.js';
 import { applyRoutes } from './applications/applyRoutes.js';
+import { reviewRoutes } from './applications/reviewRoutes.js';
 import { readRoutes as applicationReadRoutes } from './applications/readRoutes.js';
 import { registerAuthStub } from './authStub.js';
 import { maxDocumentBytes } from './documentUpload.js';
@@ -44,6 +45,7 @@ export function buildApp(deps: CoreDeps): FastifyInstance {
         });
       }
       await api.register(applyRoutes, { db: deps.db, queue: deps.queue });
+      await api.register(reviewRoutes, { db: deps.db, queue: deps.queue });
     },
     { prefix: '/api/v1' },
   );
