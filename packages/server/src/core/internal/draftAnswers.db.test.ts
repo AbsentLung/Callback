@@ -178,4 +178,25 @@ describe('POST /internal/applications/:id/draft-answers', () => {
     expect(res.json().answers.map((a: { answer: string | null }) => a.answer)).toEqual([null, null]);
     expect(llm.requests).toHaveLength(0);
   });
+
+  it('uses an exact saved answer for an unset fact, but never a similar one or the model', async () => {
+    await t.db.insert(userQuestions).values({ userId: t.userId, desiredSalary: 185000, gender: 'female' });
+    await bank('What is your notice period?', 'Two weeks');
+    await bank('What is your earliest possible start date?', 'March 1');
+    const res = await draft([
+      { question: 'What is your notice period?' },
+      { question: 'When can you start?' },
+      { question: 'What is your current salary?' },
+      { question: 'What are your pronouns?' },
+      { question: 'Are you authorized to work in Canada?', options: ['Yes', 'No'] },
+    ]);
+    expect(res.json().answers.map((a: { answer: string | null }) => a.answer)).toEqual(['Two weeks', null, null, null, null]);
+    expect(llm.requests).toHaveLength(0);
+  });
+
+  it('sends look-alike technical questions to the model as ordinary questions', async () => {
+    llmSays([{ index: 0, answer: 'A lock ordering bug in our job queue.', confidence: 'medium' }]);
+    const res = await draft([{ question: 'Describe a race condition you fixed' }]);
+    expect(res.json().answers[0].source).toBe('llm');
+  });
 });

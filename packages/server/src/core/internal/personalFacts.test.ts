@@ -14,7 +14,16 @@ describe('factKind', () => {
     ['Desired compensation (USD)', 'salary'],
     ['Are you legally authorized to work in the United States?', 'workAuthorized'],
     ['Will you now or in the future require sponsorship for employment visa status?', 'sponsorship'],
-    ['Are you authorized to work here without sponsorship?', 'sponsorship'],
+    ['Are you authorized to work here without sponsorship?', 'authorizedNoSponsor'],
+    ['Are you legally authorized to work in the U.S. without visa sponsorship?', 'authorizedNoSponsor'],
+    ['Are you authorized to work in Canada?', 'authorizedElsewhere'],
+    ['Do you have the right to work in the UK?', 'authorizedElsewhere'],
+    ['Will you require sponsorship to work in Germany?', 'authorizedElsewhere'],
+    ['Are you authorized to work in the country where this job is located?', 'authorizedElsewhere'],
+    ['Will you now or in the future require sponsorship?', 'sponsorship'],
+    ['What is your current salary?', 'currentSalary'],
+    ['Pronouns', 'pronouns'],
+    ['What are your pronouns?', 'pronouns'],
     ['When can you start?', 'startDate'],
     ['What is your notice period?', 'notice'],
     ['Are you open to relocation?', 'relocation'],
@@ -28,7 +37,12 @@ describe('factKind', () => {
   });
 
   it('leaves ordinary questions to the bank and the model', () => {
-    for (const q of ['Why do you want to work here?', 'Describe a project you led', 'Link to your portfolio']) {
+    for (const q of [
+      'Why do you want to work here?', 'Describe a project you led', 'Link to your portfolio',
+      'Describe a race condition you fixed', 'Have you worked with Visa or Mastercard payment APIs?',
+      'Have you built compensation or payroll software?', 'Are you eligible for a security clearance?',
+      'I have read the privacy notice', 'Tell us about a time you had to start over',
+    ]) {
       expect(factKind(q)).toBeNull();
     }
   });
@@ -57,6 +71,21 @@ describe('answerFromFacts', () => {
       'I do not want to answer',
     ])).toMatch(/^No, I do not have/);
     expect(answerFromFacts('sponsorship', facts, ['Yes', 'No'])).toBe('No');
+  });
+
+  it('says Yes to "authorized without sponsorship" only when both facts allow it', () => {
+    const ask = (f: Partial<UserQuestions>) => answerFromFacts('authorizedNoSponsor', { ...facts, ...f }, ['Yes', 'No']);
+    expect(ask({ workAuthorized: true, needsSponsorship: false })).toBe('Yes');
+    expect(ask({ workAuthorized: false, needsSponsorship: null })).toBe('No');
+    expect(ask({ workAuthorized: null, needsSponsorship: true })).toBe('No');
+    expect(ask({ workAuthorized: true, needsSponsorship: null })).toBeNull();
+    expect(ask({ workAuthorized: null, needsSponsorship: false })).toBeNull();
+  });
+
+  it('never fills current salary, pronouns or non-US authorization from saved facts', () => {
+    expect(answerFromFacts('currentSalary', facts)).toBeNull();
+    expect(answerFromFacts('pronouns', facts)).toBeNull();
+    expect(answerFromFacts('authorizedElsewhere', facts, ['Yes', 'No'])).toBeNull();
   });
 
   it('returns null when the fact is unset, there are no facts, or no option fits', () => {

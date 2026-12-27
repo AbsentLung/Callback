@@ -108,12 +108,11 @@ async function loadFacts(db: Db, userId: number): Promise<UserQuestions | null> 
 
 const withoutUserId = ({ userId: _userId, ...facts }: typeof userQuestions.$inferSelect): UserQuestions => facts;
 
-// Personal facts come only from user_questions, never from the model or a similar saved answer.
+// A personal fact: the saved fact, or failing that an exact saved answer; never the model.
 function fromFacts(facts: UserQuestions | null, q: Question): Proposal | null {
   const kind = factKind(q.question);
-  if (!kind) return null;
-  const answer = answerFromFacts(kind, facts, q.options);
-  return answer ? { answer, source: 'answerBank', confidence: 'high' } : needsYou;
+  const answer = kind && answerFromFacts(kind, facts, q.options);
+  return answer ? { answer, source: 'answerBank', confidence: 'high' } : null;
 }
 
 function fromBank(entry: BankEntry | undefined, q: Question): Proposal | null {
@@ -141,7 +140,7 @@ export async function draftAnswers(
     const fact = fromFacts(facts, q);
     const banked = fact ? null : fromBank(bank.get(key), q);
     if (banked) fromSavedAnswer.add(key);
-    const answered = fact ?? banked;
+    const answered = fact ?? banked ?? (factKind(q.question) ? needsYou : null);
     if (answered) proposals.set(key, answered);
     else forLlm.push([key, q]);
   }
