@@ -12,8 +12,16 @@ Decision log for the app (apps/app) and its shared contracts. One line each: dec
 - Jest: custom environment keeps Node's fetch (Expo replaces it with a stubbed native fetch) and fake timers leave nextTick/setImmediate/queueMicrotask real, because renderRouter enables fake timers and MSW needs those queues.
 - Tests live outside src/app: Expo Router treats every file there as a route.
 - The app's `api()` reads errors as Core's `{ error }` body (core-api errors.ts) and sends `content-type: application/json` only with a body, since Fastify 400s a JSON POST with an empty body (reviewer).
+- Matches feed split into three PRs (mock data + hooks; list + card actions; detail pane, Apply mode menu, keys, mobile) to stay under ~500 lines.
+- Assumption: `GET /search-profiles` returns a cursor page; `POST /matches/:id/apply` returns 201 with the new application (list-item shape); a company-cap refusal is 409 with Core's `{ error }` body holding the message to show.
+- Assumption: starting an apply moves the match to `applied` (so it leaves New), even before `appliedAt` is set.
+- Assumption: match `score` is 0-100 and shown rounded.
+- Skip and Apply are hidden on skipped/applied cards; pressing the active vote again clears it (sends `vote: null`).
 
 ## Stubs and limitations
 - App UI runs only against MSW mocks; no screen has talked to the real Core yet. Core will also need CORS for the Expo web origin.
 - MSW mock list endpoints ignore `cursor`/`limit` and always return `nextCursor: null`.
 - Settings, matches and applications routes are placeholders until their screen PRs land.
+- Salaries are always shown with `$`; `jobs.currency` is ignored for now.
+- MSW mock errors copy Core's `{ error }` shape (400 adds `issues`).
+- MSW mock company cap is hardcoded (Plaid is "at the cap"), not counted from applications.

@@ -1,3 +1,5 @@
+import { waitFor } from '@testing-library/react-native';
+import { resetDb } from '../mocks/db';
 import { server } from '../mocks/server';
 
 declare global {
@@ -11,9 +13,18 @@ function useNodeFetch() {
   }
 }
 
+// A refetch still in flight when a test ends would land in the next test's render.
+let inFlight = 0;
+server.events.on('request:start', () => inFlight++);
+server.events.on('request:end', () => inFlight--);
+
 beforeAll(() => {
   useNodeFetch();
   server.listen({ onUnhandledFrame: 'error' });
 });
-afterEach(() => server.resetHandlers());
+afterEach(async () => {
+  await waitFor(() => expect(inFlight).toBe(0));
+  server.resetHandlers();
+  resetDb();
+});
 afterAll(() => server.close());
