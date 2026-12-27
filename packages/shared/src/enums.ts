@@ -1,0 +1,33 @@
+import { z } from 'zod';
+
+// The database enums are built from these lists, so API and DB can't drift.
+export const plans = ['owner', 'free'] as const;
+export const applyModes = ['A', 'B', 'C'] as const;
+export const autopilotLevels = ['answeredOnly', 'confident'] as const;
+export const genders = ['male', 'female', 'nonBinary', 'declined'] as const;
+export const races = [
+  'hispanicOrLatino', 'white', 'blackOrAfricanAmerican', 'asian',
+  'nativeHawaiianOrPacificIslander', 'americanIndianOrAlaskaNative', 'twoOrMore', 'declined',
+] as const;
+export const veteranStatuses = ['protectedVeteran', 'notVeteran', 'declined'] as const;
+export const disabilityStatuses = ['yes', 'no', 'declined'] as const;
+export const degrees = ['highSchool', 'associate', 'bachelor', 'master', 'doctorate', 'other'] as const;
+export const workSetups = ['remote', 'hybrid', 'onsite', 'unknown'] as const;
+export const locationKinds = [
+  'region', 'country', 'state', 'metro', 'city', 'borough', 'neighborhood',
+] as const;
+export const matchStates = ['new', 'saved', 'skipped', 'applied'] as const;
+export const handoffs = ['login', 'newQuestions', 'unsupported'] as const;
+
+export const planSchema = z.enum(plans);
+export const applyModeSchema = z.enum(applyModes);
+export const autopilotSchema = z.enum(autopilotLevels);
+export const genderSchema = z.enum(genders);
+export const raceSchema = z.enum(races);
+export const veteranSchema = z.enum(veteranStatuses);
+export const disabilitySchema = z.enum(disabilityStatuses);
+export const degreeSchema = z.enum(degrees);
+export const workSetupSchema = z.enum(workSetups);
+export const locationKindSchema = z.enum(locationKinds);
+export const matchStateSchema = z.enum(matchStates);
+export const handoffSchema = z.enum(handoffs);

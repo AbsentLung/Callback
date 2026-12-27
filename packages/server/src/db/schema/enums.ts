@@ -1,21 +1,18 @@
 import { pgEnum } from 'drizzle-orm/pg-core';
+import {
+  applyModes, autopilotLevels, degrees, disabilityStatuses, genders, handoffs, locationKinds,
+  matchStates, plans, races, veteranStatuses, workSetups,
+} from '@callback/shared';
 
-export const planEnum = pgEnum('plan', ['owner', 'free']);
-export const applyModeEnum = pgEnum('apply_mode', ['A', 'B', 'C']);
-export const autopilotEnum = pgEnum('autopilot', ['answeredOnly', 'confident']);
-export const genderEnum = pgEnum('gender', ['male', 'female', 'nonBinary', 'declined']);
-export const raceEnum = pgEnum('race', [
-  'hispanicOrLatino', 'white', 'blackOrAfricanAmerican', 'asian',
-  'nativeHawaiianOrPacificIslander', 'americanIndianOrAlaskaNative', 'twoOrMore', 'declined',
-]);
-export const veteranEnum = pgEnum('veteran', ['protectedVeteran', 'notVeteran', 'declined']);
-export const disabilityEnum = pgEnum('disability', ['yes', 'no', 'declined']);
-export const degreeEnum = pgEnum('degree', [
-  'highSchool', 'associate', 'bachelor', 'master', 'doctorate', 'other',
-]);
-export const workSetupEnum = pgEnum('work_setup', ['remote', 'hybrid', 'onsite', 'unknown']);
-export const locationKindEnum = pgEnum('location_kind', [
-  'region', 'country', 'state', 'metro', 'city', 'borough', 'neighborhood',
-]);
-export const matchStateEnum = pgEnum('match_state', ['new', 'saved', 'skipped', 'applied']);
-export const handoffEnum = pgEnum('handoff', ['login', 'newQuestions', 'unsupported']);
+export const planEnum = pgEnum('plan', plans);
+export const applyModeEnum = pgEnum('apply_mode', applyModes);
+export const autopilotEnum = pgEnum('autopilot', autopilotLevels);
+export const genderEnum = pgEnum('gender', genders);
+export const raceEnum = pgEnum('race', races);
+export const veteranEnum = pgEnum('veteran', veteranStatuses);
+export const disabilityEnum = pgEnum('disability', disabilityStatuses);
+export const degreeEnum = pgEnum('degree', degrees);
+export const workSetupEnum = pgEnum('work_setup', workSetups);
+export const locationKindEnum = pgEnum('location_kind', locationKinds);
+export const matchStateEnum = pgEnum('match_state', matchStates);
+export const handoffEnum = pgEnum('handoff', handoffs);
