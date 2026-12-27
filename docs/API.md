@@ -48,6 +48,18 @@ Search profile detail (GET /search-profiles/:id, and the body POST and PUT retur
 | GET | /companies?q= | Search companies |
 | GET | /markets, /company-sizes, /sources | Full lists |
 
+## Watched companies and boards (what Fetch fetches)
+
+Fetch pulls jobs only from companies a user watches that have at least one board. Shapes are in `packages/shared/src/watchedCompanies.ts`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /me/watched-companies | `[{ id, name, boards: [{ sourceId, sourceName, boardToken }] }]`, by name |
+| POST | /me/watched-companies | `{ companyId }` or `{ name }` (an existing company is reused, case-insensitive; else created) → 201 the watched company; 404 unknown id, 409 already watched |
+| DELETE | /me/watched-companies/:companyId | Stop watching (the company and its boards stay) → 204; 404 if not watched |
+| POST | /companies/:id/boards | `{ sourceId, boardToken }` → 201 the board. Only Greenhouse, Lever and Ashby have boards (else 400); token is letters, digits, `.`, `-`, `_`; 409 if that source's token is already a board (of any company) |
+| DELETE | /companies/:id/boards/:sourceId/:boardToken | Remove a board → 204; 404 if missing |
+
 ## Matches (jobs found for you)
 | Method | Path | What it does |
 |---|---|---|
