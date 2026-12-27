@@ -64,4 +64,4 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - No app tests yet; Vitest covers packages/* only.
 - Greenhouse's jobs endpoint has no work setup, employment type or structured pay; normalize infers them from the text.
 - Assumption: duplicate jobs (duplicateOf set) get no matches, so a skip on the primary covers its copies.
-- Local dev: this worktree's Postgres runs on 5434 (foundation's uses 5433); `testDb.ts` defaults to 5433, so run tests with TEST_DATABASE_URL pointing at your own container.
+- Fetch tests run against their own database (`TEST_DATABASE_URL=…/callback_fetch_test` on 5433) so they don't wipe other worktrees' `callback_test`; vitest doesn't read .env, so pass it on the command line.
