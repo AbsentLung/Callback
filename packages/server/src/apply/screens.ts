@@ -1,4 +1,5 @@
 import type { Page } from 'playwright';
+import { guardAttestation } from './attestations.js';
 import type { Ctx } from './context.js';
 import type { DraftAnswer } from './coreClient.js';
 import { type FormQuestion, type Screen, readScreen } from './formReader.js';
@@ -28,7 +29,7 @@ export async function draftFor(ctx: Ctx, questions: FormQuestion[]): Promise<Map
   })));
   return new Map(askable.flatMap((q, i) => {
     const d = drafts[i];
-    return d ? [[q.name, d] as const] : [];
+    return d ? [[q.name, guardAttestation(q, d)] as const] : [];
   }));
 }
 

@@ -73,6 +73,14 @@ describe('mode C', () => {
       .toEqual({ outcome: 'handoff', handoff: 'newQuestions' });
   });
 
+  it('with confident, never certifies from a generated draft, even a high one', async () => {
+    const before = h.ats.submissions.length;
+    const c = core(bank('Known.'));
+    c.override('I agree to the privacy policy', llm('Yes', 'high'));
+    expect(await run('standard', c, { autopilot: 'confident' })).toEqual({ outcome: 'handoff', handoff: 'newQuestions' });
+    expect(h.ats.submissions.length).toBe(before);
+  });
+
   it('defaults to answeredOnly when no autopilot level is given', async () => {
     expect(await run('standard', core(llm('Generated.', 'medium')), { autopilot: undefined }))
       .toEqual({ outcome: 'handoff', handoff: 'newQuestions' });

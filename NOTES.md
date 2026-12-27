@@ -72,6 +72,8 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Mode C bar (Q40): `answeredOnly` takes only answer-bank drafts; `confident` also takes generated drafts labelled high or medium, never low; alternative: confident = high only; Q40 labels story-based drafts medium, so high-only would make `confident` the same as `answeredOnly`.
 - Mode C leaves optional questions blank when their draft is below the bar; a required one below the bar = handoff `newQuestions`.
 - `ApplyContext.autopilot` unset falls back to `answeredOnly` (the stricter bar); the worker will pass the user's setting.
+- Attestation checkboxes (label says agree, certify, attest, acknowledge, consent, confirm, declare, affirm, authorize, understand, have read) are ticked only from an answer-bank answer, never a generated draft, in every mode (review); alternative: trust high-confidence drafts; a model must never certify something for the user. Detection is by label, so an oddly worded attestation could slip past.
+- Mode B final screen: if the user never clicks Submit, the result is failed "Timed out waiting for you to Submit", not a handoff (review).
 
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).

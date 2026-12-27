@@ -64,6 +64,12 @@ describe('mode A review pass', () => {
     expect(c.drafted).toHaveLength(2);
   });
 
+  it('leaves an attestation unticked when only a generated draft exists', async () => {
+    const c = core();
+    expect(await run('standard', c)).toEqual({ outcome: 'awaitingApproval' });
+    expect(c.events.filter((e) => e.step === 'filled').at(-1)?.message).toBe('Filled 0 of 2 fields');
+  });
+
   it('hands off a login wall', async () => {
     expect(await run('login', core())).toEqual({ outcome: 'handoff', handoff: 'login' });
   });
