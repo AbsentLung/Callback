@@ -21,12 +21,26 @@ export const schedules: { name: QueueName; cron: string }[] = [
   { name: 'dailyPick', cron: '0 5 * * *' },
 ];
 
+export type SendOptions = { retryLimit: number; expireInSeconds: number; heartbeatSeconds: number };
+
+// Set per job, not per queue, because pg-boss can't change a queue's heartbeat once it exists.
+export const sendOptions: Partial<Record<QueueName, SendOptions>> = {
+  // An apply never retries by itself (it could submit twice), mode B may wait 30+ minutes for
+  // the user, and the heartbeat lets a cancel stop a running apply within seconds.
+  apply: { retryLimit: 0, expireInSeconds: 2 * 60 * 60, heartbeatSeconds: 10 },
+};
+
+/** Aborted when the job is cancelled or no longer held by this worker. */
+export type JobControl = { signal: AbortSignal };
+
 // Kept small so pg-boss can be swapped for BullMQ or similar later (Q9).
 export interface JobQueue {
   send<N extends QueueName>(name: N, data: QueuePayload<N>): Promise<void>;
   work<N extends QueueName>(
     name: N,
-    handler: (data: QueuePayload<N>) => Promise<void>,
+    handler: (data: QueuePayload<N>, job: JobControl) => Promise<void>,
   ): Promise<void>;
+  /** Cancels queued or running jobs whose payload contains `match`; returns how many. */
+  cancel<N extends QueueName>(name: N, match: Partial<QueuePayload<N>>): Promise<number>;
   stop(): Promise<void>;
 }

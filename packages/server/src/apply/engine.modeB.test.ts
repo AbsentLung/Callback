@@ -33,7 +33,7 @@ async function start(variant: Variant, c: MemoryCoreClient, over: Partial<ApplyC
 
 /** Waits until the engine asks the user to act, as the person watching the browser would. */
 async function yourTurn(c: MemoryCoreClient, count = 1): Promise<void> {
-  await expect.poll(() => c.events.filter((e) => e.step === 'yourTurn').length, { timeout: 15_000 }).toBe(count);
+  await expect.poll(() => c.events.filter((e) => e.step === 'waitingForYou').length, { timeout: 15_000 }).toBe(count);
 }
 
 async function closeAll(page: Page) {
@@ -48,7 +48,10 @@ describe('mode B', () => {
     expect(await run).toEqual({ outcome: 'dryRun' });
     expect(h.ats.submissions.length).toBe(before);
     expect(c.results).toEqual([]);
-    expect(c.events.map((e) => e.step)).toEqual(['filled', 'filled', 'filled', 'dryRun']);
+    expect(c.events.map((e) => e.step)).toEqual([
+      'reading', 'drafting', 'reading', 'drafting', 'reading', 'drafting', 'submitting',
+    ]);
+    expect(c.events.at(-1)?.message).toBe('Dry run: stopped before Submit');
     expect(c.drafted[1]).toContainEqual({ question: 'Years of professional experience', options: ['0-2', '3-5', '6-9', '10+'] });
     await closeAll(page);
   });
