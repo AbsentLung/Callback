@@ -7,7 +7,7 @@ const nyc: Location = { id: 11, name: 'New York City', kind: 'city', path: ['New
 const us: Location = { id: 1, name: 'US', kind: 'country', path: [] };
 
 let nextId = 100;
-function match(
+export function match(
   searchProfileId: number,
   company: string,
   title: string,

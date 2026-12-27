@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
-import { db } from '../mocks/db';
+import { db, match } from '../mocks/db';
+import { server } from '../mocks/server';
 import { renderApp } from './renderApp';
 import { appRoutes as routes } from './routes';
 
@@ -69,4 +70,16 @@ it('on a narrow screen, tapping a card opens its detail full screen', async () =
   await fireEvent.press(screen.getByLabelText(ramp));
   expect(await screen.findByText('Why it fits · 92')).toBeTruthy();
   expect(router.getPathname()).toMatch(/^\/matches\/\d+$/);
+});
+
+it('loads the next page through the cursor when the list reaches its end', async () => {
+  for (let i = 0; i < 30; i++) db.matches.push(match(1, `Company ${i}`, 'Engineer', 30 - i / 10));
+  const urls: string[] = [];
+  const listener = ({ request }: { request: Request }) => void urls.push(request.url);
+  server.events.on('request:start', listener);
+  await openFeed();
+  expect(screen.getByText('New (38)')).toBeTruthy();
+  await fireEvent(screen.getByLabelText('Matches'), 'endReached');
+  await waitFor(() => expect(urls.some((url) => url.includes('cursor=25'))).toBe(true));
+  server.events.removeListener('request:start', listener);
 });

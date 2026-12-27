@@ -1,5 +1,5 @@
 import { matchDetailSchema, matchesPageSchema, matchSchema, type PatchMatch } from '@callback/shared';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api } from './client';
 import {
@@ -16,10 +16,18 @@ export function useSearchProfiles() {
   });
 }
 
+export const matchesPageSize = 25;
+
 export function useMatches(searchProfileId: number | undefined, state: MatchState) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['matches', searchProfileId, state],
-    queryFn: () => api(`/search-profiles/${searchProfileId}/matches?state=${state}`, matchesPageSchema),
+    queryFn: ({ pageParam }) => {
+      const cursor = pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : '';
+      const path = `/search-profiles/${searchProfileId}/matches?state=${state}&limit=${matchesPageSize}${cursor}`;
+      return api(path, matchesPageSchema);
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
     enabled: searchProfileId !== undefined,
     placeholderData: keepPreviousData,
   });

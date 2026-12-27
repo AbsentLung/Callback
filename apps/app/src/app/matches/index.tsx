@@ -1,7 +1,7 @@
 import { matchStates, type Match } from '@callback/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useMatches, useRefresh, useSearchProfiles } from '../../api/matches';
 import type { MatchState } from '../../api/schemas';
 import { Button } from '../../components/Button';
@@ -25,7 +25,8 @@ export default function MatchesScreen() {
   const profile = profiles.find((p) => p.id === chosenProfileId) ?? profiles[0];
   const [state, setState] = useState<MatchState>('new');
   const matches = useMatches(profile?.id, state);
-  const items = matches.data?.items ?? [];
+  const items = matches.data?.pages.flatMap((page) => page.items) ?? [];
+  const counts = matches.data?.pages[0]?.counts;
   const [chosenId, setChosenId] = useState<number>();
   // Falls back to the top card, e.g. after the chosen one is skipped out of the list.
   const selected = items.find((m) => m.id === chosenId) ?? items[0];
@@ -61,7 +62,7 @@ export default function MatchesScreen() {
       </View>
 
       <Tabs
-        tabs={matchStates.map((key) => ({ key, label: tabLabels[key], count: matches.data?.counts[key] }))}
+        tabs={matchStates.map((key) => ({ key, label: tabLabels[key], count: counts?.[key] }))}
         active={state}
         onChange={setState}
       />
@@ -70,10 +71,14 @@ export default function MatchesScreen() {
       {matches.error && <Text style={styles.error}>Couldn’t load matches: {matches.error.message}</Text>}
 
       <View style={styles.panes}>
-        <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-          {items.map((match) => (
+        <FlatList
+          style={styles.list}
+          accessibilityLabel="Matches"
+          data={items}
+          keyExtractor={(match) => String(match.id)}
+          ItemSeparatorComponent={Separator}
+          renderItem={({ item: match }) => (
             <MatchCard
-              key={match.id}
               match={match}
               selected={wide && match.id === selected?.id}
               onSelect={() => select(match)}
@@ -81,21 +86,27 @@ export default function MatchesScreen() {
               onSkip={() => actions.skip(match)}
               onApply={() => actions.apply(match)}
             />
-          ))}
-          {matches.data && items.length === 0 && <Text style={styles.muted}>Nothing here yet.</Text>}
-        </ScrollView>
+          )}
+          onEndReached={() => {
+            if (matches.hasNextPage && !matches.isFetchingNextPage) matches.fetchNextPage();
+          }}
+          onEndReachedThreshold={0.5}
+          ListEmptyComponent={matches.data ? <Text style={styles.muted}>Nothing here yet.</Text> : undefined}
+        />
         {wide && selected && <MatchDetail key={selected.id} matchId={selected.id} />}
       </View>
     </View>
   );
 }
 
+const Separator = () => <View style={styles.separator} />;
+
 const styles = StyleSheet.create({
   screen: { flex: 1, padding: 24, gap: 20 },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 12, zIndex: 10 },
   panes: { flex: 1, flexDirection: 'row', gap: 24 },
   list: { flex: 1, maxWidth: 760 },
-  listContent: { gap: 16 },
+  separator: { height: 16 },
   muted: { color: colors.muted },
   error: { color: '#c92a2a' },
 });

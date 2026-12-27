@@ -61,6 +61,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Matches detail pane shows beside the list at >= 900px wide; narrower screens are list-only and a card opens `/matches/[id]` full screen (wireframe note); alternative: a modal; a route keeps Back working on phones.
 - Keyboard shortcuts (J/K, S, A, ↑/↓) are web only and ignored while typing or with Cmd/Ctrl/Alt; A applies in the default mode, the menu is for other modes.
 - Apply ▾ marks the default mode from `GET /me` (`defaultMode`); card Apply and the A key send no mode, so Core uses the default.
+- Matches list is a FlatList with infinite scroll (`useInfiniteQuery`, 25 per page, next page on `onEndReached` via `nextCursor`), per the design (reviewer); tab counts come from the first page.
 
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
@@ -72,7 +73,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - PATCH /matches: the vote "reason" is dropped; votes are just +1 / -1 (reviewer decision).
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - App UI runs only against MSW mocks; no screen has talked to the real Core yet. Core will also need CORS for the Expo web origin.
-- MSW mock list endpoints ignore `cursor`/`limit` and always return `nextCursor: null`.
+- MSW mock list endpoints ignore `cursor`/`limit` and return `nextCursor: null`, except the matches list, whose mock cursor is a plain offset.
 - Settings, applications and apply/[id] routes are placeholders until their screen PRs land.
 - The detail pane has no Requirements section: jobs store one `summary`, not separate requirements.
 - The wireframe's grey "possible" card (e.g. location unclear) isn't shown: no API field says a match is uncertain.

@@ -43,12 +43,17 @@ export const handlers = [
   http.post(`${API_URL}/search-profiles/:id/refresh`, () => new HttpResponse(null, { status: 202 })),
 
   http.get(`${API_URL}/search-profiles/:id/matches`, ({ params, request }) => {
-    const state = new URL(request.url).searchParams.get('state') ?? 'new';
+    const query = new URL(request.url).searchParams;
+    const state = query.get('state') ?? 'new';
+    // The mock's cursor is just an offset into the ranked list.
+    const offset = Number(query.get('cursor') ?? 0);
+    const limit = Number(query.get('limit') ?? 25);
     const mine = db.matches.filter((m) => m.searchProfileId === Number(params.id));
     const count = (s: Match['state']) => mine.filter((m) => m.state === s).length;
+    const ranked = mine.filter((m) => m.state === state).sort((a, b) => b.score - a.score);
     const body: MatchesPage = {
-      items: mine.filter((m) => m.state === state).sort((a, b) => b.score - a.score).map(toMatch),
-      nextCursor: null,
+      items: ranked.slice(offset, offset + limit).map(toMatch),
+      nextCursor: offset + limit < ranked.length ? String(offset + limit) : null,
       counts: { new: count('new'), saved: count('saved'), skipped: count('skipped'), applied: count('applied') },
     };
     return HttpResponse.json(body);
