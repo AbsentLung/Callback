@@ -14,6 +14,8 @@ export type WorkerDeps = {
   launch(mode: ApplyMode): Promise<BrowserContext>;
   dryRun: boolean;
   humanWaitMs: number;
+  // Where the temp resume goes; the OS temp folder unless a test needs its own.
+  tempRoot?: string;
 };
 
 /**
@@ -33,11 +35,17 @@ export function resumeFileName(name: string | null, key: string): string {
 }
 
 /** Writes the resume to a temp file for the upload field, under the name the employer will see. */
-async function resumeFile(storage: BlobStorage, key: string, name: string | null): Promise<{ path: string; cleanup(): Promise<void> }> {
-  const dir = await mkdtemp(join(tmpdir(), 'callback-resume-'));
+async function resumeFile(storage: BlobStorage, key: string, name: string | null, root: string): Promise<{ path: string; cleanup(): Promise<void> }> {
+  // Read first: a missing blob must not leave an empty temp folder behind.
+  const bytes = await storage.get(key);
+  const dir = await mkdtemp(join(root, 'callback-resume-'));
+  const cleanup = () => rm(dir, { recursive: true, force: true });
   const path = join(dir, resumeFileName(name, key));
-  await writeFile(path, await storage.get(key));
-  return { path, cleanup: () => rm(dir, { recursive: true, force: true }) };
+  await writeFile(path, bytes).catch(async (err: unknown) => {
+    await cleanup();
+    throw err;
+  });
+  return { path, cleanup };
 }
 
 function errorText(err: unknown): string {
@@ -52,7 +60,7 @@ export async function handleApplyJob(deps: WorkerDeps, applicationId: Id, signal
   signal.addEventListener('abort', closeOnCancel, { once: true });
   try {
     const target = await deps.core.getApplication(applicationId);
-    resume = await resumeFile(deps.storage, target.resumeKey, target.resumeName);
+    resume = await resumeFile(deps.storage, target.resumeKey, target.resumeName, deps.tempRoot ?? tmpdir());
     context = await deps.launch(target.mode);
     if (signal.aborted) throw new Error('Cancelled');
     const page = context.pages()[0] ?? (await context.newPage());

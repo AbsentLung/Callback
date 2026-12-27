@@ -1,5 +1,6 @@
-import { readdir } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BrowserContext } from 'playwright';
 import { testDatabaseUrl } from '../db/testDb.js';
@@ -10,6 +11,11 @@ import { useFakeAts } from './fakeAts/testHarness.js';
 import { handleApplyJob, resumeFileName, type WorkerDeps } from './worker.js';
 
 const { h } = useFakeAts();
+
+// A temp root of this file's own, so other test runs on the machine can't change what it sees.
+let tempRoot: string;
+beforeAll(async () => { tempRoot = await mkdtemp(join(tmpdir(), 'callback-worker-test-')); });
+afterAll(() => rm(tempRoot, { recursive: true, force: true }));
 
 const bank: [string, string][] = [
   ['First name', 'Joey'], ['Last name', 'B'], ['Email', 'joey@example.com'],
@@ -31,13 +37,13 @@ function setup(over: Partial<MemoryCoreClient['application']> = {}, dryRun = fal
   core.application = { mode: 'C', url: h.ats.postingUrl('link'), resumeKey: 'resumes/3f2b9c1e-7a4d-4e8b-9c1a-2b3c4d5e6f70.pdf', resumeName: 'Joey B Resume.pdf', autopilot: 'answeredOnly', ...over };
   const contexts: BrowserContext[] = [];
   const deps: WorkerDeps = {
-    core, storage, dryRun, humanWaitMs: 20_000,
+    core, storage, dryRun, humanWaitMs: 20_000, tempRoot,
     launch: async () => { const c = await h.browser.newContext(); contexts.push(c); return c; },
   };
   return { core, deps, contexts };
 }
 
-const tempResumes = async () => (await readdir(tmpdir())).filter((f) => f.startsWith('callback-resume-')).length;
+const leftovers = () => readdir(tempRoot);
 
 describe('resumeFileName', () => {
   const key = 'resumes/3f2b9c1e-7a4d-4e8b-9c1a-2b3c4d5e6f70.pdf';
@@ -62,14 +68,13 @@ describe('resumeFileName', () => {
 describe('apply worker', () => {
   it('opens the job page, applies with the stored resume and cleans up', async () => {
     const before = h.ats.submissions.length;
-    const temps = await tempResumes();
     const { core, deps, contexts } = setup();
     expect(await handleApplyJob(deps, 1, new AbortController().signal)).toMatchObject({ outcome: 'submitted' });
     expect(core.events[0]?.step).toBe('opening');
     expect(h.ats.submissions.slice(before)).toEqual([expect.objectContaining({ resumeFileName: 'Joey B Resume.pdf' })]);
     expect(core.results).toEqual([expect.objectContaining({ outcome: 'submitted' })]);
     expect(contexts[0]?.pages()).toEqual([]);
-    expect(await tempResumes()).toBe(temps);
+    expect(await leftovers()).toEqual([]);
   });
 
   it('keeps dry run on: stops before Submit and records no result', async () => {
@@ -85,6 +90,7 @@ describe('apply worker', () => {
     expect(await handleApplyJob(deps, 1, new AbortController().signal)).toEqual({ outcome: 'failed', error: 'Blob not found: resumes/missing.pdf' });
     expect(core.results).toEqual([{ outcome: 'failed', error: 'Blob not found: resumes/missing.pdf' }]);
     expect(contexts).toEqual([]);
+    expect(await leftovers()).toEqual([]);
   });
 
   it('stops a mode B apply that is waiting for the user when it is cancelled', async () => {

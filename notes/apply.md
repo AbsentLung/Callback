@@ -43,7 +43,7 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - HttpCoreClient checks every request and response with the shared schemas, and refuses drafts that don't line up one-to-one with the questions asked (drafts are matched to fields by position).
 - CORE_SERVICE_TOKEN is optional in config (Core/Fetch don't all need it) but must be 32+ characters when set; the Apply worker refuses to start without it.
 - Apply worker (`npm run dev:apply`): one `apply` job at a time (pg-boss defaults: batch 1, concurrency 1), because the one persistent Chromium profile (APPLY_PROFILE_DIR, default data/browser-profile) can only be open once; visible window for mode B, headless for A and C.
-- The worker copies the resume blob to a temp file named from `resumeName` (Joey; the key is a UUID), sanitized: path stripped, accents folded, anything outside letters, digits, space and `._()-` replaced, stem capped at 100 chars; falls back to `resume.<ext of key>`. Deleted after the attempt.
+- The worker copies the resume blob to a temp file named from `resumeName` (Joey; the key is a UUID), sanitized: path stripped, accents folded, anything outside letters, digits, space and `._()-` replaced, stem capped at 100 chars; falls back to `resume.<ext of key>`. Deleted after the attempt; the blob is read before the temp folder is made, so a missing resume leaves nothing behind.
 - On cancel the worker closes the browser and reports failed "Cancelled"; any failure before the engine starts (Core unreachable, missing resume, launch or page load) is reported as failed and the job still completes, so pg-boss never retries an apply.
 - The worker refuses to start without CORE_SERVICE_TOKEN; an empty `CORE_SERVICE_TOKEN=` counts as unset.
 
