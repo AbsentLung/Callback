@@ -19,6 +19,10 @@ Decision log for the Fetch Service (product decisions live in docs/TLDR_Decision
 - vitest.config.ts loads .env with process.loadEnvFile when the file exists (Joey's fix), so TEST_DATABASE_URL comes from .env; variables already set in the shell still win.
 - Rescore (the `rescore` job) scores one profile against open, primary (duplicateOf null) jobs at the companies its user watches, in one transaction: upsert matches on (searchProfileId, jobId) changing only `score`, so state, vote, fitNote and pickedAt are never touched; a new match starts `skipped` when the job is skipped on another of the user's profiles, and rescoring never un-skips; untouched matches (state new, no vote, no pickedAt, no application row) whose open job no longer passes are deleted, since applications reference matches with RESTRICT and a delete would roll back the whole rescore (review); matches on closed jobs are kept.
 - A fetch queues a rescore per affected profile, and Core queues one when a profile is saved.
+- LLM fit note (Q21) runs inside the 5 AM `dailyPick`, before the picks: each user's top 50 eligible matches in the pick's order (salaried first, then score), and only those without a note get one; alternative: after every rescore with a 24-hour budget; one daily batch needs no counter column, the morning's picks already carry notes, and the 12-hour guard also stops a rerun from calling the model again.
+- One LLM call per match, in sequence, through the existing `LlmProvider` with `json: true` and temperature 0.2; the reply `{ fits, note }` is Zod-checked. The prompt carries the search (titles, pay floor, setups), the person's years and skill names, and the job's title, company, level, years, pay, setup, places and the first 2,000 characters of the description; no user_questions or contact details.
+- Notes must read like a person wrote them (CLAUDE.md, Q32): one line of 10–200 characters; em dashes become commas; a note with "exciting", "thrilled", "passionate", "leverage", "delve", "fast-paced", "synergy", "as an AI" or an exclamation mark is dropped; alternative: retry with a stricter prompt; a missing note just means it's tried again tomorrow.
+- A failed or unusable reply leaves fitNote null and is logged (`fitNote.llmFailed`); it never stops the pick. The `fits` flag isn't stored (no column); the note carries the reason.
 - Daily pick (`dailyPick`, 5 AM in SCHEDULE_TZ): about 10 per user in total, each job once, with pickedAt set on that job's best-scoring match (Joey, 2026-12-27). Eligible: state new, never picked, open and primary, and not saved, skipped, applied or picked on any of the user's profiles. Order: salaried first (Q24), then score.
 - The pick skips a user who already got picks in the last 12 hours, so a pg-boss retry or a manual run the same morning doesn't hand out a second batch; alternative: track pick days in a table; no schema change for v1.
 - Ranker (Q21) is a pure `scoreJob(job, profileContext)`: dealbreakers first (excluded company, source or company size; work setup not allowed; employment type not allowed, unknown counting as full-time; USD pay whose top is below the floor; an excluded keyword or skill as a whole word in title or description; a resolved place outside every profile place), then a 0–100 score = skills 35 + title 20 + level 15 + years 10 + location 10 + recency 10.
@@ -45,7 +49,7 @@ Decision log for the Fetch Service (product decisions live in docs/TLDR_Decision
 - Approved by Joey: "Not interested" skips the job on all the user's profiles; the ranker creates new matches for an already-skipped job as skipped, and rescoring never un-skips.
 
 ## Stubs and limitations
-- The Fetch entry point works the `fetch`, `rescore` and `dailyPick` queues; the LLM fit note isn't wired in yet.
+- The Fetch entry point works the `fetch`, `rescore` and `dailyPick` queues; `dailyPick` writes the fit notes first.
 - Greenhouse's jobs endpoint has no work setup, employment type or structured pay; normalize infers them from the text.
 - Assumption: duplicate jobs (duplicateOf set) get no matches, so a skip on the primary covers its copies.
 - Fetch tests run against their own database (`TEST_DATABASE_URL=…/callback_fetch_test` on 5433) so they don't wipe other worktrees' `callback_test`; set it in .env (vitest loads it).
@@ -61,3 +65,5 @@ Decision log for the Fetch Service (product decisions live in docs/TLDR_Decision
 - `sp_exc_markets` can't be applied yet: companies have no market column.
 - Jobs whose place doesn't resolve can't be excluded by location, so with today's small tree many out-of-area jobs still get matches (scored neutral on location).
 - Rescore passes the kept job ids in one NOT IN list, so a single profile with more than ~65k candidate jobs would hit Postgres' parameter cap.
+- The fit-note prompt is tested only against a fake LLM; no Ollama server was running when it was written, so note quality with qwen3:4b is unverified.
+- 50 notes a morning on a ~4B local model is roughly several minutes of LLM time; there's no per-call budget beyond OLLAMA_TIMEOUT_MS.

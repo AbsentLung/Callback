@@ -8,7 +8,7 @@ import { choosePicks, dailyPick } from './dailyPick.js';
 
 describe('choosePicks', () => {
   const c = (matchId: number, jobId: number, score: number, hasSalary = true, userId = 1) =>
-    ({ matchId, jobId, userId, score, hasSalary });
+    ({ matchId, jobId, userId, score, hasSalary, hasFitNote: false });
 
   it('counts a job once, on its best-scoring match', () => {
     const picks = choosePicks([c(1, 10, 70), c(2, 10, 90), c(3, 11, 80)], 10, new Set());
@@ -67,7 +67,7 @@ describe('dailyPick', () => {
   afterAll(() => pool.end());
 
   it('picks about 10 per user, each job once on its best match, salaried first', async () => {
-    expect(await dailyPick(db, day(27))).toEqual({ users: 2, picked: 11 });
+    expect(await dailyPick(db, { now: day(27) })).toMatchObject({ users: 2, picked: 11 });
     const expected = [m.topOnP2, ...Array.from({ length: 9 }, (_, i) => m[`filler${i}`]), m.otherUser];
     expect(await pickedMatchIds()).toEqual(expected.map((x) => x!.matchId).sort((a, b) => a - b));
   });
@@ -78,11 +78,11 @@ describe('dailyPick', () => {
   });
 
   it('does nothing when run again the same morning', async () => {
-    expect(await dailyPick(db, day(27, 7))).toEqual({ users: 0, picked: 0 });
+    expect(await dailyPick(db, { now: day(27, 7) })).toMatchObject({ users: 0, picked: 0 });
   });
 
   it('picks the next ones the following day, ending with the no-salary job', async () => {
-    expect(await dailyPick(db, day(28))).toEqual({ users: 1, picked: 4 });
+    expect(await dailyPick(db, { now: day(28) })).toMatchObject({ users: 1, picked: 4 });
     const picked = await pickedMatchIds();
     for (const k of ['filler9', 'filler10', 'filler11', 'noSalary']) expect(picked).toContain(m[k]!.matchId);
   });
