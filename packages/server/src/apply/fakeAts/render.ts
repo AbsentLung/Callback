@@ -1,0 +1,92 @@
+import type { Field, Step, Variant } from './forms.js';
+
+export type StepView = {
+  variant: Variant;
+  stepIndex: number;
+  isLast: boolean;
+  step: Step;
+  sessionId: string;
+  values: ReadonlyMap<string, string>;
+  errors: readonly string[];
+};
+
+function esc(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+export function page(title: string, body: string): string {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title></head>`
+    + `<body><main>${body}</main></body></html>`;
+}
+
+function fieldHtml(f: Field, value: string): string {
+  const id = `f-${f.name}`;
+  const req = f.required ? ' required' : '';
+  const label = `<label for="${id}">${esc(f.label)}${f.required ? ' *' : ''}</label>`;
+  switch (f.kind) {
+    case 'textarea':
+      return `${label}<textarea id="${id}" name="${f.name}"${req}>${esc(value)}</textarea>`;
+    case 'select': {
+      const opts = (f.options ?? []).map((o) =>
+        `<option${o === value ? ' selected' : ''}>${esc(o)}</option>`).join('');
+      return `${label}<select id="${id}" name="${f.name}"${req}><option value="">Select…</option>${opts}</select>`;
+    }
+    case 'radio': {
+      const opts = (f.options ?? []).map((o, i) =>
+        `<label><input type="radio" id="${id}-${i}" name="${f.name}" value="${esc(o)}"`
+        + `${o === value ? ' checked' : ''}${req}> ${esc(o)}</label>`).join('');
+      return `<fieldset><legend>${esc(f.label)}${f.required ? ' *' : ''}</legend>${opts}</fieldset>`;
+    }
+    case 'checkbox':
+      return `<label><input type="checkbox" id="${id}" name="${f.name}" value="yes"`
+        + `${value ? ' checked' : ''}${req}> ${esc(f.label)}</label>`;
+    case 'custom': {
+      const opts = (f.options ?? []).map((o) =>
+        `<div role="option" data-value="${esc(o)}">${esc(o)}</div>`).join('');
+      return `<span id="${id}-label">${esc(f.label)} *</span>`
+        + `<div role="listbox" aria-required="true" aria-labelledby="${id}-label" data-for="${f.name}">${opts}</div>`
+        + `<input type="hidden" name="${f.name}" value="${esc(value)}">`
+        + `<script>document.querySelectorAll('[data-for="${f.name}"] [role=option]').forEach(o =>`
+        + ` o.addEventListener('click', () => { document.querySelector('input[name="${f.name}"]').value = o.dataset.value; }));</script>`;
+    }
+    default:
+      return `${label}<input type="${f.kind}" id="${id}" name="${f.name}" value="${esc(value)}"${req}>`;
+  }
+}
+
+// The widget only stands in for a real CAPTCHA: a human clicks it; Apply must hand off.
+function captchaHtml(): string {
+  return `<iframe title="reCAPTCHA" src="/captcha" width="300" height="80"></iframe>`
+    + `<input type="hidden" name="captchaToken" value="">`
+    + `<script>addEventListener('message', (e) => {`
+    + ` if (e.data && e.data.captchaToken) document.querySelector('input[name=captchaToken]').value = e.data.captchaToken; });</script>`;
+}
+
+export function renderStep(v: StepView): string {
+  const errors = v.errors.length
+    ? `<ul role="alert">${v.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : '';
+  const fields = v.step.fields
+    .map((f) => `<div class="field">${fieldHtml(f, v.values.get(f.name) ?? '')}</div>`).join('');
+  const captcha = v.isLast && v.variant === 'captcha' ? captchaHtml() : '';
+  const button = v.isLast ? 'Submit application' : 'Next';
+  return page(v.step.title, `<h1>${esc(v.step.title)}</h1>${errors}`
+    + `<form method="post" action="/jobs/${v.variant}/apply/${v.stepIndex}" enctype="multipart/form-data">`
+    + `<input type="hidden" name="session" value="${esc(v.sessionId)}">`
+    + `${fields}${captcha}<button type="submit">${button}</button></form>`);
+}
+
+export function renderCaptchaWidget(): string {
+  return page('reCAPTCHA', `<button type="button" onclick="parent.postMessage({ captchaToken: 'human' }, '*')">`
+    + `I'm not a robot</button>`);
+}
+
+export function renderLogin(): string {
+  return page('Sign in', `<h1>Sign in to continue</h1><form method="post" action="/login">`
+    + `<label for="login-email">Email</label><input type="email" id="login-email" name="email">`
+    + `<label for="login-password">Password</label><input type="password" id="login-password" name="password">`
+    + `<button type="submit">Sign in</button></form>`);
+}
+
+export function renderDone(): string {
+  return page('Application submitted', '<h1>Thanks! Your application was submitted.</h1>');
+}

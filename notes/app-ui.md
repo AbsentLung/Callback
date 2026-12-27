@@ -1,0 +1,19 @@
+# App UI notes
+
+Decision log for the app (apps/app) and its shared contracts. One line each: decision; alternative; trade-off. Moved here from the root NOTES.md on 2026-12-27; add new entries here, not to NOTES.md.
+
+## Decisions
+- List pages carry `counts` for every tab (matches: new/saved/skipped/applied per search profile; applications: needsYou/applied), and `GET /applications` takes `?tab=needsYou|applied` (default applied), approved by Joey; alternative: a separate counts endpoint; one request fills both the list and the tab labels.
+- App UI built against MSW mocks (Joey); handlers follow docs/API.md under `http://127.0.0.1:4000/api/v1`; alternative: wait for Core routes; screens progress in parallel, and turning MSW off later is the only switch.
+- App deps approved by Joey: msw, expo-router (+ its required peers expo-linking, expo-constants, react-native-safe-area-context, react-native-screens), @tanstack/react-query, Jest via jest-expo + @testing-library/react-native.
+- App tests run with Jest (jest-expo), not Vitest; root `npm test` runs Vitest then the app's Jest; alternative: Vitest for RN; RN/Expo modules need jest-expo's transforms and mocks.
+- Top bar combines both wireframes (Matches, Applications, Needs you, settings); profile picker and Refresh sit in the matches screen's toolbar; alternative: put them in the global bar; they only apply to matches.
+- Metro gets a small resolver that maps `./x.js` to `x.ts` for workspace packages; alternative: drop `.js` from shared imports; server packages keep NodeNext-style imports.
+- Jest: custom environment keeps Node's fetch (Expo replaces it with a stubbed native fetch) and fake timers leave nextTick/setImmediate/queueMicrotask real, because renderRouter enables fake timers and MSW needs those queues.
+- Tests live outside src/app: Expo Router treats every file there as a route.
+- The app's `api()` reads errors as Core's `{ error }` body (core-api errors.ts) and sends `content-type: application/json` only with a body, since Fastify 400s a JSON POST with an empty body (reviewer).
+
+## Stubs and limitations
+- App UI runs only against MSW mocks; no screen has talked to the real Core yet. Core will also need CORS for the Expo web origin.
+- MSW mock list endpoints ignore `cursor`/`limit` and always return `nextCursor: null`.
+- Settings, matches and applications routes are placeholders until their screen PRs land.
