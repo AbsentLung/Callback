@@ -23,6 +23,8 @@ export async function runApply(input: ApplyContext): Promise<ApplyOutcome> {
   } catch (err) {
     outcome = { outcome: 'failed', error: err instanceof Error ? err.message.slice(0, 2000) : 'Unknown error' };
   }
+  // Whatever broke when the browser closed under a cancel, the reason is the cancel.
+  if (input.signal?.aborted) outcome = { outcome: 'failed', error: 'Cancelled' };
   // A dry run leaves the application unfinished, and a submitted one must stay as it is.
   if (outcome.outcome !== 'dryRun' && outcome.outcome !== 'alreadySubmitted') {
     await ctx.core.result(ctx.applicationId, outcome);

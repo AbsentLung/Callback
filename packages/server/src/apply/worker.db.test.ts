@@ -1,0 +1,97 @@
+import { readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { BrowserContext } from 'playwright';
+import { testDatabaseUrl } from '../db/testDb.js';
+import { createPgBossQueue, type PgBossQueue } from '../queue/pgBossQueue.js';
+import { BlobNotFoundError, type BlobStorage } from '../storage/blobStorage.js';
+import { MemoryCoreClient } from './coreClient.js';
+import { useFakeAts } from './fakeAts/testHarness.js';
+import { handleApplyJob, type WorkerDeps } from './worker.js';
+
+const { h } = useFakeAts();
+
+const bank: [string, string][] = [
+  ['First name', 'Joey'], ['Last name', 'B'], ['Email', 'joey@example.com'],
+  ['Why do you want to work here?', 'I use it daily.'], ['Years of professional experience', '6-9'],
+  ['Are you authorized to work in the US?', 'Yes'], ['I agree to the privacy policy', 'Yes'],
+];
+
+const storage: BlobStorage = {
+  async get(key) {
+    if (key !== 'resumes/1/Joey-B-Resume.pdf') throw new BlobNotFoundError(key);
+    return new TextEncoder().encode('%PDF-1.4 resume');
+  },
+  async put() { throw new Error('Apply never writes blobs'); },
+  async delete() { throw new Error('Apply never deletes blobs'); },
+};
+
+function setup(over: Partial<MemoryCoreClient['application']> = {}, dryRun = false) {
+  const core = new MemoryCoreClient(new Map(bank.map(([q, answer]) => [q, { answer, source: 'answerBank', confidence: 'high' }])));
+  core.application = { mode: 'C', url: h.ats.postingUrl('link'), resumeKey: 'resumes/1/Joey-B-Resume.pdf', autopilot: 'answeredOnly', ...over };
+  const contexts: BrowserContext[] = [];
+  const deps: WorkerDeps = {
+    core, storage, dryRun, humanWaitMs: 20_000,
+    launch: async () => { const c = await h.browser.newContext(); contexts.push(c); return c; },
+  };
+  return { core, deps, contexts };
+}
+
+const tempResumes = async () => (await readdir(tmpdir())).filter((f) => f.startsWith('callback-resume-')).length;
+
+describe('apply worker', () => {
+  it('opens the job page, applies with the stored resume and cleans up', async () => {
+    const before = h.ats.submissions.length;
+    const temps = await tempResumes();
+    const { core, deps, contexts } = setup();
+    expect(await handleApplyJob(deps, 1, new AbortController().signal)).toMatchObject({ outcome: 'submitted' });
+    expect(core.events[0]?.step).toBe('opening');
+    expect(h.ats.submissions.slice(before)).toEqual([expect.objectContaining({ resumeFileName: 'Joey-B-Resume.pdf' })]);
+    expect(core.results).toEqual([expect.objectContaining({ outcome: 'submitted' })]);
+    expect(contexts[0]?.pages()).toEqual([]);
+    expect(await tempResumes()).toBe(temps);
+  });
+
+  it('keeps dry run on: stops before Submit and records no result', async () => {
+    const before = h.ats.submissions.length;
+    const { core, deps } = setup({}, true);
+    expect(await handleApplyJob(deps, 1, new AbortController().signal)).toEqual({ outcome: 'dryRun' });
+    expect(h.ats.submissions.length).toBe(before);
+    expect(core.results).toEqual([]);
+  });
+
+  it('reports failed when the resume is missing, without opening a browser', async () => {
+    const { core, deps, contexts } = setup({ resumeKey: 'resumes/missing.pdf' });
+    expect(await handleApplyJob(deps, 1, new AbortController().signal)).toEqual({ outcome: 'failed', error: 'Blob not found: resumes/missing.pdf' });
+    expect(core.results).toEqual([{ outcome: 'failed', error: 'Blob not found: resumes/missing.pdf' }]);
+    expect(contexts).toEqual([]);
+  });
+
+  it('stops a mode B apply that is waiting for the user when it is cancelled', async () => {
+    const { core, deps, contexts } = setup({ mode: 'B' });
+    const cancel = new AbortController();
+    const run = handleApplyJob(deps, 1, cancel.signal);
+    await expect.poll(() => core.events.some((e) => e.step === 'waitingForYou'), { timeout: 15_000 }).toBe(true);
+    cancel.abort();
+    expect(await run).toEqual({ outcome: 'failed', error: 'Cancelled' });
+    expect(core.results).toEqual([{ outcome: 'failed', error: 'Cancelled' }]);
+    expect(contexts[0]?.pages()).toEqual([]);
+  });
+});
+
+describe('apply worker on the real queue', () => {
+  let queue: PgBossQueue;
+  beforeAll(async () => { queue = await createPgBossQueue(testDatabaseUrl, 'UTC'); }, 30_000);
+  afterAll(() => queue.stop());
+
+  it('runs an apply job and lets Core cancel it while it waits', async () => {
+    const { core, deps } = setup({ mode: 'B' });
+    const finished = new Promise<unknown>((resolve) => {
+      void queue.work('apply', async ({ applicationId }, { signal }) => resolve(await handleApplyJob(deps, applicationId, signal)));
+    });
+    await queue.send('apply', { applicationId: 42 });
+    await expect.poll(() => core.events.some((e) => e.step === 'waitingForYou'), { timeout: 15_000 }).toBe(true);
+    expect(await queue.cancel('apply', { applicationId: 42 })).toBe(1);
+    expect(await finished).toEqual({ outcome: 'failed', error: 'Cancelled' });
+  }, 40_000);
+});

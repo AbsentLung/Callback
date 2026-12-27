@@ -13,6 +13,8 @@ export type ApplyContext = {
   dryRun: boolean;
   // Mode B: how long to wait for the user to act in the browser before giving up.
   humanWaitMs: number;
+  // Aborted when the user cancels; the worker then closes the browser.
+  signal?: AbortSignal;
   // Mode C: the user's autopilot bar; unset means the stricter answeredOnly.
   autopilot?: Autopilot;
 };

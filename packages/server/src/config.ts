@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 const defaultStorageDir = fileURLToPath(new URL('../../../data/blobs', import.meta.url));
+const defaultProfileDir = fileURLToPath(new URL('../../../data/browser-profile', import.meta.url));
 const machineTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 function isTimeZone(tz: string): boolean {
@@ -24,9 +25,15 @@ const envSchema = z.object({
   // Dry run stays on unless explicitly turned off (Q48).
   APPLY_DRY_RUN: z.enum(['true', 'false']).default('true'),
   APPLY_HUMAN_WAIT_MINUTES: z.coerce.number().positive().default(30),
+  // Chromium keeps cookies and sign-ins here between applies (Q36).
+  APPLY_PROFILE_DIR: z.string().min(1).default(defaultProfileDir),
   // Apply → Core internal routes. Optional here; the Apply worker refuses to start without a token.
   CORE_URL: z.url().optional(),
-  CORE_SERVICE_TOKEN: z.string().min(32, 'CORE_SERVICE_TOKEN must be at least 32 characters').optional(),
+  // `CORE_SERVICE_TOKEN=` with nothing after it means unset.
+  CORE_SERVICE_TOKEN: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string().min(32, 'CORE_SERVICE_TOKEN must be at least 32 characters').optional(),
+  ),
 });
 
 export type Config = {
@@ -35,7 +42,7 @@ export type Config = {
   ollama: { baseUrl: string; model: string; timeoutMs: number };
   storageDir: string;
   scheduleTimeZone: string;
-  apply: { dryRun: boolean; humanWaitMs: number };
+  apply: { dryRun: boolean; humanWaitMs: number; profileDir: string };
   core: { url: string; serviceToken: string | undefined };
 };
 
@@ -47,7 +54,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ollama: { baseUrl: e.OLLAMA_URL, model: e.OLLAMA_MODEL, timeoutMs: e.OLLAMA_TIMEOUT_MS },
     storageDir: e.STORAGE_DIR,
     scheduleTimeZone: e.SCHEDULE_TZ,
-    apply: { dryRun: e.APPLY_DRY_RUN !== 'false', humanWaitMs: e.APPLY_HUMAN_WAIT_MINUTES * 60_000 },
+    apply: { dryRun: e.APPLY_DRY_RUN !== 'false', humanWaitMs: e.APPLY_HUMAN_WAIT_MINUTES * 60_000, profileDir: e.APPLY_PROFILE_DIR },
     core: { url: e.CORE_URL ?? `http://127.0.0.1:${e.CORE_PORT}`, serviceToken: e.CORE_SERVICE_TOKEN },
   };
 }

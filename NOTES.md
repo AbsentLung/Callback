@@ -96,20 +96,24 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - GET /internal/applications/:id returns `{ mode, url, resumeKey, autopilot }` (Joey), documented for core-api; Apply reads the resume straight from blob storage, read-only.
 - HttpCoreClient checks every request and response with the shared schemas, and refuses drafts that don't line up one-to-one with the questions asked (drafts are matched to fields by position).
 - CORE_SERVICE_TOKEN is optional in config (Core/Fetch don't all need it) but must be 32+ characters when set; the Apply worker refuses to start without it.
+- Apply worker (`npm run dev:apply`): one `apply` job at a time (pg-boss defaults: batch 1, concurrency 1), because the one persistent Chromium profile (APPLY_PROFILE_DIR, default data/browser-profile) can only be open once; visible window for mode B, headless for A and C.
+- The worker copies the resume blob to a temp file named after the key's basename (the employer sees that name) and deletes it after the attempt; alternative: a fixed `resume.pdf`; keeps the user's own file name.
+- On cancel the worker closes the browser and reports failed "Cancelled"; any failure before the engine starts (Core unreachable, missing resume, launch or page load) is reported as failed and the job still completes, so pg-boss never retries an apply.
+- The worker refuses to start without CORE_SERVICE_TOKEN; an empty `CORE_SERVICE_TOKEN=` counts as unset.
 
 ## Stubs and limitations
-- Fetch and Apply entry points are stubs that log and exit (workers come later).
+- The Fetch entry point is a stub that logs and exits (its worker comes with the fetch branch).
 - docker-compose runs Postgres only; the three services get added once they do real work (CLAUDE.md says compose runs all of them).
 - docs/diagrams/2-data-model.png is not re-rendered: render.mjs needs puppeteer, Excalidraw fonts and a Linux Chrome path not set up here. d2.mjs is current.
 - Field-level encryption of `user_questions` is deferred to v3; v1 relies on FileVault (Joey, 2026-12-23).
 - The Ollama provider is tested only against a mocked fetch; no Ollama server was running when it was written.
-- Fetch and Apply entry points don't start pg-boss workers yet; only the queue setup exists.
 - PATCH /matches: the vote "reason" is dropped; votes are just +1 / -1 (reviewer decision).
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
-- Apply has no cancel support yet (POST /applications/:id/cancel); it comes with the worker.
 - Work history and education don't check endDate >= startDate (the shared schemas don't either).
 - The original upload filename isn't stored (no column); downloads are named `resume.pdf` / `resume.docx`.
 - If the DB update fails after a resume upload, the new blob is left orphaned on disk.
 - `ApplyStep` is duplicated in Apply until app-ui adds `applySteps` to @callback/shared.
+- Core's internal routes (GET /internal/applications/:id and /answers, draft-answers, progress, result) and the token check are documented but not built yet (core-api); until then `npm run dev:apply` starts but every job fails at its first Core call. The worker is tested only against MemoryCoreClient and a stub Core server.
+- docker-compose still doesn't run the Apply Service; mode B needs a visible browser on the Mac anyway.
