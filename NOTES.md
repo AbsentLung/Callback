@@ -53,10 +53,33 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Jest: custom environment keeps Node's fetch (Expo replaces it with a stubbed native fetch) and fake timers leave nextTick/setImmediate/queueMicrotask real, because renderRouter enables fake timers and MSW needs those queues.
 - Tests live outside src/app: Expo Router treats every file there as a route.
 - The app's `api()` reads errors as Core's `{ error }` body (core-api errors.ts) and sends `content-type: application/json` only with a body, since Fastify 400s a JSON POST with an empty body (reviewer).
+- Fetch sources return a common `SourcePosting` (fields mapped, nothing inferred); salary from text, annualizing, level, years and location ids happen in normalize; alternative: each source normalizes fully; one place for the shared rules, sources stay thin.
+- Each posting is Zod-checked on its own and bad ones are skipped and counted; alternative: fail the whole board; one odd posting doesn't hide a company's other jobs.
+- Polite HTTP: at least 1.5 s between requests to the same host, 30 s timeout, generic user agent; alternative: a rate-limit library; no dependency, and ATS boards are one request each.
+- Ashby: only the base `Salary` component counts (equity, bonus, commission ignored); unlisted jobs are dropped.
+- Source fixtures are trimmed real responses (GitLab and Airbnb on Greenhouse, Palantir and an empty Spotify board on Lever, Ramp and Linear on Ashby, recorded 2026-12-23); like migrations, they're left out of the ~500-line PR budget.
+- Approved by Joey (2026-12-23): `company_boards` + `user_watch_companies`; `jobs.level`, `jobs.minYears`, `jobs.titleKey` with index (companyId, titleKey); no job_skills table, skills matched against posting text at scoring time; nullable `matches.pickedAt` for the daily pick.
+- `jobs.employmentType` enum (fullTime, partTime, contract, intern, unknown; default unknown), approved by Joey 2026-12-27, so the profile's fullTimeOk/partTimeOk/contractOk/internOk can be applied after saving.
+- `jobs.postedAt` (nullable) keeps the source's posted date (review): firstSeen alone would make every old posting look new on the first fetch, and recency scoring needs the real date; null when the source gives none.
+- Ranker (later PR, decided in review): employmentType `unknown` counts as full-time when checking fullTimeOk/partTimeOk/contractOk/internOk, since most postings never say and fullTimeOk is the default.
+- Ranker: `matches.score` is 0–100 (app-ui assumes that range); alternative: 0–1; no conversion in the app.
+- `jobs.titleKey` is NOT NULL with no default; alternative: default ''; an empty key would silently dedupe unrelated jobs. Safe to add because nothing has written jobs yet.
+- The (companyId, titleKey) index replaces the plain (companyId) index; alternative: keep both; the composite serves companyId lookups too.
+- `company_boards` PK is (sourceId, boardToken) with an index on companyId; it's global, not per user, because a board is a fact about the company. `user_watch_companies` (userId, companyId) is the per-user part (Q16) and cascades when the user goes.
+- vitest.config.ts loads .env with process.loadEnvFile when the file exists (Joey's fix), so TEST_DATABASE_URL comes from .env; variables already set in the shell still win.
+- Location text resolves to the most specific seeded place consistent with every part ("New York, NY (HQ)" → New York City); noise words (Remote, HQ, Office) are dropped; if any other part is unknown, contradicts, or two places tie, no location is stored; alternative: best effort on the parts we know; "Paris, Texas" must not become Paris, France. This compares names only at ingest; matching jobs to profiles stays a join on location ids.
+- A two-letter part after the first is read as a US state code ("Miami, FL"); on its own it's a country alias ("DE" = Germany).
+- `jobs.summary` holds the full plain-text description, since skills are matched against posting text and `raw` is never read by app logic; alternative: a new `description` column; reuses the existing column, but the name undersells it.
+- Work setup: the source's value wins; otherwise "hybrid" in the title or locations → hybrid, any remote location or "Remote" in the title → remote, else unknown. Per-place remote is kept on job_locations.remote.
+- Pay is stored annual: year ×1, month ×12, biweekly ×26, week ×52, day ×260, hour ×2080 (Q24); amounts outside 10k–5M a year are dropped as misreads; alternative: keep whatever parses; a wrong salary is worse than none (no-salary jobs just sort last).
+- Salary from description text only counts as a range, or a single amount with a period ("$10,000/month"), and needs a currency symbol or code; "$" alone means USD, and a pay word (salary, pay, compensation, wage, rate, base, earnings, OTE, range) must come within 80 characters before it; alternative: accept any money figure; avoids reading deal sizes, revenue or benefits ("HRA up to $10,000 per year") as pay.
+- `jobLevels` enum (intern, junior, mid, senior, staff, principal, manager, director, executive, unknown) detected from the title only; "lead" counts as senior, plain "Manager" titles (Product, Account) stay unknown; alternative: ask the LLM; free and predictable, and unknown is never guessed.
+- `minYears` = the largest minimum (1–20) among "N years" tied to experience ("N+ years of/in … experience", "N years experience", same sentence, no other number between); alternative: any "N years" (review: "grown 10x in 2 years … 15 years of history" returned 15); misses phrasings without the word "experience", which is the safer error.
+- Approved by Joey: "Not interested" skips the job on all the user's profiles; the ranker creates new matches for an already-skipped job as skipped, and rescoring never un-skips.
 - Core handlers parse bodies with the shared Zod schemas by hand and one error handler maps ZodError to 400; alternative: fastify-type-provider-zod; no new dependency, but no Fastify-level schema/OpenAPI yet.
 - Unexpected (5xx) errors return a generic message and are logged; Fastify's own 4xx keep their message; Postgres unique violations (23505) become 409 `Already exists`.
 - DB route tests use `createTestApp()`, which truncates every public table and reseeds before each file; alternative: transactions rolled back per test; simpler, and each test sees real commits.
-- Worktrees share the one Postgres on 5433 but each gets its own test database via `TEST_DATABASE_URL` (core-api uses `callback_core_test`), because test setup drops its database; alternative: a Postgres per worktree; one container, no port juggling. `npm test` doesn't read .env, so export it in the shell.
+- Worktrees share the one Postgres on 5433 but each gets its own test database via `TEST_DATABASE_URL` (core-api uses `callback_core_test`), because test setup drops its database; alternative: a Postgres per worktree; one container, no port juggling. Set it in .env; vitest.config.ts loads .env itself.
 - Joey's answers (2026-12-23): votes are only +1/-1 (no reason); not-interested sets every match for that job to skipped across the user's profiles; the company cap counts only submitted applications and also blocks an apply while another attempt at that company is queued or running; saving a search profile only enqueues a rescore (fetch owns the ranker).
 - POST /me/skills by name reuses an existing skill case-insensitively, else creates it; alternative: exact-name match; avoids "typescript" vs "TypeScript" duplicates in the shared picklist.
 - POST /me/skills for a skill you already have updates its years (201 either way); alternative: 409; simpler for the resume-confirm flow.
@@ -65,6 +88,10 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Uploads are PDF or DOCX, decided by the file's magic bytes (a DOCX zip also needs a .docx name or DOCX mimetype); alternative: trust the client mimetype; a renamed .txt can't get in.
 - Each resume upload gets a new key (`resumes/<userId>/<uuid>.<ext>`); the old blob is deleted only if no application row points at it; alternative: overwrite one key per user; applications keep the exact file they sent.
 - Resume parse (POST /me/resume/parse) is split into its own PR because it needs a PDF/DOCX text-extraction library, not yet approved.
+- Added `unpdf` (PDF text, no native code) and `mammoth` (DOCX text), approved by Joey; alternative: pdf-parse; older and less maintained.
+- Resume text sent to the model is capped at 8,000 chars (~2k tokens) so prompt + JSON reply fit Ollama's default 4k context; alternative: raise num_ctx in the provider; that's a foundation-owned change and costs RAM on an 8GB Mac.
+- Resume parse validates each skill, job and school on its own and drops only the bad ones, returning `dropped: n` (Joey); a malformed basics field (bad email/URL) is set to null and not counted in `dropped`; only a non-JSON or non-object reply is a 502. Empty strings become null first because small models write "" for unknowns.
+- LLM failures (down, timeout) are 502; unreadable or text-less files are 422.
 
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
@@ -78,6 +105,15 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - App UI runs only against MSW mocks; no screen has talked to the real Core yet. Core will also need CORS for the Expo web origin.
 - MSW mock list endpoints ignore `cursor`/`limit` and always return `nextCursor: null`.
 - Settings, matches and applications routes are placeholders until their screen PRs land.
+- Greenhouse's jobs endpoint has no work setup, employment type or structured pay; normalize infers them from the text.
+- Assumption: duplicate jobs (duplicateOf set) get no matches, so a skip on the primary covers its copies.
+- Fetch tests run against their own database (`TEST_DATABASE_URL=…/callback_fetch_test` on 5433) so they don't wipe other worktrees' `callback_test`; set it in .env (vitest loads it).
+- Salary parsing handles $, £ and € symbols plus a trailing 3-letter code; other symbols (¥, ₹, R$) are not parsed yet.
+- The seeded location tree is small (NYC, SF, London, Berlin, Paris and their parents), so most posting locations don't resolve until GeoNames is seeded; those jobs are saved with no job_locations.
+- d2.mjs is updated but only syntax-checked: running it needs `roughjs`, which isn't installed (same as on main), so the PNG isn't re-rendered.
 - Work history and education don't check endDate >= startDate (the shared schemas don't either).
 - The original upload filename isn't stored (no column); downloads are named `resume.pdf` / `resume.docx`.
 - If the DB update fails after a resume upload, the new blob is left orphaned on disk.
+- Resume parse is tested with a fake LLM (canned JSON reply); it hasn't been run against a real Ollama model, so prompt quality with qwen3:4b is unverified.
+- Resumes longer than 8,000 chars are cut off; the response says so with `truncated: true` but the end isn't read.
+- Scanned (image-only) PDFs aren't supported: no OCR.

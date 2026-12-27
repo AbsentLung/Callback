@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { users } from '../../db/schema/index.js';
 import { buildApp } from '../app.js';
-import { createTestApp, resetDb, type TestApp } from '../testApp.js';
+import { createTestApp, noLlm, resetDb, type TestApp } from '../testApp.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -18,7 +18,7 @@ async function otherUsersRowId(path: string, body: object): Promise<number> {
     .insert(users)
     .values({ email: 'other@example.com', fullName: 'Other' })
     .returning();
-  const otherApp = buildApp({ db: t.db, storage: t.storage, userId: other!.id });
+  const otherApp = buildApp({ db: t.db, storage: t.storage, llm: noLlm, userId: other!.id });
   const res = await otherApp.inject({ method: 'POST', url: `/api/v1${path}`, payload: body });
   await otherApp.close();
   return res.json().id;
