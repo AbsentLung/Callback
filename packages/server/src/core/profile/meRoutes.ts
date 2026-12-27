@@ -1,0 +1,52 @@
+import { type Me, patchMeSchema, type UserQuestions, userQuestionsSchema } from '@callback/shared';
+import { eq } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import type { Db } from '../../db/client.js';
+import { locations, userQuestions, users } from '../../db/schema/index.js';
+import { HttpError, notFound } from '../errors.js';
+
+const unanswered: UserQuestions = {
+  workAuthorized: null, needsSponsorship: null, desiredSalary: null, startDate: null,
+  noticeDays: null, willingToRelocate: null, canCommute: null, gender: null, race: null,
+  veteran: null, disability: null,
+};
+
+const withoutUserId = ({ userId: _userId, ...answers }: typeof userQuestions.$inferSelect) =>
+  answers;
+
+async function loadMe(db: Db, userId: number): Promise<Me> {
+  const [row] = await db.select().from(users).where(eq(users.id, userId));
+  if (!row) throw notFound('User');
+  const { resumeKey, ...rest } = row;
+  return { ...rest, hasResume: resumeKey !== null };
+}
+
+async function assertLocationExists(db: Db, id: number): Promise<void> {
+  const [row] = await db.select({ id: locations.id }).from(locations).where(eq(locations.id, id));
+  if (!row) throw new HttpError(400, 'Unknown location');
+}
+
+export async function meRoutes(api: FastifyInstance, { db }: { db: Db }): Promise<void> {
+  api.get('/me', async (req) => loadMe(db, req.userId));
+
+  api.patch('/me', async (req) => {
+    const patch = patchMeSchema.parse(req.body);
+    if (patch.homeLocationId) await assertLocationExists(db, patch.homeLocationId);
+    await db.update(users).set(patch).where(eq(users.id, req.userId));
+    return loadMe(db, req.userId);
+  });
+
+  api.get('/me/questions', async (req): Promise<UserQuestions> => {
+    const [row] = await db.select().from(userQuestions).where(eq(userQuestions.userId, req.userId));
+    return row ? withoutUserId(row) : unanswered;
+  });
+
+  api.put('/me/questions', async (req) => {
+    const answers = userQuestionsSchema.parse(req.body);
+    await db
+      .insert(userQuestions)
+      .values({ userId: req.userId, ...answers })
+      .onConflictDoUpdate({ target: userQuestions.userId, set: answers });
+    return answers;
+  });
+}
