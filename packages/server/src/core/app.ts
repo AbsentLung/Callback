@@ -5,6 +5,7 @@ import type { LlmProvider } from '../llm/llm.js';
 import type { JobQueue } from '../queue/jobQueue.js';
 import type { BlobStorage } from '../storage/blobStorage.js';
 import { answerRoutes } from './answers/answerRoutes.js';
+import { applyRoutes } from './applications/applyRoutes.js';
 import { registerAuthStub } from './authStub.js';
 import { maxDocumentBytes } from './documentUpload.js';
 import { registerErrorHandler } from './errors.js';
@@ -40,6 +41,7 @@ export function buildApp(deps: CoreDeps): FastifyInstance {
           prefix: '/internal', db: deps.db, serviceToken: deps.serviceToken,
         });
       }
+      await api.register(applyRoutes, { db: deps.db, queue: deps.queue });
     },
     { prefix: '/api/v1' },
   );

@@ -43,17 +43,21 @@ export const noLlm: LlmProvider = {
 };
 
 // Stands in for pg-boss: records what Core sent so tests can assert on it.
-export type RecordingQueue = JobQueue & { sent: { name: QueueName; data: unknown }[] };
+type Recorded = { name: QueueName; data: unknown };
+export type RecordingQueue = JobQueue & { sent: Recorded[]; cancelled: Recorded[] };
 
 export function recordingQueue(): RecordingQueue {
-  const sent: { name: QueueName; data: unknown }[] = [];
+  const sent: Recorded[] = [];
+  const cancelled: Recorded[] = [];
   return {
     sent,
+    cancelled,
     async send<N extends QueueName>(name: N, data: QueuePayload<N>) {
       sent.push({ name, data });
     },
     async work() {},
-    async cancel() {
+    async cancel<N extends QueueName>(name: N, match: Partial<QueuePayload<N>>) {
+      cancelled.push({ name, data: match });
       return 0;
     },
     async stop() {},
