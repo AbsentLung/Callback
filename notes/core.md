@@ -13,6 +13,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Exclusions parse: the model returns names, not ids. Markets, company sizes and sources must come from the lists in the prompt (others dropped); companies and skills are matched case-insensitively in the DB, and unknown ones become keywords so "no Coinbase" still filters; alternative: drop unknowns, or create companies/skills; assumption, not confirmed by Joey.
 - Exclusions parse returns only what the text says, not merged with the profile's current lists; the client merges and saves with PUT (which replaces everything).
 - Each list in the model's reply is checked on its own (non-strings, empties and >100-char entries dropped); only a non-JSON or non-object reply is a 502, like resume parse.
+- Answer search ranks by pg_trgm `word_similarity(q, question)` ≥ 0.3, plus literal substring hits, closest first, max 50; no `q` lists newest first; alternative: plain `%` similarity; that scores a short query against a long question too low.
+- POST /answers saves with `approved: true` (API.md: "Save an approved answer"); one answer per question per user, compared case-insensitively, so a second copy is a 409; alternative: upsert; confirmed by Joey. Approve with saveToBank updates the existing answer instead (Joey).
 - POST /matches/:id/apply returns 201 `{ id }` (no shape in shared yet); mode falls back to users.defaultMode; needs a resume (409) and an open job (409 if closedAt is set).
 - Company cap check runs in a transaction holding `pg_advisory_xact_lock(userId)`, so two quick applies can't both pass; a running attempt (endedAt null) at the same company is a 409, and only submitted attempts (appliedAt within companyCapDays) count toward companyCapMax.
 - If queueing the apply fails, the attempt is ended with `error` set, so it doesn't look running and block the company.
@@ -24,3 +26,4 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
 - docs/diagrams/2-data-model.png is not re-rendered (same tooling gap as in NOTES.md); d2.mjs is current.
 - Exclusions parse is tested with a fake LLM only; prompt quality with qwen3:4b is unverified.
+- Answer search doesn't use the GIN trigram index (word_similarity with a custom threshold isn't indexable); fine at one user's scale.

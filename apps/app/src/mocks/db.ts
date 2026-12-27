@@ -1,0 +1,147 @@
+import type { ApplicationDetail, ApplicationDraft, Location, Match, Me, SearchProfile } from '@callback/shared';
+
+// Stored fields only; handlers derive unansweredDrafts and capUsed like Core would.
+export type MockApplication = Omit<ApplicationDetail, 'drafts' | 'unansweredDrafts' | 'capUsed'> & {
+  dismissedAt: string | null;
+};
+export type MockDraft = ApplicationDraft & { applicationId: number };
+
+type MockMatch = Match & { searchProfileId: number; summary: string };
+
+const manhattan: Location = { id: 10, name: 'Manhattan', kind: 'borough', path: ['New York City', 'New York', 'United States'] };
+const nyc: Location = { id: 11, name: 'New York City', kind: 'city', path: ['New York', 'United States'] };
+const us: Location = { id: 1, name: 'US', kind: 'country', path: [] };
+
+let nextId = 100;
+let nextDraftId = 1;
+export function match(
+  searchProfileId: number,
+  company: string,
+  title: string,
+  score: number,
+  opts: Partial<Pick<Match, 'state' | 'vote' | 'fitNote'>> & {
+    where?: Location;
+    remote?: boolean;
+    workSetup?: Match['job']['workSetup'];
+    salary?: [number, number] | null;
+    daysAgo?: number;
+  } = {},
+): MockMatch {
+  const id = nextId++;
+  const salary = opts.salary === undefined ? [180_000, 220_000] : opts.salary;
+  return {
+    id,
+    searchProfileId,
+    score,
+    fitNote: opts.fitNote ?? null,
+    vote: opts.vote ?? null,
+    state: opts.state ?? 'new',
+    summary: `${company} is hiring a ${title}. You'll own services end to end and work closely with product.`,
+    job: {
+      id: id + 1000,
+      title,
+      url: `https://jobs.example.com/${company.toLowerCase()}/${id}`,
+      workSetup: opts.workSetup ?? 'hybrid',
+      salaryMin: salary?.[0] ?? null,
+      salaryMax: salary?.[1] ?? null,
+      currency: salary ? 'USD' : null,
+      firstSeen: new Date(Date.now() - (opts.daysAgo ?? 1) * 86_400_000).toISOString(),
+      closedAt: null,
+      company: { id: id + 2000, name: company },
+      locations: [{ ...(opts.where ?? manhattan), remote: opts.remote ?? false }],
+    },
+  };
+}
+
+export function application(
+  id: number,
+  companyName: string,
+  title: string,
+  mode: MockApplication['mode'],
+  handoff: MockApplication['handoff'],
+  appliedAt: string | null,
+  job: Partial<Pick<MockApplication, 'matchId' | 'url' | 'workSetup' | 'salaryMin' | 'salaryMax' | 'location' | 'summary' | 'answers'>> = {},
+): MockApplication {
+  return {
+    id, companyName, title, mode, handoff, appliedAt,
+    matchId: id + 500,
+    url: `https://jobs.example.com/${companyName.toLowerCase()}/${id}`,
+    workSetup: 'hybrid', salaryMin: 190_000, salaryMax: 240_000, location: 'Manhattan',
+    summary: `${companyName} is hiring a ${title}.`,
+    hasCoverLetter: false,
+    resumeName: 'Joey_Resume_2026.pdf',
+    dismissedAt: null,
+    answers: [],
+    ...job,
+  };
+}
+
+// The wireframe's five questions: two saved answers, two LLM drafts, one it couldn't draft.
+export function draftsFor(applicationId: number, company: string): MockDraft[] {
+  const rows: Omit<ApplicationDraft, 'id'>[] = [
+    { question: 'Are you authorized to work in the US?', answer: 'Yes', source: 'answerBank', confidence: 'high', saveToBank: false },
+    { question: 'Desired salary', answer: '$200,000', source: 'answerBank', confidence: 'high', saveToBank: false },
+    { question: `Why do you want to work at ${company}?`, answer: `The backend work at ${company} (payments, queues, rate limits) is close to what I built at Textline.`, source: 'llm', confidence: 'medium', saveToBank: true },
+    { question: 'Tell us about a system you designed end to end.', answer: 'At Textline I led the Instagram DM integration: queues, flush jobs, and round-robin rate limiting.', source: 'llm', confidence: 'medium', saveToBank: false },
+    { question: 'Are you comfortable with on-call one week per month?', answer: null, source: null, confidence: null, saveToBank: true },
+  ];
+  return rows.map((row) => ({ ...row, id: nextDraftId++, applicationId }));
+}
+
+function seed() {
+  return {
+    me: {
+      id: 1, email: 'joey@example.com', fullName: 'Joey', phone: null, homeLocationId: 10, postalCode: null,
+      linkedinUrl: null, githubUrl: null, companyCapMax: 3, companyCapDays: 90, defaultMode: 'A',
+      autopilot: 'answeredOnly', skipCoverLetter: false, plan: 'owner', hasResume: true,
+    } satisfies Me,
+    searchProfiles: [
+      { id: 1, name: 'Senior SWE', salaryFloor: 180_000, salaryCeiling: null, remoteOk: true, hybridOk: true, onsiteOk: false, fullTimeOk: true, partTimeOk: false, contractOk: false, internOk: false },
+      { id: 2, name: 'Staff, remote', salaryFloor: 210_000, salaryCeiling: null, remoteOk: true, hybridOk: false, onsiteOk: false, fullTimeOk: true, partTimeOk: false, contractOk: false, internOk: false },
+    ] satisfies SearchProfile[],
+    matches: [
+      match(1, 'Ramp', 'Senior Backend Engineer', 92, { salary: [190_000, 240_000], daysAgo: 2, fitNote: 'Node + Postgres payments team; queues like your Textline work' }),
+      match(1, 'Hex', 'Staff Engineer', 88, { where: us, remote: true, workSetup: 'remote', salary: [210_000, 260_000], fitNote: 'TypeScript backend on a data product, small team' }),
+      match(1, 'Acme', 'Software Engineer III', 74, { where: nyc, workSetup: 'unknown', salary: [180_000, 210_000], fitNote: 'Good stack match; office location not listed' }),
+      match(1, 'Mercury', 'Senior Software Engineer', 71, { fitNote: 'Banking APIs in TypeScript' }),
+      match(1, 'Datadog', 'Senior Engineer, Queues', 69, { workSetup: 'onsite', fitNote: 'Queue internals; on-site five days' }),
+      match(1, 'Plaid', 'Senior Software Engineer', 66, { salary: [200_000, 250_000], fitNote: 'Payments infra close to your Textline work' }),
+      match(1, 'Notion', 'Backend Engineer', 61, { fitNote: 'Sync engine work, less backend-heavy' }),
+      match(1, 'Stealth', 'Founding Engineer', 40, { salary: null, fitNote: 'No salary listed' }),
+      match(1, 'Linear', 'Senior Backend Engineer', 85, { state: 'saved', vote: 1 }),
+      match(1, 'Vercel', 'Senior Engineer', 80, { state: 'saved' }),
+      match(1, 'Retool', 'Software Engineer', 70, { state: 'saved' }),
+      match(1, 'Coinbase', 'Senior Engineer', 77, { state: 'skipped', vote: -1 }),
+      match(1, 'Hex', 'Senior Engineer', 83, { state: 'applied' }),
+      match(2, 'Figma', 'Staff Engineer', 90, { where: us, remote: true, workSetup: 'remote', salary: [230_000, 280_000] }),
+    ],
+    applications: [
+      application(1, 'Ramp', 'Senior Backend Engineer', 'A', null, '2026-12-22T14:14:00Z', {
+        answers: [
+          { id: 1, question: 'Authorized to work in the US?', answer: 'Yes' },
+          { id: 2, question: 'Desired salary', answer: '$200,000' },
+          { id: 3, question: 'Why Ramp?', answer: "I like that Ramp's product saves finance teams real hours." },
+          { id: 4, question: 'A system you designed end to end', answer: 'At Textline I led the Instagram DM integration.' },
+          { id: 5, question: 'On-call one week per month?', answer: 'Yes' },
+        ],
+      }),
+      application(2, 'Hex', 'Staff Engineer', 'B', null, '2026-12-21T16:02:00Z', { location: 'Remote (US)', workSetup: 'remote', salaryMin: 210_000, salaryMax: 260_000 }),
+      application(3, 'Plaid', 'Senior Software Engineer', 'C', null, '2026-12-20T11:40:00Z'),
+      application(4, 'Ramp', 'Staff Backend Engineer', 'A', null, '2026-12-18T09:30:00Z', { salaryMin: 230_000, salaryMax: 280_000 }),
+      application(5, 'Acme', 'Software Engineer III', 'A', 'newQuestions', null),
+      application(6, 'Linear', 'Backend Engineer', 'C', 'login', null),
+    ],
+    drafts: draftsFor(5, 'Acme'),
+    // Companies already at the cap (3 per 90 days), so apply is refused.
+    cappedCompanies: ['Plaid'],
+  };
+}
+
+export let db = seed();
+
+// Handlers mutate db; tests reset it so each starts from the same data.
+export function resetDb() {
+  nextId = 100;
+  nextDraftId = 1;
+  db = seed();
+}
