@@ -72,7 +72,11 @@ describe('/me/resume', () => {
 
     const got = await download();
     expect(got.headers['content-type']).toBe('application/pdf');
-    expect(got.headers['content-disposition']).toBe('attachment; filename="resume.pdf"');
+    expect(got.headers['content-disposition']).toBe(
+      `attachment; filename="Joey CV.pdf"; filename*=UTF-8''Joey%20CV.pdf`,
+    );
+    const [row] = await t.db.select().from(users).where(eq(users.id, t.userId));
+    expect(row!.resumeName).toBe('Joey CV.pdf');
     expect(got.rawPayload.equals(pdf)).toBe(true);
   });
 

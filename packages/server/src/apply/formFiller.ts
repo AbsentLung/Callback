@@ -1,0 +1,62 @@
+import type { Locator, Page } from 'playwright';
+import type { FormQuestion } from './formReader.js';
+
+function byName(page: Page, name: string): Locator {
+  return page.locator(`form [name="${name.replace(/["\\]/g, '\\$&')}"]`);
+}
+
+// Drafts are free text; a select or radio only accepts one of its listed options.
+export function matchOption(options: string[], answer: string): string | null {
+  const a = answer.trim().toLowerCase();
+  return options.find((o) => o.toLowerCase() === a) ?? null;
+}
+
+function checkboxState(answer: string): boolean | null {
+  if (/^(yes|true|checked|i agree|agree)$/i.test(answer.trim())) return true;
+  if (/^(no|false|unchecked)$/i.test(answer.trim())) return false;
+  return null;
+}
+
+async function fillOne(page: Page, q: FormQuestion, answer: string, resumePath: string): Promise<boolean> {
+  const field = byName(page, q.name);
+  switch (q.kind) {
+    case 'file':
+      if (!/resume|cv/i.test(q.label)) return false;
+      await field.setInputFiles(resumePath);
+      return true;
+    case 'select': {
+      const option = matchOption(q.options, answer);
+      if (option) await field.selectOption({ label: option });
+      return option !== null;
+    }
+    case 'radio': {
+      const option = matchOption(q.options, answer);
+      if (option) await field.and(page.locator(`[value="${option.replace(/["\\]/g, '\\$&')}"]`)).check();
+      return option !== null;
+    }
+    case 'checkbox': {
+      const state = checkboxState(answer);
+      if (state !== null) await field.setChecked(state);
+      return state !== null;
+    }
+    default:
+      if (!answer.trim()) return false;
+      await field.fill(answer);
+      return true;
+  }
+}
+
+/** Fills what it can and returns the questions it could not answer. */
+export async function fillScreen(
+  page: Page,
+  questions: FormQuestion[],
+  answers: ReadonlyMap<string, string>,
+  resumePath: string,
+): Promise<FormQuestion[]> {
+  const unfilled: FormQuestion[] = [];
+  for (const q of questions) {
+    const filled = await fillOne(page, q, answers.get(q.name) ?? '', resumePath);
+    if (!filled) unfilled.push(q);
+  }
+  return unfilled;
+}
