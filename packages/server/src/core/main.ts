@@ -1,6 +1,7 @@
 import { loadConfig } from '../config.js';
 import { createDb } from '../db/client.js';
 import { createOllamaProvider } from '../llm/ollama.js';
+import { createPgBossQueue } from '../queue/pgBossQueue.js';
 import { createLocalDiskStorage } from '../storage/localDisk.js';
 import { buildApp } from './app.js';
 import { findSeededUserId } from './authStub.js';
@@ -9,6 +10,7 @@ const config = loadConfig();
 const { db } = createDb(config.databaseUrl);
 const storage = createLocalDiskStorage(config.storageDir);
 const llm = createOllamaProvider(config.ollama);
-const app = buildApp({ db, storage, llm, userId: await findSeededUserId(db) });
+const queue = await createPgBossQueue(config.databaseUrl, config.scheduleTimeZone);
+const app = buildApp({ db, storage, llm, queue, userId: await findSeededUserId(db) });
 // v1 has no auth, so Core must never listen beyond localhost.
 await app.listen({ host: '127.0.0.1', port: config.corePort });

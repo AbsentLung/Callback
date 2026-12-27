@@ -4,14 +4,14 @@ import type { Db } from '../db/client.js';
 import type { BlobStorage } from '../storage/blobStorage.js';
 import { buildApp } from './app.js';
 import { HttpError, notFound } from './errors.js';
-import { noLlm } from './testApp.js';
+import { noLlm, recordingQueue } from './testApp.js';
 
 // These routes never reach the database or storage.
 const noDb = {} as Db;
 const noStorage = {} as BlobStorage;
 
 describe('Core app', () => {
-  const app = buildApp({ db: noDb, storage: noStorage, llm: noLlm, userId: 42 });
+  const app = buildApp({ db: noDb, storage: noStorage, llm: noLlm, queue: recordingQueue(), userId: 42 });
   app.get('/whoami', async (request) => ({ userId: request.userId }));
   app.get('/missing', async () => {
     throw notFound('Thing');
