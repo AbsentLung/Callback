@@ -14,7 +14,7 @@ const unanswered: UserQuestions = {
 const withoutUserId = ({ userId: _userId, ...answers }: typeof userQuestions.$inferSelect) =>
   answers;
 
-async function loadMe(db: Db, userId: number): Promise<Me> {
+export async function loadMe(db: Db, userId: number): Promise<Me> {
   const [row] = await db.select().from(users).where(eq(users.id, userId));
   if (!row) throw notFound('User');
   const { resumeKey, ...rest } = row;

@@ -1,14 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
+import type { BlobStorage } from '../storage/blobStorage.js';
 import { buildApp } from './app.js';
 import { HttpError, notFound } from './errors.js';
 
-// These routes never reach the database.
+// These routes never reach the database or storage.
 const noDb = {} as Db;
+const noStorage = {} as BlobStorage;
 
 describe('Core app', () => {
-  const app = buildApp({ db: noDb, userId: 42 });
+  const app = buildApp({ db: noDb, storage: noStorage, userId: 42 });
   app.get('/whoami', async (request) => ({ userId: request.userId }));
   app.get('/missing', async () => {
     throw notFound('Thing');
