@@ -33,6 +33,9 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Unanswerable (model down, unreadable reply, no answer, or not one of the options) = answer null, source null, confidence low, stored as Needs you (Joey); `draftAnswersResponseSchema` answer and source are now nullable.
 - saveToBank defaults true for llm drafts, false for answerBank ones (Joey).
 - To keep the nullable answer compiling, Apply's modeC.ts and screens.ts now skip null drafts (never filled); the Apply session owns the real handling (C → newQuestions handoff, B → wait for the user).
+- Personal facts (Joey): salary, work authorization, sponsorship/visa, start date, notice, relocation, commute and EEO (gender, race, veteran, disability) are recognized by keyword and answered only from user_questions (source answerBank, confidence high), else null (Needs you); never the LLM or a similar saved answer. The model prompt also says to return null rather than guess any personal fact.
+- Fact select/radio options are mapped by rules checked in order (declined and "not" first), so "Female" never matches "Male" and "not a protected veteran" never matches "protected veteran"; a free-text fact (salary, start date, notice) against options that don't contain it is null. Salary is sent as plain digits, notice as "N days".
+- Fact classification splits on punctuation ("Race/Ethnicity" → two words); bank matching keeps `normalizeQuestion`, which drops punctuation so "U.S." still equals "US".
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
@@ -42,3 +45,5 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Answer search doesn't use the GIN trigram index (word_similarity with a custom threshold isn't indexable); fine at one user's scale.
 - awaitingApproval stores nothing yet; drafts land with application_drafts (app-ui #25). No SSE fan-out of results yet.
 - draft-answers is tested with a fake LLM only; drafting quality and the 180 s budget with qwen3:4b are unverified.
+- Core can't tell an optional EEO question from a required one (the request has no `required` flag), so an unanswered EEO draft returns null and shows in review as Needs you; Apply leaves optional ones blank.
+- Fact detection is keyword-based; an oddly worded fact question can still reach the model, which is told to return null for personal facts.
