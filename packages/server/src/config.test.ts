@@ -41,3 +41,10 @@ describe('loadConfig apply', () => {
     expect(loadConfig({ DATABASE_URL }).apply.humanWaitMs).toBe(30 * 60_000);
   });
 });
+
+describe('loadConfig core client', () => {
+  it('points at the local Core port by default and needs a long token', () => {
+    expect(loadConfig({ DATABASE_URL, CORE_PORT: '4100' }).core).toEqual({ url: 'http://127.0.0.1:4100', serviceToken: undefined });
+    expect(() => loadConfig({ DATABASE_URL, CORE_SERVICE_TOKEN: 'short' })).toThrow();
+  });
+});

@@ -24,6 +24,9 @@ const envSchema = z.object({
   // Dry run stays on unless explicitly turned off (Q48).
   APPLY_DRY_RUN: z.enum(['true', 'false']).default('true'),
   APPLY_HUMAN_WAIT_MINUTES: z.coerce.number().positive().default(30),
+  // Apply → Core internal routes. Optional here; the Apply worker refuses to start without a token.
+  CORE_URL: z.url().optional(),
+  CORE_SERVICE_TOKEN: z.string().min(32, 'CORE_SERVICE_TOKEN must be at least 32 characters').optional(),
 });
 
 export type Config = {
@@ -33,6 +36,7 @@ export type Config = {
   storageDir: string;
   scheduleTimeZone: string;
   apply: { dryRun: boolean; humanWaitMs: number };
+  core: { url: string; serviceToken: string | undefined };
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -44,5 +48,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     storageDir: e.STORAGE_DIR,
     scheduleTimeZone: e.SCHEDULE_TZ,
     apply: { dryRun: e.APPLY_DRY_RUN !== 'false', humanWaitMs: e.APPLY_HUMAN_WAIT_MINUTES * 60_000 },
+    core: { url: e.CORE_URL ?? `http://127.0.0.1:${e.CORE_PORT}`, serviceToken: e.CORE_SERVICE_TOKEN },
   };
 }

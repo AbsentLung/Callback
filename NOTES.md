@@ -89,6 +89,13 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Progress steps are typed: opening | reading | drafting | waitingForYou | submitting, message free text (Joey). Apply keeps a local copy in src/apply/steps.ts until app-ui's shared `applySteps` lands, then imports it.
 - Apply-click step (Joey): if the first page has no form, follow one visible link or button named exactly like "Apply" / "Apply now" / "Apply for this job" on the same site, at most once; still no form = handoff `unsupported`. Links are opened with goto (so target=_blank can't open a popup); off-site links are never followed.
 - "Same site" compares the last two hostname labels; alternative: a public-suffix list; no new dependency, but two different sites under e.g. co.uk would count as one.
+- Apply jobs are sent with retryLimit 0, expireInSeconds 7200 and heartbeatSeconds 10, set per job because pg-boss can't change an existing queue's heartbeat; alternative: queue options; existing dev databases already have the `apply` queue.
+- `JobQueue.cancel(name, match)` cancels queued or running jobs whose payload contains `match` (pg-boss findJobs + cancel); a running apply sees its job signal abort at the next heartbeat (about 5 s). Core's POST /applications/:id/cancel calls `queue.cancel('apply', { applicationId })`.
+- Worker handlers get `{ signal }` as a second argument; existing one-argument handlers are unaffected.
+- Apply reaches Core with `HttpCoreClient` on CORE_URL (default 127.0.0.1:CORE_PORT) with `Authorization: Bearer CORE_SERVICE_TOKEN` (Joey); Core must compare it in constant time and refuse /internal/* without it (in API.md for core-api).
+- GET /internal/applications/:id returns `{ mode, url, resumeKey, autopilot }` (Joey), documented for core-api; Apply reads the resume straight from blob storage, read-only.
+- HttpCoreClient checks every request and response with the shared schemas, and refuses drafts that don't line up one-to-one with the questions asked (drafts are matched to fields by position).
+- CORE_SERVICE_TOKEN is optional in config (Core/Fetch don't all need it) but must be 32+ characters when set; the Apply worker refuses to start without it.
 
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).

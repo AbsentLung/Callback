@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { idSchema, timestampSchema } from './common.js';
-import { applyModeSchema, handoffSchema, workSetupSchema } from './enums.js';
+import { applyModeSchema, autopilotSchema, handoffSchema, workSetupSchema } from './enums.js';
 
 export const applyRequestSchema = z.object({ mode: applyModeSchema.optional() });
 
@@ -33,6 +33,15 @@ export const approveApplicationSchema = z.object({
     z.object({ question: z.string(), answer: z.string().max(10000), saveToBank: z.boolean() }),
   ),
 });
+
+// GET /internal/applications/:id: what the Apply worker needs to start an attempt.
+export const applyTargetSchema = z.object({
+  mode: applyModeSchema,
+  url: z.url(),
+  resumeKey: z.string().min(1),
+  autopilot: autopilotSchema,
+});
+export type ApplyTarget = z.infer<typeof applyTargetSchema>;
 
 // GET /internal/applications/:id/answers: what the user approved in review, from application_answers.
 export const approvedAnswersResponseSchema = z.object({
