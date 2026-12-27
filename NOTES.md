@@ -88,6 +88,11 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - The (companyId, titleKey) index replaces the plain (companyId) index; alternative: keep both; the composite serves companyId lookups too.
 - `company_boards` PK is (sourceId, boardToken) with an index on companyId; it's global, not per user, because a board is a fact about the company. `user_watch_companies` (userId, companyId) is the per-user part (Q16) and cascades when the user goes.
 - vitest.config.ts loads .env with process.loadEnvFile when the file exists (Joey's fix), so TEST_DATABASE_URL comes from .env; variables already set in the shell still win.
+- Ranker (Q21) is a pure `scoreJob(job, profileContext)`: dealbreakers first (excluded company, source or company size; work setup not allowed; employment type not allowed, unknown counting as full-time; USD pay whose top is below the floor; an excluded keyword or skill as a whole word in title or description; a resolved place outside every profile place), then a 0–100 score = skills 35 + title 20 + level 15 + years 10 + location 10 + recency 10.
+- Parts: skills = share of the skills the posting mentions that the user has; title = best share of a profile title's words found in the job's titleKey; level = 1 for a wanted level, 0.5 one step away; years = 1 if the user has enough, 0.5 if up to 2 short; location = 1 inside (or a wider area holding) a profile place; recency = 1 up to 3 days old, fading to 0 at 30 (postedAt, else firstSeen). Anything the job or profile doesn't say scores 0.5, so missing data neither helps nor sinks a job; alternative: score unknowns 0; most postings lack years or a resolvable place today.
+- Salary isn't a score part: below the floor is a dealbreaker, and no-salary jobs sort last (Q24) in the feed and the daily pick; alternative: penalize no salary in the score; keeps the score about fit.
+- Wanted levels come from the profile's job titles via the same title rules as jobs ("Senior SWE" → senior); user years = work history with overlaps counted once.
+- Skill names of 3 characters or fewer (Go, AWS) match case-sensitively, so "go-to-market" isn't Go; longer names ignore case.
 - Fetch run: companies = those on any watch list (or the profile owner's, for a profile refresh) that have at least one board; fetched one at a time, then a `rescore` is queued per search profile of the users in scope; alternative: score inline after saving; keeps the ranker one worker for both paths (fetch and profile save).
 - A source counts as fetched completely only if every board answered and no posting failed validation; a skipped invalid posting would otherwise look closed.
 - Source exclusions (sp_exc_sources) are applied when scoring, not when fetching, because they're per profile and boards are per company; alternative: skip a source nobody's profiles allow; saves requests, but is more joins for little gain with a hand-picked watch list.
@@ -157,3 +162,6 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Resume parse is tested with a fake LLM (canned JSON reply); it hasn't been run against a real Ollama model, so prompt quality with qwen3:4b is unverified.
 - Resumes longer than 8,000 chars are cut off; the response says so with `truncated: true` but the end isn't read.
 - Scanned (image-only) PDFs aren't supported: no OCR.
+- Only USD pay is checked against the salary floor (no currency conversion); a GBP or EUR posting is never excluded for pay.
+- `sp_exc_markets` can't be applied yet: companies have no market column.
+- Jobs whose place doesn't resolve can't be excluded by location, so with today's small tree many out-of-area jobs still get matches (scored neutral on location).
