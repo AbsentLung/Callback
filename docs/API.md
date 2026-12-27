@@ -58,8 +58,8 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 |---|---|---|
 | POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C) |
 | GET | /applications?tab=needsYou\|applied&cursor= | List (title, company, appliedAt). `needsYou` = not yet submitted (appliedAt null); `applied` (default) = submitted, newest first. Response has `counts` { needsYou, applied } across all tabs |
-| GET | /applications/:id | Detail: job as applied, answers, resume |
-| GET | /applications/:id/events | SSE: live progress from Apply |
+| GET | /applications/:id | Detail: job as applied, answers sent, resume. While `appliedAt` is null it also returns `drafts` from application_drafts: { id, question, answer (null = needs you), source (answerBank \| llm \| null), confidence (high \| medium \| low \| null), saveToBank } |
+| GET | /applications/:id/events | SSE: live progress from Apply. Each event is { step, message, at }; `step` is one of opening, reading, drafting, waitingForYou, submitting |
 | PUT | /applications/:id/cover-letter | Upload a cover letter for this application (multipart), sets coverLetterKey |
 | POST | /applications/:id/approve | Review mode: approve drafted answers (each with saveToBank), let Apply submit |
 | POST | /applications/:id/cancel | Stop a queued or running apply |
@@ -76,7 +76,7 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 | Method | Path | What it does |
 |---|---|---|
 | POST | /internal/applications/:id/draft-answers | Form questions in → drafted answers out (answer bank first, then LLM) |
-| POST | /internal/applications/:id/progress | Apply reports a step; Core fans it out over SSE |
+| POST | /internal/applications/:id/progress | Apply reports a step (opening \| reading \| drafting \| waitingForYou \| submitting); Core fans it out over SSE |
 | POST | /internal/applications/:id/result | Submitted / failed / handoff (login, newQuestions, unsupported) |
 
 ## Decisions

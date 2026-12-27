@@ -30,6 +30,8 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Dates are `YYYY-MM-DD` strings and timestamps ISO strings with offset in API bodies.
 - `POST /matches/:id/apply` takes an optional mode (falls back to users.defaultMode); `POST /applications/:id/approve` carries the final, possibly edited answers, each with `saveToBank`.
 - List pages carry `counts` for every tab (matches: new/saved/skipped/applied per search profile; applications: needsYou/applied), and `GET /applications` takes `?tab=needsYou|applied` (default applied), approved by Joey; alternative: a separate counts endpoint; one request fills both the list and the tab labels.
+- Review drafts live in their own table, application_drafts (Joey): application_answers keeps only what was sent. `GET /applications/:id` returns `drafts` while `appliedAt` is null; a null answer means "Needs you". Core builds the table and d2.mjs; shared has the schema (`applicationDraftSchema`, `draftSources`, `confidences`).
+- Apply progress steps are the shared `applySteps` enum: opening, reading, drafting, waitingForYou, submitting (Joey); SSE events carry one of them in `step`.
 - Draft answers carry `source` (answerBank | llm) and `confidence` (high | medium | low) per Q40.
 - Assumption: `GET /me/resume` and `/applications/:id/resume` return the file itself, so they have no Zod body; multipart uploads are validated in the route, not here.
 - Split the original PR 3 into API schemas (PR 4) and interfaces (PR 5) to stay under ~500 lines.

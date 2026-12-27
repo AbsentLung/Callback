@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { cursorQuerySchema, idSchema, pageSchema, timestampSchema } from './common.js';
-import { applyModeSchema, handoffSchema, workSetupSchema } from './enums.js';
+import {
+  applyModeSchema,
+  applyStepSchema,
+  confidenceSchema,
+  draftSourceSchema,
+  handoffSchema,
+  workSetupSchema,
+} from './enums.js';
 
 export const applyRequestSchema = z.object({ mode: applyModeSchema.optional() });
 
@@ -32,6 +39,17 @@ export const applicationsPageSchema = pageSchema(applicationListItemSchema).exte
 });
 export type ApplicationsPage = z.infer<typeof applicationsPageSchema>;
 
+// application_drafts row. A null answer means Apply couldn't draft it: "Needs you".
+export const applicationDraftSchema = z.object({
+  id: idSchema,
+  question: z.string(),
+  answer: z.string().nullable(),
+  source: draftSourceSchema.nullable(),
+  confidence: confidenceSchema.nullable(),
+  saveToBank: z.boolean(),
+});
+export type ApplicationDraft = z.infer<typeof applicationDraftSchema>;
+
 export const applicationDetailSchema = applicationListItemSchema.extend({
   matchId: idSchema,
   url: z.url(),
@@ -42,6 +60,8 @@ export const applicationDetailSchema = applicationListItemSchema.extend({
   summary: z.string().nullable(),
   hasCoverLetter: z.boolean(),
   answers: z.array(z.object({ id: idSchema, question: z.string(), answer: z.string() })),
+  // Empty once appliedAt is set; answers then holds what was sent.
+  drafts: z.array(applicationDraftSchema),
 });
 export type ApplicationDetail = z.infer<typeof applicationDetailSchema>;
 
@@ -52,8 +72,6 @@ export const approveApplicationSchema = z.object({
   ),
 });
 
-export const confidenceSchema = z.enum(['high', 'medium', 'low']);
-
 export const draftAnswersRequestSchema = z.object({
   questions: z.array(z.object({ question: z.string().trim().min(1).max(2000) })).min(1).max(100),
 });
@@ -62,7 +80,7 @@ export const draftAnswersResponseSchema = z.object({
     z.object({
       question: z.string(),
       answer: z.string(),
-      source: z.enum(['answerBank', 'llm']),
+      source: draftSourceSchema,
       confidence: confidenceSchema,
     }),
   ),
@@ -71,7 +89,7 @@ export type DraftAnswersResponse = z.infer<typeof draftAnswersResponseSchema>;
 
 // Sent by Apply to /internal/.../progress and relayed to the client over SSE.
 export const progressEventSchema = z.object({
-  step: z.string().trim().min(1).max(100),
+  step: applyStepSchema,
   message: z.string().max(1000),
   at: timestampSchema,
 });

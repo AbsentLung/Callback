@@ -18,6 +18,10 @@ export const locationKinds = [
 ] as const;
 export const matchStates = ['new', 'saved', 'skipped', 'applied'] as const;
 export const handoffs = ['login', 'newQuestions', 'unsupported'] as const;
+export const draftSources = ['answerBank', 'llm'] as const;
+export const confidences = ['high', 'medium', 'low'] as const;
+// Apply reports these, in order, as SSE progress steps.
+export const applySteps = ['opening', 'reading', 'drafting', 'waitingForYou', 'submitting'] as const;
 
 export const planSchema = z.enum(plans);
 export const applyModeSchema = z.enum(applyModes);
@@ -31,3 +35,6 @@ export const workSetupSchema = z.enum(workSetups);
 export const locationKindSchema = z.enum(locationKinds);
 export const matchStateSchema = z.enum(matchStates);
 export const handoffSchema = z.enum(handoffs);
+export const draftSourceSchema = z.enum(draftSources);
+export const confidenceSchema = z.enum(confidences);
+export const applyStepSchema = z.enum(applySteps);

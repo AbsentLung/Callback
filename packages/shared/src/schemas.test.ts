@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addUserSkillSchema, applicationsPageSchema, applicationsQuerySchema, applyResultSchema, approveApplicationSchema,
-  cursorQuerySchema, exclusionsSchema, matchesPageSchema, patchMatchSchema, patchMeSchema, userQuestionsSchema,
+  applicationDraftSchema, cursorQuerySchema, exclusionsSchema, matchesPageSchema, progressEventSchema, patchMatchSchema, patchMeSchema, userQuestionsSchema,
 } from './index.js';
 
 describe('API schemas', () => {
@@ -44,6 +44,19 @@ describe('API schemas', () => {
     const counts = { new: 8, saved: 3, skipped: 0, applied: 1 };
     expect(matchesPageSchema.safeParse({ ...page, counts }).success).toBe(true);
     expect(matchesPageSchema.safeParse({ ...page, counts: { ...counts, new: -1 } }).success).toBe(false);
+  });
+
+  it('allows a draft with no answer (needs you) and no source', () => {
+    const draft = { id: 1, question: 'On-call one week a month?', saveToBank: true };
+    expect(applicationDraftSchema.safeParse({ ...draft, answer: null, source: null, confidence: null }).success).toBe(true);
+    expect(applicationDraftSchema.safeParse({ ...draft, answer: 'Yes', source: 'answerBank', confidence: 'high' }).success).toBe(true);
+    expect(applicationDraftSchema.safeParse({ ...draft, answer: 'Yes', source: 'guess', confidence: null }).success).toBe(false);
+  });
+
+  it('only accepts the five apply steps in progress events', () => {
+    const event = { message: 'Reading questions', at: '2026-12-27T10:00:00Z' };
+    expect(progressEventSchema.safeParse({ ...event, step: 'waitingForYou' }).success).toBe(true);
+    expect(progressEventSchema.safeParse({ ...event, step: 'filled' }).success).toBe(false);
   });
 
   it('requires a handoff reason when Apply hands off', () => {
