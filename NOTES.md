@@ -93,6 +93,11 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - LLM failures (down, timeout) are 502; unreadable or text-less files are 422.
 - Picklist search (skills, companies, locations) is a case-insensitive substring match, prefix matches first, then shorter names, capped at 25; `%` and `_` match literally; alternative: trigram or full-text search; enough for picklists of this size.
 - Picklists live in the jobs module (core/jobs); locations return `path` from location_ancestors (depth > 0, nearest first), loaded in one extra query.
+- Search profile edits (PATCH and the job-title, location and exclusion PUTs) queue a `rescore` only, per Joey; Fetch owns ranking.
+- Assumption (unconfirmed): creating a search profile queues a `fetch` for it, since a new profile has nothing to rescore; alternative: wait for the 6-hourly run or Refresh.
+- Deleting a search profile that has applications is a 409 (applications keep their match, FK is RESTRICT); alternative: soft-delete; still open.
+- Child-list PUTs dedupe (titles and keywords case-insensitively, keeping the first spelling) and check every id exists first, so a bad id is a 400 naming the list, not an FK error.
+- Core gets the pg-boss `JobQueue` in main.ts; route tests use `recordingQueue()`, a fake that records sends, so queue delivery itself is covered only by foundation's pgBossQueue test.
 
 ## Stubs and limitations
 - docker-compose runs Postgres only; the three services get added once they do real work (CLAUDE.md says compose runs all of them).

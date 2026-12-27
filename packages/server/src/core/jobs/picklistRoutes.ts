@@ -22,7 +22,7 @@ function nameSearch(column: AnyPgColumn, q: string | undefined): { where?: SQL; 
   };
 }
 
-async function ancestorPaths(db: Db, ids: number[]): Promise<Map<number, string[]>> {
+export async function ancestorPaths(db: Db, ids: number[]): Promise<Map<number, string[]>> {
   const paths = new Map<number, string[]>(ids.map((id) => [id, []]));
   if (ids.length === 0) return paths;
   const rows = await db

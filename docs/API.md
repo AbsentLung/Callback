@@ -29,8 +29,8 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 ## Search profiles
 | Method | Path | What it does |
 |---|---|---|
-| GET / POST | /search-profiles | List / create |
-| GET / PATCH / DELETE | /search-profiles/:id | Read (with children) / edit (saving re-scores existing jobs and queues a fetch) / delete |
+| GET / POST | /search-profiles | List / create (queues a fetch for the new profile) |
+| GET / PATCH / DELETE | /search-profiles/:id | Read (with children) / edit (saving queues a rescore; Fetch re-ranks) / delete (409 if it has applications) |
 | PUT | /search-profiles/:id/job-titles | Replace sp_job_titles |
 | PUT | /search-profiles/:id/locations | Replace sp_locations (locationIds) |
 | PUT | /search-profiles/:id/exclusions | Replace all sp_exc_* lists in one call: keywords, companyIds, skillIds, marketIds, companySizeIds, sourceIds |
