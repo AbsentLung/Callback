@@ -14,6 +14,15 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Exclusions parse returns only what the text says, not merged with the profile's current lists; the client merges and saves with PUT (which replaces everything).
 - Each list in the model's reply is checked on its own (non-strings, empties and >100-char entries dropped); only a non-JSON or non-object reply is a 502, like resume parse.
 - Answer search ranks by pg_trgm `word_similarity(q, question)` ≥ 0.3, plus literal substring hits, closest first, max 50; no `q` lists newest first; alternative: plain `%` similarity; that scores a short query against a long question too low.
+- POST /answers saves with `approved: true` (API.md: "Save an approved answer"); one answer per question per user, compared case-insensitively, so a second copy is a 409; alternative: upsert; confirmed by Joey. Approve with saveToBank updates the existing answer instead (Joey).
+- /internal/* is registered only when CORE_SERVICE_TOKEN is set (else 404, per API.md); an onRequest hook compares SHA-256 digests of the bearer token with `timingSafeEqual`, so length isn't leaked; 401 otherwise.
+- Internal routes look attempts up by id, not by the auth-stub user: Apply is a service acting for the attempt's owner.
+- Result handling (only while endedAt is null, else 409, row locked FOR UPDATE): submitted → appliedAt + endedAt and match.state = applied; failed → error + endedAt; handoff → handoff + endedAt; awaitingApproval → no change, so the attempt stays running and the company stays blocked during review.
+- POST /matches/:id/apply returns 201 `{ id }` (no shape in shared yet); mode falls back to users.defaultMode; needs a resume (409) and an open job (409 if closedAt is set).
+- Company cap check runs in a transaction holding `pg_advisory_xact_lock(userId)`, so two quick applies can't both pass; a running attempt (endedAt null) at the same company is a 409, and only submitted attempts (appliedAt within companyCapDays) count toward companyCapMax.
+- If queueing the apply fails, the attempt is ended with `error` set, so it doesn't look running and block the company.
+- `applications.location` snapshots one place name (the job's first location by name), not a joined list, per the no-lists rule; alternative: an application_locations child table; the job row keeps the full set.
+- POST /applications/:id/cancel sets cancelledAt = endedAt = now (only if still running), then `queue.cancel('apply', { applicationId })` per Apply's #34; 204, or 409 if it already ended.
 - POST /answers saves with `approved: true` (API.md: "Save an approved answer"); one answer per question per user, compared case-insensitively, so a second copy is a 409; alternative: upsert; assumption, not confirmed by Joey.
 - `application_drafts` (app-ui #25 shape): answer/source/confidence nullable, saveToBank default false, indexed by applicationId, cascades with its application; no uniqueness on question yet (decided with draft-answers).
 - Applications list: Needs you = appliedAt null and not dismissed, newest id first; Applied = submitted, newest appliedAt first. Cursor and sort use appliedAt rounded to milliseconds, since JS dates can't hold Postgres microseconds; `q` is a literal ILIKE on title or company; counts ignore `q`.
@@ -25,3 +34,4 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - docs/diagrams/2-data-model.png is not re-rendered (same tooling gap as in NOTES.md); d2.mjs is current.
 - Exclusions parse is tested with a fake LLM only; prompt quality with qwen3:4b is unverified.
 - Answer search doesn't use the GIN trigram index (word_similarity with a custom threshold isn't indexable); fine at one user's scale.
+- awaitingApproval stores nothing yet; drafts land with application_drafts (app-ui #25). No SSE fan-out of results yet.

@@ -43,22 +43,28 @@ export const noLlm: LlmProvider = {
 };
 
 // Stands in for pg-boss: records what Core sent so tests can assert on it.
-export type RecordingQueue = JobQueue & { sent: { name: QueueName; data: unknown }[] };
+type Recorded = { name: QueueName; data: unknown };
+export type RecordingQueue = JobQueue & { sent: Recorded[]; cancelled: Recorded[] };
 
 export function recordingQueue(): RecordingQueue {
-  const sent: { name: QueueName; data: unknown }[] = [];
+  const sent: Recorded[] = [];
+  const cancelled: Recorded[] = [];
   return {
     sent,
+    cancelled,
     async send<N extends QueueName>(name: N, data: QueuePayload<N>) {
       sent.push({ name, data });
     },
     async work() {},
-    async cancel() {
+    async cancel<N extends QueueName>(name: N, match: Partial<QueuePayload<N>>) {
+      cancelled.push({ name, data: match });
       return 0;
     },
     async stop() {},
   };
 }
+
+export const testServiceToken = 'test-service-token-that-is-long-enough-123';
 
 export async function createTestApp(opts: { llm?: LlmProvider } = {}): Promise<TestApp> {
   const { db, pool } = createDb(testDatabaseUrl);
@@ -67,7 +73,9 @@ export async function createTestApp(opts: { llm?: LlmProvider } = {}): Promise<T
   const blobDir = await mkdtemp(path.join(tmpdir(), 'callback-blobs-'));
   const storage = createLocalDiskStorage(blobDir);
   const queue = recordingQueue();
-  const app = buildApp({ db, storage, llm: opts.llm ?? noLlm, queue, userId });
+  const app = buildApp({
+    db, storage, llm: opts.llm ?? noLlm, queue, userId, serviceToken: testServiceToken,
+  });
   return {
     app,
     db,
