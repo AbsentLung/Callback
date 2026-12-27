@@ -1,6 +1,6 @@
 import { PgBoss } from 'pg-boss';
 import {
-  type JobQueue, queueNames, queuePayloads, type QueueName, type QueuePayload, schedules,
+  type JobControl, type JobQueue, queueNames, queuePayloads, type QueueName, type QueuePayload, schedules, sendOptions,
 } from './jobQueue.js';
 
 export type PgBossQueue = JobQueue & { boss: PgBoss };
@@ -19,15 +19,21 @@ export async function createPgBossQueue(
   return {
     boss,
     async send<N extends QueueName>(name: N, data: QueuePayload<N>) {
-      await boss.send(name, queuePayloads[name].parse(data));
+      await boss.send(name, queuePayloads[name].parse(data), sendOptions[name] ?? {});
     },
-    async work<N extends QueueName>(name: N, handler: (data: QueuePayload<N>) => Promise<void>) {
+    async work<N extends QueueName>(name: N, handler: (data: QueuePayload<N>, job: JobControl) => Promise<void>) {
       await boss.work(name, async (jobs) => {
         // Payloads come back from the database, so check them again before use.
         for (const job of jobs) {
-          await handler(queuePayloads[name].parse(job.data) as QueuePayload<N>);
+          await handler(queuePayloads[name].parse(job.data) as QueuePayload<N>, { signal: job.signal });
         }
       });
+    },
+    async cancel<N extends QueueName>(name: N, match: Partial<QueuePayload<N>>) {
+      const open = (await boss.findJobs(name, { data: match }))
+        .filter((j) => j.state === 'created' || j.state === 'retry' || j.state === 'active');
+      if (open.length === 0) return 0;
+      return (await boss.cancel(name, open.map((j) => j.id))).affected;
     },
     async stop() {
       await boss.stop({ graceful: true });

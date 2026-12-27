@@ -54,7 +54,7 @@ describe('mode A review pass', () => {
     expect(await run('standard', c)).toEqual({ outcome: 'awaitingApproval' });
     expect(c.drafted.map((screen) => screen.length)).toEqual([4, 4, 2]);
     expect(c.results).toEqual([{ outcome: 'awaitingApproval' }]);
-    expect(c.events.at(-1)?.step).toBe('awaitingApproval');
+    expect(c.events.at(-1)).toEqual({ step: 'waitingForYou', message: 'Answers are ready for you to review' });
     expect(h.ats.submissions.length).toBe(before);
   });
 
@@ -67,7 +67,7 @@ describe('mode A review pass', () => {
   it('leaves an attestation unticked when only a generated draft exists', async () => {
     const c = core();
     expect(await run('standard', c)).toEqual({ outcome: 'awaitingApproval' });
-    expect(c.events.filter((e) => e.step === 'filled').at(-1)?.message).toBe('Filled 0 of 2 fields');
+    expect(c.events.filter((e) => e.step === 'drafting').at(-1)?.message).toBe('Filled 0 of 2 fields');
   });
 
   it('hands off a login wall', async () => {
