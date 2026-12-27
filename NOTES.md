@@ -46,7 +46,6 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 
 - Apply mode A walks the form filling drafts (required fields block Next), records every question, stops before Submit; after approval it walks again with the approved answers (Joey); alternative: read all screens up front; impossible on real multi-step forms.
 - Mode B with dry run off stops on the final screen for Joey to click Submit; modes A (after approval) and C submit themselves (Joey).
-- POST /applications/:id/approve enqueues an `apply.resume` pg-boss job (Joey); alternative: Apply polls Core; no polling loop.
 - Company cap is checked only by Core at enqueue time (Joey); alternative: internal cap route re-checked by Apply; small race if two applies are queued at once.
 - Playwright is a runtime dependency of @callback/server (Apply drives Chromium in production); browsers come from `npx playwright install chromium`.
 - Fake ATS is a Fastify app in src/apply/fakeAts with in-memory sessions; form bodies parsed with Node's `Request.formData()`; alternative: @fastify/multipart + @fastify/formbody; no new dependency.
