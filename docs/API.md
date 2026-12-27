@@ -34,7 +34,7 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 | PUT | /search-profiles/:id/job-titles | Replace sp_job_titles |
 | PUT | /search-profiles/:id/locations | Replace sp_locations (locationIds) |
 | PUT | /search-profiles/:id/exclusions | Replace all sp_exc_* lists in one call: keywords, companyIds, skillIds, marketIds, companySizeIds, sourceIds |
-| POST | /search-profiles/:id/exclusions/parse | Plain-English dealbreakers → LLM → proposed exclusions (not saved; client confirms with PUT) |
+| POST | /search-profiles/:id/exclusions/parse | Plain-English dealbreakers → LLM → proposed exclusions in the PUT /exclusions shape. Saves nothing: the UI merges these lists with the current ones and saves with PUT. Unknown companies and skills come back as keywords |
 | POST | /search-profiles/:id/refresh | Queue a fetch now (pg-boss) |
 
 ## Picklists (read-only)
