@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addUserSkillSchema, applyResultSchema, approveApplicationSchema, cursorQuerySchema, exclusionsSchema, patchMatchSchema,
-  patchMeSchema, userQuestionsSchema,
+  addUserSkillSchema, applicationsPageSchema, applicationsQuerySchema, applyResultSchema, approveApplicationSchema,
+  cursorQuerySchema, exclusionsSchema, matchesPageSchema, patchMatchSchema, patchMeSchema, userQuestionsSchema,
 } from './index.js';
 
 describe('API schemas', () => {
@@ -29,6 +29,21 @@ describe('API schemas', () => {
     expect(approveApplicationSchema.safeParse({ answers: [{ ...answer, saveToBank: true }] }).success)
       .toBe(true);
     expect(approveApplicationSchema.safeParse({ answers: [answer] }).success).toBe(false);
+  });
+
+  it('lists applications by tab, defaulting to applied', () => {
+    expect(applicationsQuerySchema.parse({}).tab).toBe('applied');
+    expect(applicationsQuerySchema.parse({ tab: 'needsYou' }).tab).toBe('needsYou');
+    expect(applicationsQuerySchema.safeParse({ tab: 'skipped' }).success).toBe(false);
+  });
+
+  it('requires counts on list pages', () => {
+    const page = { items: [], nextCursor: null };
+    expect(applicationsPageSchema.safeParse({ ...page, counts: { needsYou: 2, applied: 47 } }).success).toBe(true);
+    expect(applicationsPageSchema.safeParse(page).success).toBe(false);
+    const counts = { new: 8, saved: 3, skipped: 0, applied: 1 };
+    expect(matchesPageSchema.safeParse({ ...page, counts }).success).toBe(true);
+    expect(matchesPageSchema.safeParse({ ...page, counts: { ...counts, new: -1 } }).success).toBe(false);
   });
 
   it('requires a handoff reason when Apply hands off', () => {
