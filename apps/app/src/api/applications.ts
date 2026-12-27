@@ -1,6 +1,7 @@
 import {
   applicationDetailSchema,
   applicationDraftSchema,
+  applicationListItemSchema,
   applicationsPageSchema,
   type ApplicationTab,
   type approveApplicationSchema,
@@ -90,5 +91,21 @@ export function useUploadCoverLetter(id: number) {
       return api(`/applications/${id}/cover-letter`, z.unknown(), { method: 'PUT', body: form });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['applications', 'detail', id] }),
+  });
+}
+
+export function useRetry() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api(`/applications/${id}/retry`, applicationListItemSchema, { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['applications'] }),
+  });
+}
+
+export function useDismiss() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api(`/applications/${id}/dismiss`, z.unknown(), { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['applications'] }),
   });
 }

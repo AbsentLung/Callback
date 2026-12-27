@@ -111,6 +111,25 @@ export const handlers = [
     return new HttpResponse(null, { status: 202 });
   }),
 
+  // Mock has no running state, so only the cap can refuse a retry.
+  http.post(`${API_URL}/applications/:id/retry`, ({ params }) => {
+    const app = db.applications.find((a) => a.id === Number(params.id));
+    if (!app) return notFound();
+    if (db.cappedCompanies.includes(app.companyName)) {
+      return HttpResponse.json({ error: `${app.companyName}: 3 of 3 applications in the last 90 days` }, { status: 409 });
+    }
+    app.handoff = null;
+    pushStep(app.id, 'opening', 'Opening the form');
+    return HttpResponse.json(toListItem(app), { status: 202 });
+  }),
+
+  http.post(`${API_URL}/applications/:id/dismiss`, ({ params }) => {
+    const app = db.applications.find((a) => a.id === Number(params.id));
+    if (!app) return notFound();
+    app.dismissedAt = new Date().toISOString();
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.post(`${API_URL}/applications/:id/cancel`, ({ params }) => {
     const id = Number(params.id);
     const app = db.applications.find((a) => a.id === id);

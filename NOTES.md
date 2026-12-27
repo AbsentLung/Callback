@@ -117,7 +117,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - App UI runs only against MSW mocks; no screen has talked to the real Core yet. Core will also need CORS for the Expo web origin.
 - MSW mock list endpoints ignore `cursor`/`limit` and return `nextCursor: null`, except the matches list, whose mock cursor is a plain offset.
 - The settings route is a placeholder until its screen PR lands.
-- Apply review: the resume row says "from your profile" (no filename is stored); cover letter uploads via expo-document-picker (Joey approved) as multipart `PUT /applications/:id/cover-letter`, field `file`, PDF or Word only; the alternative, a hidden <input type=file>, would be web only.
+- Apply review: the resume row shows `resumeName` ("from your profile" when null); cover letter uploads via expo-document-picker (Joey approved) as multipart `PUT /applications/:id/cover-letter`, field `file`, PDF or Word only; the alternative, a hidden <input type=file>, would be web only.
 - Cover-letter PUT response and size limit aren't specified; the app relies on 2xx and doesn't cap size. Native reads the picked uri into a Blob with fetch (untested on device).
 - Tests mock expo-document-picker (jest.mock), since the OS file dialog can't run in Jest.
 - `api()` sends the JSON content-type only for string bodies, so FormData gets fetch's multipart boundary.
@@ -130,6 +130,8 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Applications on a narrow screen: tapping a row swaps the list for the detail with "← Back to applications" (no separate route); alternative: an /applications/[id] route like matches; less code, but a detail can't be linked to directly.
 - The cap banner shows on every application ("X: n of max in the last d days"), not only near the cap; matches the wireframe.
 - Resume download opens `GET /applications/:id/resume` in a new tab; under MSW it doesn't work (a new tab to Core's origin isn't intercepted by the service worker).
+- Needs you → Resume: handoff null or newQuestions opens the review (/apply/:id), since drafts are waiting; login or unsupported calls `POST /retry`, then opens /apply/:id to show progress. Retry and cap errors show above the list.
+- Mock retry can only refuse on the cap (the mock has no running state), so the "already running" 409 isn't exercised.
 - Apply progress SSE is web only: React Native has no built-in EventSource, and a polyfill would be a new dependency. Native shows the step from page state only.
 - Core doesn't replay past steps, so a review opened after the fact starts the tracker at "Waiting for you" (assumed; drafts present means Apply already stopped there).
 - Mock SSE handler is registered in the browser worker only (MSW's sse() needs EventSource, which Jest's Node lacks); screen tests set the step locally after approve, and `subscribeToProgress` has its own unit test with a fake EventSource.

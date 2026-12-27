@@ -56,7 +56,7 @@ function Review({ application }: { application: ApplicationDetail }) {
 
       <View style={styles.files}>
         <View style={styles.file}>
-          <Text>📄 Resume: from your profile</Text>
+          <Text>📄 Resume: {application.resumeName ?? 'from your profile'}</Text>
         </View>
         <CoverLetterRow applicationId={application.id} attached={application.hasCoverLetter} />
       </View>

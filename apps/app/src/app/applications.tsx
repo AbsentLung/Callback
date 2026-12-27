@@ -1,11 +1,12 @@
-import { applicationTabs, applicationTabSchema, type ApplicationTab } from '@callback/shared';
+import { applicationTabs, applicationTabSchema, type ApplicationListItem, type ApplicationTab } from '@callback/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { useApplicationList } from '../api/applications';
+import { useApplicationList, useDismiss, useRetry } from '../api/applications';
 import { ApplicationDetailPane } from '../components/ApplicationDetailPane';
 import { ApplicationRow } from '../components/ApplicationRow';
 import { Button } from '../components/Button';
+import { NeedsYouRow } from '../components/NeedsYouRow';
 import { Tabs } from '../components/Tabs';
 import { colors } from '../theme';
 
@@ -23,6 +24,15 @@ export default function ApplicationsScreen() {
   const counts = list.data?.pages[0]?.counts;
   const [chosenId, setChosenId] = useState<number>();
   const selected = items.find((a) => a.id === chosenId) ?? (wide ? items[0] : undefined);
+  const retry = useRetry();
+  const dismiss = useDismiss();
+  const actionError = retry.error ?? dismiss.error;
+
+  // Drafts waiting means the stuck spot is review; otherwise Apply has to run again.
+  const resume = (a: ApplicationListItem) => {
+    if (a.handoff === null || a.handoff === 'newQuestions') return router.push(`/apply/${a.id}`);
+    retry.mutate(a.id, { onSuccess: () => router.push(`/apply/${a.id}`) });
+  };
 
   if (!wide && selected) {
     return (
@@ -51,6 +61,7 @@ export default function ApplicationsScreen() {
         />
       </View>
 
+      {actionError && <Text style={styles.error}>{actionError.message}</Text>}
       {list.error && <Text style={styles.error}>Couldn’t load applications: {list.error.message}</Text>}
 
       <View style={styles.panes}>
@@ -60,9 +71,20 @@ export default function ApplicationsScreen() {
           data={items}
           keyExtractor={(a) => String(a.id)}
           ItemSeparatorComponent={Separator}
-          renderItem={({ item }) => (
-            <ApplicationRow application={item} selected={wide && item.id === selected?.id} onSelect={() => setChosenId(item.id)} />
-          )}
+          renderItem={({ item }) =>
+            tab === 'needsYou' ? (
+              <NeedsYouRow
+                application={item}
+                selected={wide && item.id === selected?.id}
+                busy={retry.isPending || dismiss.isPending}
+                onSelect={() => setChosenId(item.id)}
+                onResume={() => resume(item)}
+                onDismiss={() => dismiss.mutate(item.id)}
+              />
+            ) : (
+              <ApplicationRow application={item} selected={wide && item.id === selected?.id} onSelect={() => setChosenId(item.id)} />
+            )
+          }
           onEndReached={() => {
             if (list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage();
           }}
