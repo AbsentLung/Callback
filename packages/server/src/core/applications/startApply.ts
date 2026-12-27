@@ -89,7 +89,7 @@ async function createAttempt(db: Db, userId: number, matchId: number, mode: Appl
 }
 
 // Sends the apply job; if that fails the attempt is ended, or it would look running and block the company.
-async function queueAttempt(db: Db, queue: JobQueue, id: number): Promise<void> {
+export async function queueAttempt(db: Db, queue: JobQueue, id: number): Promise<void> {
   try {
     await queue.send('apply', { applicationId: id });
   } catch (err) {

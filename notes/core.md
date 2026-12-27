@@ -37,6 +37,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Assumption (asked, unconfirmed): retry sets dismissedAt on the old row so only the new attempt shows in Needs you; the old row stays as history. Alternative: list only the latest attempt per match.
 - Retry doesn't need the user's current resume (it reuses the attempt's); a closed job is still a 409.
 - PATCH drafts edits only answer and saveToBank; source and confidence stay as drafted. Dismiss is a 409 once submitted.
+- Approve (Joey): saveToBank upserts user_answers by lower(question), updating the existing answer (and marking it approved) instead of a 409; blank answers are sent as blank but never saved. Approved answers replace this attempt's earlier ones; then apply is re-sent for the same id (mode A's second pass), as Apply's walkA expects.
+- Approve needs the attempt still open (mode A waiting for review: awaitingApproval keeps endedAt null); an ended attempt (handoff, failure, cancel) is a 409 and is resumed with retry. Note: the app's mock accepts approve on handoff rows and clears the handoff, which the real API doesn't.
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
@@ -46,3 +48,4 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Answer search doesn't use the GIN trigram index (word_similarity with a custom threshold isn't indexable); fine at one user's scale.
 - awaitingApproval stores nothing yet; drafts land with application_drafts (app-ui #25). No SSE fan-out of results yet.
 - draft-answers is tested with a fake LLM only; drafting quality and the 180 s budget with qwen3:4b are unverified.
+- Core can't tell "waiting for review" from "Apply's first pass still running" (awaitingApproval stores nothing), so an approve during the first pass would queue a second apply job for the same id.

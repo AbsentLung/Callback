@@ -1,17 +1,22 @@
 import {
-  type ApplicationDraft, type ApplicationListItem, idParamsSchema, patchApplicationDraftSchema,
+  type ApplicationDraft, type ApplicationListItem, approveApplicationSchema, idParamsSchema,
+  patchApplicationDraftSchema,
 } from '@callback/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../../db/client.js';
-import { applicationDrafts, applications, matches, searchProfiles } from '../../db/schema/index.js';
+import {
+  applicationAnswers, applicationDrafts, applications, matches, searchProfiles, userAnswers,
+} from '../../db/schema/index.js';
 import type { JobQueue } from '../../queue/jobQueue.js';
 import { HttpError, notFound } from '../errors.js';
 import { loadListItem } from './readRoutes.js';
-import { retryApply } from './startApply.js';
+import { queueAttempt, retryApply } from './startApply.js';
 
 type Deps = { db: Db; queue: JobQueue };
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+type Approved = { question: string; answer: string; saveToBank: boolean };
 
 const draftParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
@@ -27,6 +32,38 @@ async function ownAttempt(db: Db, userId: number, id: number) {
     .where(and(eq(applications.id, id), eq(searchProfiles.userId, userId)));
   if (!row) throw notFound('Application');
   return row;
+}
+
+// One saved answer per question (case-insensitive): approving again updates it rather than adding a second.
+async function saveToBank(tx: Tx, userId: number, { question, answer }: Approved) {
+  const [existing] = await tx
+    .select({ id: userAnswers.id })
+    .from(userAnswers)
+    .where(and(eq(userAnswers.userId, userId), sql`lower(${userAnswers.question}) = lower(${question})`))
+    .limit(1);
+  if (existing) {
+    await tx.update(userAnswers).set({ answer, approved: true }).where(eq(userAnswers.id, existing.id));
+  } else {
+    await tx.insert(userAnswers).values({ userId, question, answer, approved: true });
+  }
+}
+
+// What Apply's second pass fills: these replace any answers approved earlier for this attempt.
+async function recordApproval(db: Db, userId: number, id: number, answers: Approved[]) {
+  await db.transaction(async (tx) => {
+    const [attempt] = await tx
+      .select({ endedAt: applications.endedAt })
+      .from(applications)
+      .where(eq(applications.id, id))
+      .for('update');
+    if (attempt!.endedAt) throw new HttpError(409, 'This application has already ended');
+    await tx.delete(applicationAnswers).where(eq(applicationAnswers.applicationId, id));
+    if (answers.length) {
+      await tx.insert(applicationAnswers).values(answers.map((a) => ({ applicationId: id, question: a.question, answer: a.answer })));
+    }
+    // A blank answer leaves the field empty on the form; it isn't worth saving.
+    for (const a of answers) if (a.saveToBank && a.answer.trim()) await saveToBank(tx, userId, a);
+  });
 }
 
 export async function reviewRoutes(api: FastifyInstance, { db, queue }: Deps): Promise<void> {
@@ -69,5 +106,16 @@ export async function reviewRoutes(api: FastifyInstance, { db, queue }: Deps): P
     if (cancelled.length) await queue.cancel('apply', { applicationId: id });
     await db.update(applications).set({ dismissedAt: attempt.dismissedAt ?? now }).where(eq(applications.id, id));
     return reply.status(204).send();
+  });
+
+  api.post('/applications/:id/approve', async (req, reply) => {
+    const { id } = idParamsSchema.parse(req.params);
+    const { answers } = approveApplicationSchema.parse(req.body);
+    const attempt = await ownAttempt(db, req.userId, id);
+    if (attempt.appliedAt) throw new HttpError(409, 'This application was already submitted');
+    await recordApproval(db, req.userId, id, answers.map((a) => ({ ...a, answer: a.answer.trim() })));
+    // Apply's mode A sees saved answers and runs its fill-and-submit pass.
+    await queueAttempt(db, queue, id);
+    return reply.status(202).send();
   });
 }
