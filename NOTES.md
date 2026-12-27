@@ -81,7 +81,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Resume parse (POST /me/resume/parse) is split into its own PR because it needs a PDF/DOCX text-extraction library, not yet approved.
 - Added `unpdf` (PDF text, no native code) and `mammoth` (DOCX text), approved by Joey; alternative: pdf-parse; older and less maintained.
 - Resume text sent to the model is capped at 8,000 chars (~2k tokens) so prompt + JSON reply fit Ollama's default 4k context; alternative: raise num_ctx in the provider; that's a foundation-owned change and costs RAM on an 8GB Mac.
-- The model's reply must pass `resumeParseResultSchema` whole, or the route returns 502 "try again"; empty strings become null first because small models write "" for unknowns; alternative: drop only the invalid entries; strict is simpler, but one bad date fails the whole parse.
+- Resume parse validates each skill, job and school on its own and drops only the bad ones, returning `dropped: n` (Joey); a malformed basics field (bad email/URL) is set to null and not counted in `dropped`; only a non-JSON or non-object reply is a 502. Empty strings become null first because small models write "" for unknowns.
 - LLM failures (down, timeout) are 502; unreadable or text-less files are 422.
 
 ## Stubs and limitations
@@ -104,5 +104,5 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - The original upload filename isn't stored (no column); downloads are named `resume.pdf` / `resume.docx`.
 - If the DB update fails after a resume upload, the new blob is left orphaned on disk.
 - Resume parse is tested with a fake LLM (canned JSON reply); it hasn't been run against a real Ollama model, so prompt quality with qwen3:4b is unverified.
-- Resumes longer than 8,000 chars are cut off silently; the response doesn't say it was truncated.
+- Resumes longer than 8,000 chars are cut off; the response says so with `truncated: true` but the end isn't read.
 - Scanned (image-only) PDFs aren't supported: no OCR.
