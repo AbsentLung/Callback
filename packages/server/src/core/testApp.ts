@@ -6,6 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import { createDb, type Db } from '../db/client.js';
 import { seed } from '../db/seed/seed.js';
 import { assertTestDbName, testDatabaseUrl } from '../db/testDb.js';
+import type { LlmProvider } from '../llm/llm.js';
 import type { BlobStorage } from '../storage/blobStorage.js';
 import { createLocalDiskStorage } from '../storage/localDisk.js';
 import { buildApp } from './app.js';
@@ -32,13 +33,20 @@ export async function resetDb(db: Db): Promise<number> {
   return findSeededUserId(db);
 }
 
-export async function createTestApp(): Promise<TestApp> {
+// Tests never reach a real model; ones that need replies pass their own fake.
+export const noLlm: LlmProvider = {
+  generate: async () => {
+    throw new Error('No LLM in this test');
+  },
+};
+
+export async function createTestApp(opts: { llm?: LlmProvider } = {}): Promise<TestApp> {
   const { db, pool } = createDb(testDatabaseUrl);
   const userId = await resetDb(db);
   // Real local-disk storage in a throwaway folder, so uploads are exercised end to end.
   const blobDir = await mkdtemp(path.join(tmpdir(), 'callback-blobs-'));
   const storage = createLocalDiskStorage(blobDir);
-  const app = buildApp({ db, storage, userId });
+  const app = buildApp({ db, storage, llm: opts.llm ?? noLlm, userId });
   return {
     app,
     db,
