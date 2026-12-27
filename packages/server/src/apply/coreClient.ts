@@ -1,5 +1,4 @@
-import type { ApplyResult, ApplyTarget, ApprovedAnswers, DraftAnswersResponse, Id } from '@callback/shared';
-import type { ApplyStep } from './steps.js';
+import type { ApplyResult, ApplyStep, ApplyTarget, ApprovedAnswers, DraftAnswersResponse, Id } from '@callback/shared';
 
 export type DraftQuestion = { question: string; options?: string[] };
 export type DraftAnswer = DraftAnswersResponse['answers'][number];
