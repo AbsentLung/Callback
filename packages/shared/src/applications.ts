@@ -141,5 +141,7 @@ export const applyResultSchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('handoff'), handoff: handoffSchema }),
   // Mode A: drafts are recorded and the user reviews them in the app.
   z.object({ outcome: z.literal('awaitingApproval') }),
+  // Stopped before the final Submit (dev dry-run flag): ends the attempt so it doesn't block the company.
+  z.object({ outcome: z.literal('dryRun') }),
 ]);
 export type ApplyResult = z.infer<typeof applyResultSchema>;

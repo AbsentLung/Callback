@@ -33,6 +33,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Unanswerable (model down, unreadable reply, no answer, or not one of the options) = answer null, source null, confidence low, stored as Needs you (Joey); `draftAnswersResponseSchema` answer and source are now nullable.
 - saveToBank defaults true for llm drafts, false for answerBank ones (Joey).
 - To keep the nullable answer compiling, Apply's modeC.ts and screens.ts now skip null drafts (never filled); the Apply session owns the real handling (C → newQuestions handoff, B → wait for the user).
+- dryRun result (Joey) sets endedAt only; the attempt then looks like an ended, unsubmitted attempt (in Needs you, no error, no handoff) and doesn't count toward the cap. Apply still has to send it (Apply session).
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
@@ -42,3 +43,4 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Answer search doesn't use the GIN trigram index (word_similarity with a custom threshold isn't indexable); fine at one user's scale.
 - awaitingApproval stores nothing yet; drafts land with application_drafts (app-ui #25). No SSE fan-out of results yet.
 - draft-answers is tested with a fake LLM only; drafting quality and the 180 s budget with qwen3:4b are unverified.
+- pgBossQueue "aborts a running apply when it is cancelled" failed once in a full run (163 s, 2026-12-27) and passed alone and on the next full run: likely flaky under load, not investigated yet.

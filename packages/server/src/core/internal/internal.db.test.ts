@@ -108,6 +108,15 @@ describe('POST /internal/applications/:id/result', () => {
     expect(m!.state).toBe('new');
   });
 
+  it('ends a dry run without submitting, so the company is no longer blocked', async () => {
+    expect((await internal('POST', '/result', { outcome: 'dryRun' })).statusCode).toBe(204);
+    const a = await attempt();
+    expect(a.endedAt).not.toBeNull();
+    expect(a).toMatchObject({ appliedAt: null, handoff: null, error: null });
+    const [m] = await t.db.select().from(matches).where(eq(matches.id, matchId));
+    expect(m!.state).toBe('new');
+  });
+
   it('keeps an attempt running while it waits for review', async () => {
     expect((await internal('POST', '/result', { outcome: 'awaitingApproval' })).statusCode).toBe(204);
     expect((await attempt()).endedAt).toBeNull();
