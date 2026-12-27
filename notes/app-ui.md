@@ -21,7 +21,8 @@ Decision log for the app (apps/app) and its shared contracts. One line each: dec
 ## Stubs and limitations
 - App UI runs only against MSW mocks; no screen has talked to the real Core yet. Core will also need CORS for the Expo web origin.
 - MSW mock list endpoints ignore `cursor`/`limit` and always return `nextCursor: null`.
-- Settings, matches and applications routes are placeholders until their screen PRs land.
+- Settings, applications and apply/[id] routes are placeholders until their screen PRs land.
+- The wireframe's grey "possible" card (e.g. location unclear) isn't shown: no API field says a match is uncertain.
 - Salaries are always shown with `$`; `jobs.currency` is ignored for now.
 - MSW mock errors copy Core's `{ error }` shape (400 adds `issues`).
 - MSW mock company cap is hardcoded (Plaid is "at the cap"), not counted from applications.

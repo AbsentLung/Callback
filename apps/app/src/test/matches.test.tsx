@@ -1,0 +1,75 @@
+import { fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
+import ApplyScreen from '../app/apply/[id]';
+import RootLayout from '../app/_layout';
+import MatchesScreen from '../app/matches';
+import { db } from '../mocks/db';
+import { renderApp } from './renderApp';
+
+const routes = {
+  _layout: RootLayout,
+  matches: MatchesScreen,
+  'apply/[id]': ApplyScreen,
+  applications: () => null,
+  settings: () => null,
+};
+
+const ramp = 'Ramp · Senior Backend Engineer';
+
+async function openFeed() {
+  const router = await renderApp(routes, '/matches');
+  await screen.findByLabelText(ramp);
+  return router;
+}
+
+it('lists new matches by score with counts on each tab', async () => {
+  await openFeed();
+  expect(screen.getByText('New (8)')).toBeTruthy();
+  expect(screen.getByText('Saved (3)')).toBeTruthy();
+  expect(screen.getByText('Skipped (1)')).toBeTruthy();
+  expect(screen.getByText('Applied (1)')).toBeTruthy();
+  const scores = screen.getAllByLabelText(/^Score /).map((el) => el.props.accessibilityLabel);
+  expect(scores.slice(0, 3)).toEqual(['Score 92', 'Score 88', 'Score 74']);
+  expect(screen.getByText('Manhattan · Hybrid · $190-240K')).toBeTruthy();
+});
+
+it('skipping moves a match from New to Skipped', async () => {
+  await openFeed();
+  await fireEvent.press(screen.getByLabelText(`Skip ${ramp}`));
+  await screen.findByText('New (7)');
+  expect(screen.getByText('Skipped (2)')).toBeTruthy();
+  expect(screen.queryByLabelText(ramp)).toBeNull();
+});
+
+it('voting saves +1, and pressing it again clears the vote', async () => {
+  await openFeed();
+  const card = within(screen.getByLabelText(ramp));
+  await fireEvent.press(card.getByLabelText('Thumbs up'));
+  await waitFor(() => expect(db.matches.find((m) => m.job.company.name === 'Ramp')?.vote).toBe(1));
+  await waitFor(() => expect(card.getByLabelText('Thumbs up').props.accessibilityState.selected).toBe(true));
+  await fireEvent.press(card.getByLabelText('Thumbs up'));
+  await waitFor(() => expect(db.matches.find((m) => m.job.company.name === 'Ramp')?.vote).toBeNull());
+});
+
+it('switches tabs and search profiles', async () => {
+  await openFeed();
+  await fireEvent.press(screen.getByText('Saved (3)'));
+  expect(await screen.findByLabelText('Linear · Senior Backend Engineer')).toBeTruthy();
+
+  await fireEvent.press(screen.getByLabelText('Choose search profile'));
+  await fireEvent.press(screen.getByText('Staff, remote'));
+  await fireEvent.press(await screen.findByText(/^New/));
+  expect(await screen.findByLabelText('Figma · Staff Engineer')).toBeTruthy();
+});
+
+it('applying opens the apply screen for the new application', async () => {
+  const router = await openFeed();
+  await fireEvent.press(screen.getByLabelText(`Apply to ${ramp}`));
+  await screen.findByText('Apply 7');
+  expect(router.getPathname()).toBe('/apply/7');
+});
+
+it('shows the company cap message when Core refuses an apply', async () => {
+  await openFeed();
+  await fireEvent.press(screen.getByLabelText('Apply to Plaid · Senior Software Engineer'));
+  expect(await screen.findByText('Plaid: 3 of 3 applications in the last 90 days')).toBeTruthy();
+});
