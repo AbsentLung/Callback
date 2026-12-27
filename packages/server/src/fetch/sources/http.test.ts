@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createPoliteHttp, HttpError } from './http.js';
+import { createPoliteHttp, SourceHttpError } from './http.js';
 
 // Time stands still, so each recorded sleep is the wait asked for from the same start.
 function fakeClock() {
@@ -43,11 +43,11 @@ describe('polite HTTP client', () => {
     expect(clock.sleeps).toEqual([]);
   });
 
-  it('throws HttpError with the status on a failed response', async () => {
+  it('throws SourceHttpError with the status on a failed response', async () => {
     const fetchMock = vi.fn<typeof fetch>(async () => new Response('missing', { status: 404 }));
     const http = createPoliteHttp({ fetch: fetchMock, ...fakeClock() });
     const err = await http.getJson('https://a.example/x').catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(HttpError);
-    expect((err as HttpError).status).toBe(404);
+    expect(err).toBeInstanceOf(SourceHttpError);
+    expect((err as SourceHttpError).status).toBe(404);
   });
 });

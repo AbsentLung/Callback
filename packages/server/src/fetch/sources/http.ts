@@ -2,13 +2,13 @@ export interface JsonGetter {
   getJson(url: string): Promise<unknown>;
 }
 
-export class HttpError extends Error {
+export class SourceHttpError extends Error {
   constructor(
     readonly status: number,
     readonly url: string,
   ) {
     super(`GET ${url} failed with HTTP ${status}`);
-    this.name = 'HttpError';
+    this.name = 'SourceHttpError';
   }
 }
 
@@ -48,7 +48,7 @@ export function createPoliteHttp(options: PoliteHttpOptions = {}): JsonGetter {
         headers: { accept: 'application/json', 'user-agent': userAgent },
         signal: AbortSignal.timeout(timeoutMs),
       });
-      if (!res.ok) throw new HttpError(res.status, url);
+      if (!res.ok) throw new SourceHttpError(res.status, url);
       return res.json();
     },
   };
