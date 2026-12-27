@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cursorQuerySchema, idSchema, timestampSchema } from './common.js';
+import { cursorQuerySchema, idSchema, pageSchema, timestampSchema } from './common.js';
 import { matchStateSchema, workSetupSchema } from './enums.js';
 import { locationSchema } from './picklists.js';
 
@@ -28,6 +28,17 @@ export const matchSchema = z.object({
   job: jobSummarySchema,
 });
 export type Match = z.infer<typeof matchSchema>;
+
+// Counts cover every match in the search profile, whichever state was asked for (they label the tabs).
+export const matchesPageSchema = pageSchema(matchSchema).extend({
+  counts: z.object({
+    new: z.number().int().nonnegative(),
+    saved: z.number().int().nonnegative(),
+    skipped: z.number().int().nonnegative(),
+    applied: z.number().int().nonnegative(),
+  }),
+});
+export type MatchesPage = z.infer<typeof matchesPageSchema>;
 
 export const matchDetailSchema = matchSchema.extend({
   job: jobSummarySchema.extend({ summary: z.string().nullable() }),

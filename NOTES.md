@@ -29,6 +29,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - API responses expose `hasResume` / `hasCoverLetter`, not storage keys; alternative: return the keys; keys stay a server detail.
 - Dates are `YYYY-MM-DD` strings and timestamps ISO strings with offset in API bodies.
 - `POST /matches/:id/apply` takes an optional mode (falls back to users.defaultMode); `POST /applications/:id/approve` carries the final, possibly edited answers, each with `saveToBank`.
+- List pages carry `counts` for every tab (matches: new/saved/skipped/applied per search profile; applications: needsYou/applied), and `GET /applications` takes `?tab=needsYou|applied` (default applied), approved by Joey; alternative: a separate counts endpoint; one request fills both the list and the tab labels.
 - Draft answers carry `source` (answerBank | llm) and `confidence` (high | medium | low) per Q40.
 - Assumption: `GET /me/resume` and `/applications/:id/resume` return the file itself, so they have no Zod body; multipart uploads are validated in the route, not here.
 - Split the original PR 3 into API schemas (PR 4) and interfaces (PR 5) to stay under ~500 lines.
@@ -82,6 +83,10 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Uploads are PDF or DOCX, decided by the file's magic bytes (a DOCX zip also needs a .docx name or DOCX mimetype); alternative: trust the client mimetype; a renamed .txt can't get in.
 - Each resume upload gets a new key (`resumes/<userId>/<uuid>.<ext>`); the old blob is deleted only if no application row points at it; alternative: overwrite one key per user; applications keep the exact file they sent.
 - Resume parse (POST /me/resume/parse) is split into its own PR because it needs a PDF/DOCX text-extraction library, not yet approved.
+- Added `unpdf` (PDF text, no native code) and `mammoth` (DOCX text), approved by Joey; alternative: pdf-parse; older and less maintained.
+- Resume text sent to the model is capped at 8,000 chars (~2k tokens) so prompt + JSON reply fit Ollama's default 4k context; alternative: raise num_ctx in the provider; that's a foundation-owned change and costs RAM on an 8GB Mac.
+- Resume parse validates each skill, job and school on its own and drops only the bad ones, returning `dropped: n` (Joey); a malformed basics field (bad email/URL) is set to null and not counted in `dropped`; only a non-JSON or non-object reply is a 502. Empty strings become null first because small models write "" for unknowns.
+- LLM failures (down, timeout) are 502; unreadable or text-less files are 422.
 
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
@@ -106,3 +111,6 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - titleKey drops parentheticals, so a cross-source copy titled "Market Manager (Fixed-Term)" would merge with a permanent "Market Manager" in the same city.
 - The career-page source list is hardcoded in dedupe.ts; it moves to a column on `sources` if aggregators need ranking too.
 - A board that really does drop to zero jobs never closes them; they stay open until the board lists something again (closing them would need, say, two empty fetches in a row).
+- Resume parse is tested with a fake LLM (canned JSON reply); it hasn't been run against a real Ollama model, so prompt quality with qwen3:4b is unverified.
+- Resumes longer than 8,000 chars are cut off; the response says so with `truncated: true` but the end isn't read.
+- Scanned (image-only) PDFs aren't supported: no OCR.
