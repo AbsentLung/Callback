@@ -1,4 +1,4 @@
-import type { ApplicationDetail, ApplicationDraft, Location, Match, Me, SearchProfile } from '@callback/shared';
+import type { ApplicationDetail, ApplicationDraft, Location, Match, Me, SearchProfileListItem } from '@callback/shared';
 
 // Stored fields only; handlers derive unansweredDrafts and capUsed like Core would.
 export type MockApplication = Omit<ApplicationDetail, 'drafts' | 'unansweredDrafts' | 'capUsed'> & {
@@ -96,9 +96,9 @@ function seed() {
       autopilot: 'answeredOnly', skipCoverLetter: false, plan: 'owner', hasResume: true,
     } satisfies Me,
     searchProfiles: [
-      { id: 1, name: 'Senior SWE', salaryFloor: 180_000, salaryCeiling: null, remoteOk: true, hybridOk: true, onsiteOk: false, fullTimeOk: true, partTimeOk: false, contractOk: false, internOk: false },
-      { id: 2, name: 'Staff, remote', salaryFloor: 210_000, salaryCeiling: null, remoteOk: true, hybridOk: false, onsiteOk: false, fullTimeOk: true, partTimeOk: false, contractOk: false, internOk: false },
-    ] satisfies SearchProfile[],
+      { id: 1, name: 'Senior SWE', salaryFloor: 180_000, salaryCeiling: null, remoteOk: true, hybridOk: true, onsiteOk: false, fullTimeOk: true, partTimeOk: false, contractOk: false, internOk: false, locations: [manhattan, us] },
+      { id: 2, name: 'Staff, remote', salaryFloor: 210_000, salaryCeiling: null, remoteOk: true, hybridOk: false, onsiteOk: false, fullTimeOk: true, partTimeOk: false, contractOk: false, internOk: false, locations: [us] },
+    ] satisfies SearchProfileListItem[],
     matches: [
       match(1, 'Ramp', 'Senior Backend Engineer', 92, { salary: [190_000, 240_000], daysAgo: 2, fitNote: 'Node + Postgres payments team; queues like your Textline work' }),
       match(1, 'Hex', 'Staff Engineer', 88, { where: us, remote: true, workSetup: 'remote', salary: [210_000, 260_000], fitNote: 'TypeScript backend on a data product, small team' }),
