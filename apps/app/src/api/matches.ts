@@ -1,4 +1,4 @@
-import { matchesPageSchema, matchSchema, type PatchMatch } from '@callback/shared';
+import { matchDetailSchema, matchesPageSchema, matchSchema, type PatchMatch } from '@callback/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api } from './client';
@@ -22,6 +22,14 @@ export function useMatches(searchProfileId: number | undefined, state: MatchStat
     queryFn: () => api(`/search-profiles/${searchProfileId}/matches?state=${state}`, matchesPageSchema),
     enabled: searchProfileId !== undefined,
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useMatch(id: number | undefined) {
+  return useQuery({
+    queryKey: ['matches', 'detail', id],
+    queryFn: () => api(`/matches/${id}`, matchDetailSchema),
+    enabled: id !== undefined,
   });
 }
 

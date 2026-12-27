@@ -1,4 +1,4 @@
-import type { ApplicationListItem, Location, Match, SearchProfile } from '@callback/shared';
+import type { ApplicationListItem, Location, Match, Me, SearchProfile } from '@callback/shared';
 
 type MockMatch = Match & { searchProfileId: number; summary: string };
 
@@ -48,6 +48,11 @@ function match(
 
 function seed() {
   return {
+    me: {
+      id: 1, email: 'joey@example.com', fullName: 'Joey', phone: null, homeLocationId: 10, postalCode: null,
+      linkedinUrl: null, githubUrl: null, companyCapMax: 3, companyCapDays: 90, defaultMode: 'A',
+      autopilot: 'answeredOnly', skipCoverLetter: false, plan: 'owner', hasResume: true,
+    } satisfies Me,
     searchProfiles: [
       { id: 1, name: 'Senior SWE', salaryFloor: 180_000, salaryCeiling: null, remoteOk: true, hybridOk: true, onsiteOk: false, fullTimeOk: true, partTimeOk: false, contractOk: false, internOk: false },
       { id: 2, name: 'Staff, remote', salaryFloor: 210_000, salaryCeiling: null, remoteOk: true, hybridOk: false, onsiteOk: false, fullTimeOk: true, partTimeOk: false, contractOk: false, internOk: false },

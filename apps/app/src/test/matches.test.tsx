@@ -1,17 +1,7 @@
 import { fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
-import ApplyScreen from '../app/apply/[id]';
-import RootLayout from '../app/_layout';
-import MatchesScreen from '../app/matches';
 import { db } from '../mocks/db';
 import { renderApp } from './renderApp';
-
-const routes = {
-  _layout: RootLayout,
-  matches: MatchesScreen,
-  'apply/[id]': ApplyScreen,
-  applications: () => null,
-  settings: () => null,
-};
+import { appRoutes as routes } from './routes';
 
 const ramp = 'Ramp · Senior Backend Engineer';
 
@@ -72,4 +62,11 @@ it('shows the company cap message when Core refuses an apply', async () => {
   await openFeed();
   await fireEvent.press(screen.getByLabelText('Apply to Plaid · Senior Software Engineer'));
   expect(await screen.findByText('Plaid: 3 of 3 applications in the last 90 days')).toBeTruthy();
+});
+
+it('on a narrow screen, tapping a card opens its detail full screen', async () => {
+  const router = await openFeed();
+  await fireEvent.press(screen.getByLabelText(ramp));
+  expect(await screen.findByText('Why it fits · 92')).toBeTruthy();
+  expect(router.getPathname()).toMatch(/^\/matches\/\d+$/);
 });

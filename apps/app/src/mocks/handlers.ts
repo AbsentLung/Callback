@@ -20,6 +20,8 @@ function findMatch(id: string | readonly string[] | undefined) {
 const notFound = () => HttpResponse.json({ error: 'Not found' }, { status: 404 });
 
 export const handlers = [
+  http.get(`${API_URL}/me`, () => HttpResponse.json(db.me)),
+
   http.get(`${API_URL}/applications`, ({ request }) => {
     const tab = new URL(request.url).searchParams.get('tab') ?? 'applied';
     const needsYou = db.applications.filter((a) => a.appliedAt === null);
