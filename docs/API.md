@@ -56,13 +56,13 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 ## Applications
 | Method | Path | What it does |
 |---|---|---|
-| POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C) |
+| POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C, default users.defaultMode) → 201 `{ id }`. 409 if: no resume, job closed, an attempt at that company is running, or the company cap is reached (submitted attempts only) |
 | GET | /applications?tab=needsYou\|applied&cursor= | List (title, company, appliedAt). `needsYou` = not yet submitted (appliedAt null); `applied` (default) = submitted, newest first. Response has `counts` { needsYou, applied } across all tabs |
 | GET | /applications/:id | Detail: job as applied, answers, resume |
 | GET | /applications/:id/events | SSE: live progress from Apply |
 | PUT | /applications/:id/cover-letter | Upload a cover letter for this application (multipart), sets coverLetterKey |
 | POST | /applications/:id/approve | Review mode: approve drafted answers (each with saveToBank), let Apply submit |
-| POST | /applications/:id/cancel | Stop a queued or running apply |
+| POST | /applications/:id/cancel | Stop a queued or running apply: sets cancelledAt and endedAt, cancels the pg-boss job → 204; 409 if it already ended |
 | GET | /applications/:id/resume | Download the resume that was sent |
 
 ## Answers (your answer bank, user_answers)

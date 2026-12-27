@@ -4,6 +4,7 @@ import type { Db } from '../db/client.js';
 import type { LlmProvider } from '../llm/llm.js';
 import type { JobQueue } from '../queue/jobQueue.js';
 import type { BlobStorage } from '../storage/blobStorage.js';
+import { applyRoutes } from './applications/applyRoutes.js';
 import { registerAuthStub } from './authStub.js';
 import { maxDocumentBytes } from './documentUpload.js';
 import { registerErrorHandler } from './errors.js';
@@ -30,6 +31,7 @@ export function buildApp(deps: CoreDeps): FastifyInstance {
       await api.register(picklistRoutes, { db: deps.db });
       await api.register(profileModule, { db: deps.db, storage: deps.storage, llm: deps.llm });
       await api.register(searchProfileRoutes, { db: deps.db, queue: deps.queue, llm: deps.llm });
+      await api.register(applyRoutes, { db: deps.db, queue: deps.queue });
     },
     { prefix: '/api/v1' },
   );
