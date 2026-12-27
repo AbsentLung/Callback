@@ -51,6 +51,9 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Playwright is a runtime dependency of @callback/server (Apply drives Chromium in production); browsers come from `npx playwright install chromium`.
 - Fake ATS is a Fastify app in src/apply/fakeAts with in-memory sessions; form bodies parsed with Node's `Request.formData()`; alternative: @fastify/multipart + @fastify/formbody; no new dependency.
 - Fake ATS variants: standard, captcha, login, unsupported (a required custom listbox); its CAPTCHA widget is a stand-in a human clicks, Apply never touches it.
+- Apply reads forms from the DOM (labels, `for`, aria-labelledby, fieldset legend) with no per-ATS adapters yet; alternative: Greenhouse/Lever/Ashby-specific readers first; one generic path tested on the fake ATS, adapters can come when real forms break it.
+- Screen change is detected by heading + field names (a "fingerprint"), not URL or navigation events; alternative: wait for navigation; also works for single-page forms, but two screens with the same heading and fields would look the same.
+- In-page reader is sent to Playwright as source text with a no-op `__name`; alternative: plain function; tsx's keepNames breaks a plain function in the browser (verified).
 - Fetch sources return a common `SourcePosting` (fields mapped, nothing inferred); salary from text, annualizing, level, years and location ids happen in normalize; alternative: each source normalizes fully; one place for the shared rules, sources stay thin.
 - Each posting is Zod-checked on its own and bad ones are skipped and counted; alternative: fail the whole board; one odd posting doesn't hide a company's other jobs.
 - Polite HTTP: at least 1.5 s between requests to the same host, 30 s timeout, generic user agent; alternative: a rate-limit library; no dependency, and ATS boards are one request each.
@@ -110,6 +113,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - PATCH /matches: the vote "reason" is dropped; votes are just +1 / -1 (reviewer decision).
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.
+- Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
 - Greenhouse's jobs endpoint has no work setup, employment type or structured pay; normalize infers them from the text.
 - Assumption: duplicate jobs (duplicateOf set) get no matches, so a skip on the primary covers its copies.
 - Fetch tests run against their own database (`TEST_DATABASE_URL=…/callback_fetch_test` on 5433) so they don't wipe other worktrees' `callback_test`; set it in .env (vitest loads it).
