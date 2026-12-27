@@ -13,17 +13,19 @@ const blockerHelp: Record<Blocker, string> = {
 };
 
 /** Hands the browser to the user and waits for them to move to the next screen. */
-async function waitForUser(ctx: Ctx, screen: Screen, message: string, handoff: Handoff): Promise<ApplyOutcome | null> {
+async function waitForUser(ctx: Ctx, screen: Screen, message: string, onTimeout: ApplyOutcome): Promise<ApplyOutcome | null> {
   await ctx.report('yourTurn', message);
   const next = await waitForScreen(ctx.page, screen.fingerprint, ctx.humanWaitMs, false);
   if (next) return null;
   if (ctx.page.isClosed()) return { outcome: 'failed', error: 'The browser window was closed' };
-  return { outcome: 'handoff', handoff };
+  return onTimeout;
 }
+
+const handoff = (h: Handoff): ApplyOutcome => ({ outcome: 'handoff', handoff: h });
 
 /** One screen: fill it, then either click Next or wait for the user. Null means keep walking. */
 async function stepB(ctx: Ctx, screen: Screen): Promise<ApplyOutcome | null> {
-  if (screen.blocker === 'login') return waitForUser(ctx, screen, blockerHelp.login, 'login');
+  if (screen.blocker === 'login') return waitForUser(ctx, screen, blockerHelp.login, handoff('login'));
   if (screen.questions.length === 0) return { outcome: 'failed', error: 'No application form on this page' };
 
   const drafts = answersOf(await draftFor(ctx, screen.questions));
@@ -36,19 +38,23 @@ async function stepB(ctx: Ctx, screen: Screen): Promise<ApplyOutcome | null> {
     return { outcome: 'dryRun' };
   }
   if (screen.blocker) {
-    return waitForUser(ctx, screen, blockerHelp[screen.blocker], handoffFor[screen.blocker]);
+    return waitForUser(ctx, screen, blockerHelp[screen.blocker], handoff(handoffFor[screen.blocker]));
   }
   if (missing.length > 0) {
     const labels = missing.map((q) => q.label).join('; ');
-    return waitForUser(ctx, screen, `Please answer: ${labels}. Then click Next.`, 'newQuestions');
+    return waitForUser(ctx, screen, `Please answer: ${labels}. Then click Next.`, handoff('newQuestions'));
   }
-  // Joey clicks the final Submit himself in mode B.
-  if (screen.isFinal) return waitForUser(ctx, screen, 'Everything is filled in. Check it and click Submit.', 'newQuestions');
+  // In mode B the user clicks the final Submit.
+  if (screen.isFinal) {
+    return waitForUser(ctx, screen, 'Everything is filled in. Check it and click Submit.', {
+      outcome: 'failed', error: 'Timed out waiting for you to Submit',
+    });
+  }
 
   await clickButton(ctx.page, nextButton);
   const next = await waitForScreen(ctx.page, screen.fingerprint, advanceWaitMs, true);
   if (next && next.fingerprint !== screen.fingerprint) return null;
-  return waitForUser(ctx, screen, 'Next did not go through. Please fix the form and click Next.', 'newQuestions');
+  return waitForUser(ctx, screen, 'Next did not go through. Please fix the form and click Next.', handoff('newQuestions'));
 }
 
 export async function walkB(ctx: Ctx): Promise<ApplyOutcome> {
