@@ -54,17 +54,25 @@ export const patchEducationSchema = patchOf(educationFields);
 export const educationSchema = educationFields.extend({ id: idSchema });
 export type Education = z.infer<typeof educationSchema>;
 
+export const resumeBasicsSchema = z.object({
+  fullName: z.string().nullable(),
+  email: z.email().nullable(),
+  phone: z.string().nullable(),
+  linkedinUrl: z.url().nullable(),
+  githubUrl: z.url().nullable(),
+});
+export type ResumeBasics = z.infer<typeof resumeBasicsSchema>;
+export const parsedSkillSchema = z.object({ name: z.string().trim().min(1), years: yearsSchema });
+
 // POST /me/resume/parse: proposals only; the client confirms each one.
 export const resumeParseResultSchema = z.object({
-  basics: z.object({
-    fullName: z.string().nullable(),
-    email: z.email().nullable(),
-    phone: z.string().nullable(),
-    linkedinUrl: z.url().nullable(),
-    githubUrl: z.url().nullable(),
-  }),
-  skills: z.array(z.object({ name: z.string(), years: yearsSchema })),
+  basics: resumeBasicsSchema,
+  skills: z.array(parsedSkillSchema),
   workHistory: z.array(createWorkHistorySchema),
   education: z.array(createEducationSchema),
+  // Entries the model got wrong and were left out, so the UI can say so.
+  dropped: z.number().int().min(0),
+  // The resume was longer than the model can take, so the end wasn't read.
+  truncated: z.boolean(),
 });
 export type ResumeParseResult = z.infer<typeof resumeParseResultSchema>;
