@@ -1,9 +1,10 @@
-import type { Exclusions } from '@callback/shared';
+import type { Exclusions, NamedExclusions } from '@callback/shared';
 import { inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import { companies, companySizes, markets, skills, sources } from '../../db/schema/index.js';
 import type { LlmProvider } from '../../llm/llm.js';
 import { HttpError } from '../errors.js';
+import { nameExclusions } from './detail.js';
 import { uniqueIds, uniqueText } from './replace.js';
 
 type Named = { id: number; name: string };
@@ -100,7 +101,7 @@ export async function resolveNames(db: Db, names: ProposedNames): Promise<Exclus
   };
 }
 
-export async function parseExclusions(db: Db, llm: LlmProvider, text: string): Promise<Exclusions> {
+export async function parseExclusions(db: Db, llm: LlmProvider, text: string): Promise<NamedExclusions> {
   const [marketRows, sizeRows, sourceRows] = await Promise.all([
     db.select({ name: markets.name }).from(markets),
     db.select({ name: companySizes.label }).from(companySizes),
@@ -115,5 +116,5 @@ export async function parseExclusions(db: Db, llm: LlmProvider, text: string): P
   } catch (err) {
     throw new HttpError(502, 'The dealbreaker reader is unavailable', { cause: err });
   }
-  return resolveNames(db, parseNamesReply(reply));
+  return nameExclusions(db, await resolveNames(db, parseNamesReply(reply)));
 }

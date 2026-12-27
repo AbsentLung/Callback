@@ -33,6 +33,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Unanswerable (model down, unreadable reply, no answer, or not one of the options) = answer null, source null, confidence low, stored as Needs you (Joey); `draftAnswersResponseSchema` answer and source are now nullable.
 - saveToBank defaults true for llm drafts, false for answerBank ones (Joey).
 - To keep the nullable answer compiling, Apply's modeC.ts and screens.ts now skip null drafts (never filled); the Apply session owns the real handling (C → newQuestions handoff, B → wait for the user).
+- Screen 8 (app-ui #53): profile detail and exclusions/parse return exclusions as { id, name } lists (sorted by name; company sizes by label) via one `nameExclusions` helper; list items carry `locations`; `searchProfileDetailSchema` (ids) is removed from shared now that Core returns `searchProfileViewSchema`.
+- PUT /search-profiles/:id validates every id first (400 before any write), then updates fields, titles, locations and exclusions in one transaction and queues one rescore. The per-part PUTs share the same check/write helpers and stay for now.
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
