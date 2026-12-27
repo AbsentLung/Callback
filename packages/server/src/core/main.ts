@@ -11,6 +11,8 @@ const { db } = createDb(config.databaseUrl);
 const storage = createLocalDiskStorage(config.storageDir);
 const llm = createOllamaProvider(config.ollama);
 const queue = await createPgBossQueue(config.databaseUrl, config.scheduleTimeZone);
-const app = buildApp({ db, storage, llm, queue, userId: await findSeededUserId(db) });
+const app = buildApp({
+  db, storage, llm, queue, userId: await findSeededUserId(db), serviceToken: config.core.serviceToken,
+});
 // v1 has no auth, so Core must never listen beyond localhost.
 await app.listen({ host: '127.0.0.1', port: config.corePort });

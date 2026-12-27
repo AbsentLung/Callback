@@ -7,6 +7,7 @@ import type { BlobStorage } from '../storage/blobStorage.js';
 import { registerAuthStub } from './authStub.js';
 import { maxDocumentBytes } from './documentUpload.js';
 import { registerErrorHandler } from './errors.js';
+import { internalRoutes } from './internal/internalRoutes.js';
 import { picklistRoutes } from './jobs/picklistRoutes.js';
 import { profileModule } from './profile/index.js';
 import { searchProfileRoutes } from './searchProfiles/routes.js';
@@ -17,6 +18,8 @@ export type CoreDeps = {
   llm: LlmProvider;
   queue: JobQueue;
   userId: number;
+  // Unset means /internal/* isn't served at all.
+  serviceToken?: string;
 };
 
 export function buildApp(deps: CoreDeps): FastifyInstance {
@@ -30,6 +33,11 @@ export function buildApp(deps: CoreDeps): FastifyInstance {
       await api.register(picklistRoutes, { db: deps.db });
       await api.register(profileModule, { db: deps.db, storage: deps.storage, llm: deps.llm });
       await api.register(searchProfileRoutes, { db: deps.db, queue: deps.queue, llm: deps.llm });
+      if (deps.serviceToken) {
+        await api.register(internalRoutes, {
+          prefix: '/internal', db: deps.db, serviceToken: deps.serviceToken,
+        });
+      }
     },
     { prefix: '/api/v1' },
   );
