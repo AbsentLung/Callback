@@ -10,14 +10,7 @@ import { notFound } from '../errors.js';
 
 type EducationRow = typeof userEducation.$inferSelect;
 
-// numeric comes back from pg as a string.
-function toEducation({ userId: _userId, gpa, ...rest }: EducationRow): Education {
-  return { ...rest, gpa: gpa === null ? null : Number(gpa) };
-}
-
-function gpaColumn<T extends { gpa?: number | null }>(v: T) {
-  return { ...v, gpa: v.gpa === undefined || v.gpa === null ? v.gpa : String(v.gpa) };
-}
+const toEducation = ({ userId: _userId, ...rest }: EducationRow): Education => rest;
 
 async function workHistoryRoutes(api: FastifyInstance, db: Db): Promise<void> {
   const own = (userId: number, id: number) =>
@@ -82,7 +75,7 @@ async function educationRoutes(api: FastifyInstance, db: Db): Promise<void> {
     const input = createEducationSchema.parse(req.body);
     const [row] = await db
       .insert(userEducation)
-      .values({ userId: req.userId, ...gpaColumn(input) })
+      .values({ userId: req.userId, ...input })
       .returning();
     reply.status(201);
     return toEducation(row!);
@@ -93,7 +86,7 @@ async function educationRoutes(api: FastifyInstance, db: Db): Promise<void> {
     const patch = patchEducationSchema.parse(req.body);
     const [row] = await db
       .update(userEducation)
-      .set(gpaColumn(patch))
+      .set(patch)
       .where(own(req.userId, id))
       .returning();
     if (!row) throw notFound('Education entry');

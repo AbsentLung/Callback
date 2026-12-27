@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { locations } from '../../db/schema/index.js';
+import { locations, users } from '../../db/schema/index.js';
 import { createTestApp, resetDb, type TestApp } from '../testApp.js';
 
 let t: TestApp;
@@ -43,6 +43,13 @@ describe('/me', () => {
     expect((await call('PATCH', '/me', {})).statusCode).toBe(400);
     await call('PATCH', '/me', { plan: 'free', fullName: 'J' });
     expect((await call('GET', '/me')).json().plan).toBe('owner');
+  });
+
+  it('returns 409 when the email belongs to another user', async () => {
+    await t.db.insert(users).values({ email: 'taken@example.com', fullName: 'Other' });
+    const res = await call('PATCH', '/me', { email: 'taken@example.com' });
+    expect(res.statusCode).toBe(409);
+    expect((await call('GET', '/me')).json().email).toBe('joey@example.com');
   });
 });
 
