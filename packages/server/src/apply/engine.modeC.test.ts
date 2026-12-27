@@ -41,6 +41,7 @@ describe('acceptable', () => {
     expect(acceptable({ question: 'q', ...llm('a', 'high') }, 'answeredOnly')).toBe(false);
     expect(acceptable({ question: 'q', ...llm('a', 'medium') }, 'confident')).toBe(true);
     expect(acceptable({ question: 'q', ...llm('a', 'low') }, 'confident')).toBe(false);
+    expect(acceptable({ question: 'q', answer: null, source: null, confidence: 'low' }, 'confident')).toBe(false);
   });
 });
 
@@ -79,6 +80,24 @@ describe('mode C', () => {
     c.override('I agree to the privacy policy', llm('Yes', 'high'));
     expect(await run('standard', c, { autopilot: 'confident' })).toEqual({ outcome: 'handoff', handoff: 'newQuestions' });
     expect(h.ats.submissions.length).toBe(before);
+  });
+
+  it('hands off a required question Core could not answer (null draft), even when confident', async () => {
+    const before = h.ats.submissions.length;
+    const c = core({ answer: null, source: null, confidence: 'low' });
+    expect(await run('standard', c, { autopilot: 'confident' })).toEqual({ outcome: 'handoff', handoff: 'newQuestions' });
+    expect(c.results).toEqual([{ outcome: 'handoff', handoff: 'newQuestions' }]);
+    expect(c.events.at(-1)).toEqual({
+      step: 'waitingForYou', message: 'Finish this one by hand. Needs you: Why do you want to work here?',
+    });
+    expect(h.ats.submissions.length).toBe(before);
+  });
+
+  it('leaves an optional null draft blank and still submits', async () => {
+    const before = h.ats.submissions.length;
+    const c = core(bank('Known.'), [['How did you hear about us?', { answer: null, source: null, confidence: 'low' }]]);
+    expect(await run('standard', c, { autopilot: 'confident' })).toMatchObject({ outcome: 'submitted' });
+    expect(h.ats.submissions.slice(before)[0]?.answers).toMatchObject({ referral: '' });
   });
 
   it('defaults to answeredOnly when no autopilot level is given', async () => {
