@@ -29,3 +29,15 @@ describe('loadConfig schedule time zone', () => {
     expect(() => loadConfig({ DATABASE_URL, SCHEDULE_TZ: 'Mars/Olympus' })).toThrow();
   });
 });
+
+describe('loadConfig apply', () => {
+  it('keeps dry run on unless it is set to false', () => {
+    expect(loadConfig({ DATABASE_URL }).apply.dryRun).toBe(true);
+    expect(loadConfig({ DATABASE_URL, APPLY_DRY_RUN: 'false' }).apply.dryRun).toBe(false);
+    expect(() => loadConfig({ DATABASE_URL, APPLY_DRY_RUN: 'off' })).toThrow();
+  });
+
+  it('defaults the wait for a human to 30 minutes', () => {
+    expect(loadConfig({ DATABASE_URL }).apply.humanWaitMs).toBe(30 * 60_000);
+  });
+});

@@ -18,6 +18,8 @@ export const users = pgTable('users', {
   linkedinUrl: text(),
   githubUrl: text(),
   resumeKey: text(),
+  // The filename the user uploaded, for display and downloads.
+  resumeName: text(),
   plan: planEnum().notNull().default('free'),
   companyCapMax: integer().notNull().default(3),
   companyCapDays: integer().notNull().default(90),

@@ -1,2 +1,23 @@
-// Stub: the fetch worker arrives with the pg-boss setup and the first source.
-console.log('fetch service: stub, nothing to do yet');
+import { loadConfig } from '../config.js';
+import { createDb } from '../db/client.js';
+import { createPgBossQueue } from '../queue/pgBossQueue.js';
+import { jsonLog } from './run/log.js';
+import { runFetch } from './run/runFetch.js';
+import { createPoliteHttp } from './sources/http.js';
+
+const config = loadConfig();
+const { db, pool } = createDb(config.databaseUrl);
+const queue = await createPgBossQueue(config.databaseUrl, config.scheduleTimeZone);
+const deps = { db, http: createPoliteHttp(), log: jsonLog };
+
+await queue.work('fetch', (payload) => runFetch(deps, queue, payload));
+jsonLog('worker.started', { queues: ['fetch'], timeZone: config.scheduleTimeZone });
+
+async function shutdown(signal: string) {
+  jsonLog('worker.stopping', { signal });
+  await queue.stop();
+  await pool.end();
+  process.exit(0);
+}
+process.once('SIGINT', () => void shutdown('SIGINT'));
+process.once('SIGTERM', () => void shutdown('SIGTERM'));
