@@ -42,6 +42,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Contact questions (Joey): name, first/last name, email, phone, LinkedIn, GitHub, postal code and location are filled from users (location = home location plus its nearest state, else country, via location_ancestors), else an exact saved answer, else Needs you; never the LLM. Matched by anchored label shapes ("Email", "What is your email address"), so "Which email clients have you supported?" is an ordinary question.
 - Assumption (unconfirmed): first name = first word of fullName, last name = the rest; a one-word fullName leaves last name as Needs you. Alternative: separate firstName/lastName columns on users.
 - Preferred name is never filled from fullName: exact saved answer or Needs you.
+- Anti-slop (Q31, Joey: regenerate once, then null): free-text LLM answers are checked for banned phrases, more than one em dash, generic openers ("As a…", "I'm excited…") and 4+ sentences within 3 words of each other; failures go back in one rewrite call listing each problem; still failing (or the rewrite call fails) → Needs you. Option answers aren't checked (they're the form's wording). The system prompt also asks for short answers, varied sentences, no em dashes.
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
@@ -53,3 +54,4 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - draft-answers is tested with a fake LLM only; drafting quality and the 180 s budget with qwen3:4b are unverified.
 - Core can't tell an optional EEO question from a required one (the request has no `required` flag), so an unanswered EEO draft returns null and shows in review as Needs you; Apply leaves optional ones blank.
 - Fact detection matches known question shapes; an oddly worded fact question can still reach the model, which is told to return null for personal facts.
+- The anti-slop rules and thresholds are a first cut, untested against real qwen3:4b output; a rewrite adds a second LLM call inside Apply's 180 s draft budget.
