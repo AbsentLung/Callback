@@ -1,4 +1,5 @@
 import type { ApplyResult, ApprovedAnswers, DraftAnswersResponse, Id } from '@callback/shared';
+import type { ApplyStep } from './steps.js';
 
 export type DraftQuestion = { question: string; options?: string[] };
 export type DraftAnswer = DraftAnswersResponse['answers'][number];
@@ -7,14 +8,14 @@ export type DraftAnswer = DraftAnswersResponse['answers'][number];
 export interface CoreClient {
   draftAnswers(applicationId: Id, questions: DraftQuestion[]): Promise<DraftAnswer[]>;
   approvedAnswers(applicationId: Id): Promise<ApprovedAnswers>;
-  progress(applicationId: Id, step: string, message: string): Promise<void>;
+  progress(applicationId: Id, step: ApplyStep, message: string): Promise<void>;
   result(applicationId: Id, result: ApplyResult): Promise<void>;
 }
 
 /** Test stand-in for Core: answers come from a fixed question → draft table. */
 export class MemoryCoreClient implements CoreClient {
   readonly drafted: DraftQuestion[][] = [];
-  readonly events: { step: string; message: string }[] = [];
+  readonly events: { step: ApplyStep; message: string }[] = [];
   readonly results: ApplyResult[] = [];
   // What Core would have in application_answers; tests set it to stand in for an approval.
   approved: ApprovedAnswers = { appliedAt: null, answers: [] };
@@ -41,7 +42,7 @@ export class MemoryCoreClient implements CoreClient {
     return this.approved;
   }
 
-  async progress(_id: Id, step: string, message: string): Promise<void> {
+  async progress(_id: Id, step: ApplyStep, message: string): Promise<void> {
     this.events.push({ step, message });
   }
 

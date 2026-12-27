@@ -40,6 +40,6 @@ export async function walkA(ctx: Ctx): Promise<ApplyOutcome> {
   const { appliedAt, answers } = await ctx.core.approvedAnswers(ctx.applicationId);
   if (appliedAt) return { outcome: 'alreadySubmitted' };
   const outcome = answers.length > 0 ? await approvedPass(ctx, answers) : await reviewPass(ctx);
-  if (outcome.outcome === 'awaitingApproval') await ctx.report('awaitingApproval', 'Answers are ready for you to review');
+  if (outcome.outcome === 'awaitingApproval') await ctx.report('waitingForYou', 'Answers are ready for you to review');
   return outcome;
 }

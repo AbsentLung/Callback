@@ -86,6 +86,9 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Uploads are PDF or DOCX, decided by the file's magic bytes (a DOCX zip also needs a .docx name or DOCX mimetype); alternative: trust the client mimetype; a renamed .txt can't get in.
 - Each resume upload gets a new key (`resumes/<userId>/<uuid>.<ext>`); the old blob is deleted only if no application row points at it; alternative: overwrite one key per user; applications keep the exact file they sent.
 - Resume parse (POST /me/resume/parse) is split into its own PR because it needs a PDF/DOCX text-extraction library, not yet approved.
+- Progress steps are typed: opening | reading | drafting | waitingForYou | submitting, message free text (Joey). Apply keeps a local copy in src/apply/steps.ts until app-ui's shared `applySteps` lands, then imports it.
+- Apply-click step (Joey): if the first page has no form, follow one visible link or button named exactly like "Apply" / "Apply now" / "Apply for this job" on the same site, at most once; still no form = handoff `unsupported`. Links are opened with goto (so target=_blank can't open a popup); off-site links are never followed.
+- "Same site" compares the last two hostname labels; alternative: a public-suffix list; no new dependency, but two different sites under e.g. co.uk would count as one.
 
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).
@@ -102,3 +105,4 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Work history and education don't check endDate >= startDate (the shared schemas don't either).
 - The original upload filename isn't stored (no column); downloads are named `resume.pdf` / `resume.docx`.
 - If the DB update fails after a resume upload, the new blob is left orphaned on disk.
+- `ApplyStep` is duplicated in Apply until app-ui adds `applySteps` to @callback/shared.

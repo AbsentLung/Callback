@@ -2,6 +2,7 @@ import type { ApplyContext, ApplyOutcome, Ctx } from './context.js';
 import { walkA } from './modeA.js';
 import { walkB } from './modeB.js';
 import { walkC } from './modeC.js';
+import { openForm } from './openForm.js';
 
 export type { ApplyContext, ApplyOutcome } from './context.js';
 
@@ -18,7 +19,7 @@ export async function runApply(input: ApplyContext): Promise<ApplyOutcome> {
   const ctx: Ctx = { ...input, report: (step, message) => input.core.progress(input.applicationId, step, message) };
   let outcome: ApplyOutcome;
   try {
-    outcome = await walk(ctx);
+    outcome = (await openForm(ctx)) ?? (await walk(ctx));
   } catch (err) {
     outcome = { outcome: 'failed', error: err instanceof Error ? err.message.slice(0, 2000) : 'Unknown error' };
   }
