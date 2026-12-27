@@ -142,7 +142,7 @@ export const handlers = [
   }),
 
   http.get(`${API_URL}/search-profiles`, () =>
-    HttpResponse.json({ items: db.searchProfiles, nextCursor: null }),
+    HttpResponse.json(db.searchProfiles),
   ),
 
   http.post(`${API_URL}/search-profiles/:id/refresh`, () => new HttpResponse(null, { status: 202 })),
