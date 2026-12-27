@@ -1,5 +1,6 @@
 import {
   createSearchProfileSchema,
+  parseExclusionsSchema,
   putSearchProfileSchema,
   type Exclusions,
   type NamedExclusions,
@@ -38,6 +39,27 @@ const invalid = (issues: unknown) => HttpResponse.json({ error: 'Invalid request
 const notFound = () => HttpResponse.json({ error: 'Not found' }, { status: 404 });
 const findProfile = (id: unknown) => db.searchProfiles.find((p) => p.id === Number(id));
 
+function search<T extends { name: string }>(list: T[], request: Request): T[] {
+  const q = (new URL(request.url).searchParams.get('q') ?? '').toLowerCase();
+  return list.filter((item) => item.name.toLowerCase().includes(q));
+}
+
+// Stands in for the LLM: any picklist name in the text, and "over 1,000" means enterprise.
+function fakeParse(text: string): NamedExclusions {
+  const lower = text.toLowerCase();
+  const found = (list: { id: number; name: string }[]) => list.filter((i) => lower.includes(i.name.toLowerCase()));
+  const named = (list: { id: number; name: string }[]) => found(list).map(({ id, name }) => ({ id, name }));
+  const enterprise = picklists.companySizes.filter((s) => s.maxEmployees === null);
+  return {
+    keywords: [],
+    companies: named(picklists.companies),
+    skills: named(picklists.skills),
+    markets: named(picklists.markets),
+    companySizes: /over 1,?000/.test(lower) ? enterprise.map((s) => ({ id: s.id, name: s.label })) : [],
+    sources: named(picklists.sources),
+  };
+}
+
 export const searchProfileHandlers = [
   http.get(`${API_URL}/search-profiles`, () => HttpResponse.json(db.searchProfiles.map(toListItem))),
 
@@ -73,6 +95,19 @@ export const searchProfileHandlers = [
     });
     return HttpResponse.json(profile);
   }),
+
+  http.post(`${API_URL}/search-profiles/:id/exclusions/parse`, async ({ params, request }) => {
+    if (!findProfile(params.id)) return notFound();
+    const body = parseExclusionsSchema.safeParse(await request.json());
+    if (!body.success) return invalid(body.error.issues);
+    return HttpResponse.json(fakeParse(body.data.text));
+  }),
+
+  http.get(`${API_URL}/markets`, () => HttpResponse.json(picklists.markets)),
+  http.get(`${API_URL}/sources`, () => HttpResponse.json(picklists.sources)),
+  http.get(`${API_URL}/company-sizes`, () => HttpResponse.json(picklists.companySizes)),
+  http.get(`${API_URL}/companies`, ({ request }) => HttpResponse.json(search(picklists.companies, request))),
+  http.get(`${API_URL}/skills`, ({ request }) => HttpResponse.json(search(picklists.skills, request))),
 
   http.get(`${API_URL}/locations`, ({ request }) => {
     const q = (new URL(request.url).searchParams.get('q') ?? '').toLowerCase();

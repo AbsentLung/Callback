@@ -1,10 +1,23 @@
-import type { Location, PutSearchProfile, SearchProfileView } from '@callback/shared';
+import type { Location, NamedExclusions, PutSearchProfile, SearchProfileView } from '@callback/shared';
 import { useState } from 'react';
 
 export type ProfileDraft = Omit<SearchProfileView, 'id'>;
 export type Flag = 'remoteOk' | 'hybridOk' | 'onsiteOk' | 'fullTimeOk' | 'partTimeOk' | 'contractOk' | 'internOk';
 
 const ids = (list: { id: number }[]) => list.map((item) => item.id);
+
+export type ExclusionKind = Exclude<keyof NamedExclusions, 'keywords'>;
+type Named = { id: number; name: string };
+
+const kinds: ExclusionKind[] = ['markets', 'companySizes', 'companies', 'skills', 'sources'];
+const unionById = (a: Named[], b: Named[]) => [...a, ...b.filter((x) => !a.some((y) => y.id === x.id))];
+
+// Interpret adds to what's there; the user removes chips they don't want.
+export function mergeExclusions(current: NamedExclusions, proposed: NamedExclusions): NamedExclusions {
+  const merged = { ...current, keywords: [...new Set([...current.keywords, ...proposed.keywords])] };
+  for (const kind of kinds) merged[kind] = unionById(current[kind], proposed[kind]);
+  return merged;
+}
 
 // The view shows names; the save takes ids.
 export function toPutBody({ locations, exclusions: e, ...fields }: ProfileDraft): PutSearchProfile {
@@ -49,5 +62,19 @@ export function useProfileDraft(view: SearchProfileView) {
     addLocation: (place: Location) =>
       setDraft((d) => (d.locations.some((l) => l.id === place.id) ? d : { ...d, locations: [...d.locations, place] })),
     removeLocation: (id: number) => setDraft((d) => ({ ...d, locations: d.locations.filter((l) => l.id !== id) })),
+    addExclusion: (kind: ExclusionKind, item: Named) =>
+      setDraft((d) => ({ ...d, exclusions: { ...d.exclusions, [kind]: unionById(d.exclusions[kind], [item]) } })),
+    removeExclusion: (kind: ExclusionKind, id: number) =>
+      setDraft((d) => ({ ...d, exclusions: { ...d.exclusions, [kind]: d.exclusions[kind].filter((x) => x.id !== id) } })),
+    addKeyword: (word: string) =>
+      setDraft((d) =>
+        word.trim() && !d.exclusions.keywords.includes(word.trim())
+          ? { ...d, exclusions: { ...d.exclusions, keywords: [...d.exclusions.keywords, word.trim()] } }
+          : d,
+      ),
+    removeKeyword: (word: string) =>
+      setDraft((d) => ({ ...d, exclusions: { ...d.exclusions, keywords: d.exclusions.keywords.filter((k) => k !== word) } })),
+    mergeExclusions: (proposed: NamedExclusions) =>
+      setDraft((d) => ({ ...d, exclusions: mergeExclusions(d.exclusions, proposed) })),
   };
 }

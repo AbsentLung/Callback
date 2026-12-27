@@ -1,5 +1,5 @@
 import type { SearchProfileView } from '@callback/shared';
-import { draftProblem, parseMoney, toPutBody } from './profileDraft';
+import { draftProblem, mergeExclusions, parseMoney, toPutBody } from './profileDraft';
 
 const draft: Omit<SearchProfileView, 'id'> = {
   name: 'Senior SWE', salaryFloor: 180_000, salaryCeiling: null,
@@ -35,4 +35,23 @@ it('needs a name and a ceiling at or above the floor', () => {
 it('reads typed money', () => {
   expect(parseMoney('$180,000')).toBe(180_000);
   expect(parseMoney('')).toBeNull();
+});
+
+it('Interpret adds to the dealbreakers already there, without duplicates', () => {
+  const proposed = {
+    keywords: ['PHP', 'blockchain'],
+    companies: [{ id: 1, name: 'Meta' }, { id: 2, name: 'Ramp' }],
+    skills: [],
+    markets: [{ id: 2, name: 'Gambling' }],
+    companySizes: [],
+    sources: [{ id: 3, name: 'Lever' }],
+  };
+  expect(mergeExclusions(draft.exclusions, proposed)).toEqual({
+    keywords: ['PHP', 'blockchain'],
+    companies: [{ id: 1, name: 'Meta' }, { id: 2, name: 'Ramp' }],
+    skills: [],
+    markets: [{ id: 1, name: 'Crypto' }, { id: 2, name: 'Gambling' }],
+    companySizes: [{ id: 3, name: 'Enterprise (1,001+)' }],
+    sources: [{ id: 3, name: 'Lever' }],
+  });
 });

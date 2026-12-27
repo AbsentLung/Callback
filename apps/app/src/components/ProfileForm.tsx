@@ -7,6 +7,7 @@ import { colors } from '../theme';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { Chip } from './Chip';
+import { DealbreakersPanel } from './DealbreakersPanel';
 import { LocationPicker, placeLabel } from './LocationPicker';
 import { TextAdder } from './TextAdder';
 
@@ -82,6 +83,16 @@ export function ProfileForm({ view }: { view: SearchProfileView }) {
           />
         </View>
       </Field>
+
+      <DealbreakersPanel
+        profileId={view.id}
+        exclusions={draft.exclusions}
+        onAdd={p.addExclusion}
+        onRemove={p.removeExclusion}
+        onAddKeyword={p.addKeyword}
+        onRemoveKeyword={p.removeKeyword}
+        onInterpret={p.mergeExclusions}
+      />
 
       <View style={styles.footer}>
         {problem && <Text style={styles.error}>{problem}</Text>}
