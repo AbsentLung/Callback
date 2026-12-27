@@ -33,8 +33,9 @@ export async function draftFor(ctx: Ctx, questions: FormQuestion[]): Promise<Map
   }));
 }
 
+// A null draft (Core couldn't answer) is left blank for the user to fill in.
 export function answersOf(drafts: ReadonlyMap<string, DraftAnswer>): Map<string, string> {
-  return new Map([...drafts].map(([name, d]) => [name, d.answer]));
+  return new Map([...drafts].flatMap(([name, d]) => (d.answer === null ? [] : [[name, d.answer] as const])));
 }
 
 export async function clickButton(page: Page, name: RegExp): Promise<void> {

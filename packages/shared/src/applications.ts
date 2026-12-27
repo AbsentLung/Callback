@@ -114,12 +114,13 @@ export const draftAnswersRequestSchema = z.object({
     options: z.array(z.string().max(500)).max(200).optional(),
   })).min(1).max(100),
 });
+// A null answer (with null source and low confidence) means Core couldn't draft it: "Needs you".
 export const draftAnswersResponseSchema = z.object({
   answers: z.array(
     z.object({
       question: z.string(),
-      answer: z.string(),
-      source: draftSourceSchema,
+      answer: z.string().nullable(),
+      source: draftSourceSchema.nullable(),
       confidence: confidenceSchema,
     }),
   ),

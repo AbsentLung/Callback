@@ -1,0 +1,145 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  applicationDrafts, applications, companies, jobs, matches, searchProfiles, sources, userAnswers,
+  userQuestions, userWorkHistory,
+} from '../../db/schema/index.js';
+import type { LlmRequest } from '../../llm/llm.js';
+import { normalizeQuestion } from '../answers/normalize.js';
+import { createTestApp, resetDb, type TestApp, testServiceToken } from '../testApp.js';
+
+// Fake model: replies with whatever the test sets and records each request.
+const llm = {
+  reply: (_req: LlmRequest): string => JSON.stringify({ answers: [] }),
+  down: false,
+  requests: [] as LlmRequest[],
+  async generate(req: LlmRequest) {
+    this.requests.push(req);
+    if (this.down) throw new Error('connect ECONNREFUSED');
+    return this.reply(req);
+  },
+};
+
+let t: TestApp;
+let appId: number;
+beforeAll(async () => {
+  t = await createTestApp({ llm });
+});
+beforeEach(async () => {
+  await resetDb(t.db);
+  llm.reply = () => JSON.stringify({ answers: [] });
+  llm.down = false;
+  llm.requests = [];
+  const [p] = await t.db.insert(searchProfiles).values({ userId: t.userId, name: 'SWE', salaryFloor: 1 }).returning();
+  const [c] = await t.db.insert(companies).values({ name: 'Acme' }).returning();
+  const [s] = await t.db.select().from(sources).limit(1);
+  const [j] = await t.db.insert(jobs).values({
+    companyId: c!.id, sourceId: s!.id, externalId: 'e', url: 'https://x', title: 'SWE', titleKey: 'swe', raw: {},
+  }).returning();
+  const [m] = await t.db.insert(matches).values({ searchProfileId: p!.id, jobId: j!.id, score: 1 }).returning();
+  const [a] = await t.db.insert(applications).values({
+    matchId: m!.id, mode: 'A', resumeKey: 'r', title: 'SWE', companyName: 'Acme', url: 'https://x', workSetup: 'remote',
+  }).returning();
+  appId = a!.id;
+});
+afterAll(() => t.close());
+
+const draft = async (questions: { question: string; options?: string[] }[]) => {
+  const res = await t.app.inject({
+    method: 'POST', url: `/api/v1/internal/applications/${appId}/draft-answers`,
+    headers: { authorization: `Bearer ${testServiceToken}` }, payload: { questions },
+  });
+  return res;
+};
+const bank = (question: string, answer: string, approved = true) =>
+  t.db.insert(userAnswers).values({ userId: t.userId, question, answer, approved }).returning();
+const stored = () => t.db.select().from(applicationDrafts).where(eq(applicationDrafts.applicationId, appId));
+const llmSays = (answers: { index: number; answer: string | null; confidence: 'medium' | 'low' }[]) => {
+  llm.reply = () => JSON.stringify({ answers });
+};
+
+describe('normalizeQuestion', () => {
+  it('ignores case, whitespace and punctuation', () => {
+    expect(normalizeQuestion('  Are you   authorized to work in the U.S.? ')).toBe('are you authorized to work in the us');
+  });
+});
+
+describe('POST /internal/applications/:id/draft-answers', () => {
+  it('reuses a saved answer word for word on a normalized exact match, without the model', async () => {
+    const [saved] = await bank('Are you authorized to work in the U.S.?', 'Yes, I am a US citizen.');
+    const res = await draft([{ question: 'are you authorized to work in the US' }]);
+    expect(res.json().answers).toEqual([{
+      question: 'are you authorized to work in the US', answer: 'Yes, I am a US citizen.',
+      source: 'answerBank', confidence: 'high',
+    }]);
+    expect(llm.requests).toHaveLength(0);
+    expect((await stored())[0]).toMatchObject({ source: 'answerBank', saveToBank: false });
+    const [row] = await t.db.select().from(userAnswers).where(eq(userAnswers.id, saved!.id));
+    expect(row!.firstUsedAt).not.toBeNull();
+  });
+
+  it('sends similar saved answers to the model as examples, never reusing them as-is', async () => {
+    await bank('Are you authorized to work in the US?', 'Yes, I am a US citizen.');
+    await bank('Unapproved question about Canada work?', 'Draft only', false);
+    llmSays([{ index: 0, answer: 'No, I would need a permit.', confidence: 'medium' }]);
+    const res = await draft([{ question: 'Are you authorized to work in Canada?' }]);
+
+    expect(res.json().answers[0]).toMatchObject({ answer: 'No, I would need a permit.', source: 'llm', confidence: 'medium' });
+    expect(llm.requests[0]!.prompt).toContain('Example A: Yes, I am a US citizen.');
+    expect(llm.requests[0]!.prompt).not.toContain('Draft only');
+    expect((await stored())[0]).toMatchObject({ source: 'llm', saveToBank: true });
+  });
+
+  it('gives the model work history but never salary or EEO answers', async () => {
+    await t.db.insert(userWorkHistory).values({ userId: t.userId, company: 'Initech', title: 'Engineer', startDate: '2020-01-01' });
+    await t.db.insert(userQuestions).values({ userId: t.userId, desiredSalary: 987654, gender: 'declined' });
+    await draft([{ question: 'Describe your last role' }]);
+    expect(llm.requests[0]!.prompt).toContain('Engineer at Initech');
+    expect(llm.requests[0]!.prompt).not.toContain('987654');
+    expect(llm.requests[0]!.prompt).not.toContain('declined');
+  });
+
+  it('keeps select answers to the options and marks the rest Needs you', async () => {
+    await bank('Do you need sponsorship?', 'no');
+    llmSays([
+      { index: 0, answer: 'Maybe later', confidence: 'medium' },
+      { index: 1, answer: null, confidence: 'low' },
+    ]);
+    const res = await draft([
+      { question: 'Do you need sponsorship?', options: ['Yes', 'No'] },
+      { question: 'Pick a shift', options: ['Day', 'Night'] },
+      { question: 'Favorite color?' },
+    ]);
+    expect(res.json().answers).toEqual([
+      { question: 'Do you need sponsorship?', answer: 'No', source: 'answerBank', confidence: 'high' },
+      { question: 'Pick a shift', answer: null, source: null, confidence: 'low' },
+      { question: 'Favorite color?', answer: null, source: null, confidence: 'low' },
+    ]);
+    expect((await stored()).filter((d) => d.answer === null)).toHaveLength(2);
+  });
+
+  it('marks everything Needs you when the model is down, instead of failing', async () => {
+    llm.down = true;
+    const res = await draft([{ question: 'Why us?' }]);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().answers[0]).toEqual({ question: 'Why us?', answer: null, source: null, confidence: 'low' });
+  });
+
+  it('on a repeat call, returns existing drafts unchanged and inserts only new questions', async () => {
+    llmSays([{ index: 0, answer: 'First draft', confidence: 'medium' }]);
+    await draft([{ question: 'Why us?' }, { question: 'why us' }]);
+    expect(await stored()).toHaveLength(1);
+
+    await bank('Why us?', 'A saved answer that came later');
+    llmSays([{ index: 0, answer: 'Two weeks', confidence: 'medium' }]);
+    const res = await draft([{ question: 'Why us?' }, { question: 'Notice period?' }]);
+    expect(res.json().answers.map((a: { answer: string }) => a.answer)).toEqual(['First draft', 'Two weeks']);
+    expect(await stored()).toHaveLength(2);
+    expect(llm.requests.at(-1)!.prompt).not.toContain('0. Why us?');
+  });
+
+  it('refuses an attempt that already ended', async () => {
+    await t.db.update(applications).set({ endedAt: new Date(), error: 'x' }).where(eq(applications.id, appId));
+    expect((await draft([{ question: 'Q?' }])).statusCode).toBe(409);
+  });
+});

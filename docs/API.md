@@ -82,7 +82,7 @@ Every /internal/* request carries `Authorization: Bearer <CORE_SERVICE_TOKEN>`. 
 |---|---|---|
 | GET | /internal/applications/:id | `{ mode, url, resumeKey, resumeName, autopilot }` (`applyTargetSchema`): what the Apply worker needs to start; `resumeName` is the uploaded file name (null if unknown), `autopilot` the user's setting |
 | GET | /internal/applications/:id/answers | `{ appliedAt, answers: [{ question, answer }] }` from application_answers (Core writes them on approve). Mode A: answers present and appliedAt null → approved pass; no answers → review pass |
-| POST | /internal/applications/:id/draft-answers | Form questions (with options for select/radio) in → drafted answers out (answer bank first, then LLM) |
+| POST | /internal/applications/:id/draft-answers | Form questions (with options for select/radio) in → one draft per question, in order. A saved answer is reused word for word only on an exact match (ignoring case, whitespace, punctuation) → source answerBank, confidence high; otherwise the LLM drafts (source llm, confidence medium or low). `answer` and `source` are null (confidence low) when Core can't answer: "Needs you". Writes new questions to application_drafts; repeat calls return existing drafts unchanged. 409 once the attempt has ended |
 | POST | /internal/applications/:id/progress | Apply reports a step (opening \| reading \| drafting \| waitingForYou \| submitting); Core fans it out over SSE |
 | POST | /internal/applications/:id/result | Submitted / failed / handoff (login, newQuestions, unsupported) / awaitingApproval (mode A drafts ready for review). A dry run sends no result. |
 

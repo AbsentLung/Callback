@@ -1,5 +1,6 @@
 import {
-  type ApplyResult, applyResultSchema, type ApplyTarget, type ApprovedAnswers, idParamsSchema,
+  type ApplyResult, applyResultSchema, type ApplyTarget, type ApprovedAnswers, draftAnswersRequestSchema,
+  type DraftAnswersResponse, idParamsSchema,
 } from '@callback/shared';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -8,16 +9,21 @@ import {
   applicationAnswers, applications, matches, searchProfiles, users,
 } from '../../db/schema/index.js';
 import { HttpError, notFound } from '../errors.js';
+import type { LlmProvider } from '../../llm/llm.js';
+import { draftAnswers } from './draftAnswers.js';
 import { requireServiceToken } from './serviceToken.js';
 
-type Deps = { db: Db; serviceToken: string };
+type Deps = { db: Db; llm: LlmProvider; serviceToken: string };
 
 // Apply calls these as a service, so they look the attempt up by id, not by the signed-in user.
-async function loadTarget(db: Db, id: number): Promise<ApplyTarget & { matchId: number }> {
+async function loadTarget(
+  db: Db, id: number,
+): Promise<ApplyTarget & { matchId: number; userId: number; endedAt: Date | null }> {
   const [row] = await db
     .select({
       mode: applications.mode, url: applications.url, resumeKey: applications.resumeKey,
       resumeName: applications.resumeName, autopilot: users.autopilot, matchId: applications.matchId,
+      userId: users.id, endedAt: applications.endedAt,
     })
     .from(applications)
     .innerJoin(matches, eq(matches.id, applications.matchId))
@@ -60,7 +66,7 @@ async function recordResult(db: Db, id: number, matchId: number, result: ApplyRe
   });
 }
 
-export async function internalRoutes(api: FastifyInstance, { db, serviceToken }: Deps): Promise<void> {
+export async function internalRoutes(api: FastifyInstance, { db, llm, serviceToken }: Deps): Promise<void> {
   requireServiceToken(api, serviceToken);
 
   api.get('/applications/:id', async (req): Promise<ApplyTarget> => {
@@ -81,6 +87,14 @@ export async function internalRoutes(api: FastifyInstance, { db, serviceToken }:
       .where(eq(applicationAnswers.applicationId, id))
       .orderBy(asc(applicationAnswers.id));
     return { appliedAt: attempt.appliedAt?.toISOString() ?? null, answers };
+  });
+
+  api.post('/applications/:id/draft-answers', async (req): Promise<DraftAnswersResponse> => {
+    const { id } = idParamsSchema.parse(req.params);
+    const { questions } = draftAnswersRequestSchema.parse(req.body);
+    const target = await loadTarget(db, id);
+    if (target.endedAt) throw new HttpError(409, 'This application has already ended');
+    return { answers: await draftAnswers(db, llm, target.userId, id, questions) };
   });
 
   api.post('/applications/:id/result', async (req, reply) => {
