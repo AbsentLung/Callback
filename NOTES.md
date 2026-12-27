@@ -52,6 +52,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Metro gets a small resolver that maps `./x.js` to `x.ts` for workspace packages; alternative: drop `.js` from shared imports; server packages keep NodeNext-style imports.
 - Jest: custom environment keeps Node's fetch (Expo replaces it with a stubbed native fetch) and fake timers leave nextTick/setImmediate/queueMicrotask real, because renderRouter enables fake timers and MSW needs those queues.
 - Tests live outside src/app: Expo Router treats every file there as a route.
+- The app's `api()` reads errors as Core's `{ error }` body (core-api errors.ts) and sends `content-type: application/json` only with a body, since Fastify 400s a JSON POST with an empty body (reviewer).
 
 ## Stubs and limitations
 - Fetch and Apply entry points are stubs that log and exit (workers come later).

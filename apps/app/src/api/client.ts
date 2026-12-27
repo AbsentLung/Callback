@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 
 // Core listens on localhost only in v1 (CORE_PORT default 4000).
 export const API_URL = 'http://127.0.0.1:4000/api/v1';
@@ -12,23 +12,32 @@ export class ApiError extends Error {
   }
 }
 
+// Core's error handler replies { error } (plus issues on a 400).
+const errorBodySchema = z.object({ error: z.string() });
+
 export async function api<T extends z.ZodType>(
   path: string,
   schema: T,
   init?: RequestInit,
 ): Promise<z.infer<T>> {
-  const res = await fetch(API_URL + path, {
-    ...init,
-    headers: { 'content-type': 'application/json', ...init?.headers },
-  });
-  if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
-  return schema.parse(res.status === 204 ? undefined : await res.json());
+  // Fastify rejects a JSON content-type with an empty body, so only send it with one.
+  const headers = init?.body === undefined ? init?.headers : { 'content-type': 'application/json', ...init.headers };
+  const res = await fetch(API_URL + path, { ...init, headers });
+  const body = await readJson(res);
+  if (!res.ok) {
+    const parsed = errorBodySchema.safeParse(body);
+    throw new ApiError(res.status, parsed.success ? parsed.data.error : `Request failed (${res.status})`);
+  }
+  return schema.parse(body);
 }
 
-async function errorMessage(res: Response): Promise<string> {
-  const body: unknown = await res.json().catch(() => null);
-  if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string') {
-    return body.message;
+// 202/204 replies (e.g. Refresh) may have no body at all.
+async function readJson(res: Response): Promise<unknown> {
+  const text = await res.text();
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
   }
-  return `Request failed (${res.status})`;
 }
