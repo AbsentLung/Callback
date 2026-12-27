@@ -15,6 +15,7 @@ import { http, HttpResponse } from 'msw/http';
 import { API_URL } from '../api/client';
 import { application, db, draftsFor, type MockApplication, type MockDraft } from './db';
 import { pushStep } from './progress';
+import { searchProfileHandlers } from './searchProfileHandlers';
 
 function toMatch({ searchProfileId: _p, summary: _s, ...m }: (typeof db.matches)[number]): Match {
   return m;
@@ -141,9 +142,7 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  http.get(`${API_URL}/search-profiles`, () =>
-    HttpResponse.json({ items: db.searchProfiles, nextCursor: null }),
-  ),
+  ...searchProfileHandlers,
 
   http.post(`${API_URL}/search-profiles/:id/refresh`, () => new HttpResponse(null, { status: 202 })),
 

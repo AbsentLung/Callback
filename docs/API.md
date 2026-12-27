@@ -29,13 +29,16 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 ## Search profiles
 | Method | Path | What it does |
 |---|---|---|
-| GET / POST | /search-profiles | List / create (queues a fetch for the new profile) |
+| GET / POST | /search-profiles | List (an array; each item carries `locations` in the detail's shape) / create (queues a fetch for the new profile) |
 | GET / PATCH / DELETE | /search-profiles/:id | Read (with children) / edit (saving queues a rescore; Fetch re-ranks) / delete (409 if it has applications) |
+| PUT | /search-profiles/:id | Save: replaces the whole profile (fields, `jobTitles`, `locationIds`, `exclusions` as ids) in one transaction and queues one rescore; returns the detail |
 | PUT | /search-profiles/:id/job-titles | Replace sp_job_titles |
 | PUT | /search-profiles/:id/locations | Replace sp_locations (locationIds) |
 | PUT | /search-profiles/:id/exclusions | Replace all sp_exc_* lists in one call: keywords, companyIds, skillIds, marketIds, companySizeIds, sourceIds |
-| POST | /search-profiles/:id/exclusions/parse | Plain-English dealbreakers → LLM → proposed exclusions (not saved; client confirms with PUT) |
+| POST | /search-profiles/:id/exclusions/parse | Plain-English dealbreakers → LLM → proposed exclusions in the detail's named shape (not saved; the client saves with PUT) |
 | POST | /search-profiles/:id/refresh | Queue a fetch now (pg-boss) |
+
+Search profile detail (GET /search-profiles/:id, and the body POST and PUT return): the profile fields plus `jobTitles`, `locations`, and `exclusions` as { keywords, companies, skills, markets, companySizes, sources }. Keywords are strings; the rest are lists of { id, name } (company sizes use their label). Writes still take ids.
 
 ## Picklists (read-only)
 | Method | Path | What it does |
@@ -56,14 +59,14 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 ## Applications
 | Method | Path | What it does |
 |---|---|---|
-| POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C) |
+| POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C, default users.defaultMode) → 201 `{ id }`. 409 if: no resume, job closed, an attempt at that company is running, or the company cap is reached (submitted attempts only) |
 | GET | /applications?tab=needsYou\|applied&q=&cursor= | List: title, company, mode, handoff, appliedAt, location, salaryMin/Max, unansweredDrafts. `needsYou` = not yet submitted (appliedAt null) and not dismissed; `applied` (default) = submitted, newest first. `q` matches title or company name, case-insensitive. Response has `counts` { needsYou, applied } across all tabs, ignoring `q` |
 | GET | /applications/:id | Detail: job as applied, answers sent, `resumeName` (original filename), `capUsed` (submitted applications to the same company, by companyId through match → job, within the user's cap window). While `appliedAt` is null it also returns `drafts` from application_drafts: { id, question, answer (null = needs you), source (answerBank \| llm \| null), confidence (high \| medium \| low \| null), saveToBank } |
 | GET | /applications/:id/events | SSE: live progress from Apply. Each event is { step, message, at }; `step` is one of opening, reading, drafting, waitingForYou, submitting |
 | PUT | /applications/:id/cover-letter | Upload a cover letter for this application (multipart), sets coverLetterKey |
 | PATCH | /applications/:id/drafts/:draftId | Save for later: { answer?, saveToBank? } updates one application_drafts row (a blank answer is stored as null, i.e. needs you); returns the updated draft. 409 once appliedAt is set |
 | POST | /applications/:id/approve | Review mode: approve drafted answers (each with saveToBank), let Apply submit |
-| POST | /applications/:id/cancel | Stop a queued or running apply |
+| POST | /applications/:id/cancel | Stop a queued or running apply: sets cancelledAt and endedAt, cancels the pg-boss job → 204; 409 if it already ended |
 | POST | /applications/:id/retry | Needs you → Resume: re-sends apply with the same applicationId in its mode. Re-checks the company cap (409 if at cap) and 409 if an attempt is already running. 202 with the list item |
 | POST | /applications/:id/dismiss | Sets dismissedAt, so it leaves Needs you; a running attempt is cancelled first. 204 |
 | GET | /applications/:id/resume | Download the resume that was sent |
@@ -82,7 +85,7 @@ Every /internal/* request carries `Authorization: Bearer <CORE_SERVICE_TOKEN>`. 
 |---|---|---|
 | GET | /internal/applications/:id | `{ mode, url, resumeKey, resumeName, autopilot }` (`applyTargetSchema`): what the Apply worker needs to start; `resumeName` is the uploaded file name (null if unknown), `autopilot` the user's setting |
 | GET | /internal/applications/:id/answers | `{ appliedAt, answers: [{ question, answer }] }` from application_answers (Core writes them on approve). Mode A: answers present and appliedAt null → approved pass; no answers → review pass |
-| POST | /internal/applications/:id/draft-answers | Form questions (with options for select/radio) in → drafted answers out (answer bank first, then LLM) |
+| POST | /internal/applications/:id/draft-answers | Form questions (with options for select/radio) in → one draft per question, in order. A saved answer is reused word for word only on an exact match (ignoring case, whitespace, punctuation) → source answerBank, confidence high; otherwise the LLM drafts (source llm, confidence medium or low). `answer` and `source` are null (confidence low) when Core can't answer: "Needs you". Writes new questions to application_drafts; repeat calls return existing drafts unchanged. 409 once the attempt has ended |
 | POST | /internal/applications/:id/progress | Apply reports a step (opening \| reading \| drafting \| waitingForYou \| submitting); Core fans it out over SSE |
 | POST | /internal/applications/:id/result | Submitted / failed / handoff (login, newQuestions, unsupported) / awaitingApproval (mode A drafts ready for review). A dry run sends no result. |
 

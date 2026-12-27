@@ -49,3 +49,4 @@ export const applyStepSchema = z.enum(applySteps);
 export type ApplyMode = z.infer<typeof applyModeSchema>;
 export type Handoff = z.infer<typeof handoffSchema>;
 export type Autopilot = z.infer<typeof autopilotSchema>;
+export type ApplyStep = z.infer<typeof applyStepSchema>;

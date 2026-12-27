@@ -1,10 +1,9 @@
-import { matchDetailSchema, matchesPageSchema, matchSchema, type PatchMatch } from '@callback/shared';
+import { matchDetailSchema, matchesPageSchema, matchSchema, searchProfileListItemSchema, type PatchMatch } from '@callback/shared';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api } from './client';
 import {
   applyResponseSchema,
-  searchProfilesPageSchema,
   type ApplyMode,
   type MatchState,
 } from './schemas';
@@ -12,7 +11,7 @@ import {
 export function useSearchProfiles() {
   return useQuery({
     queryKey: ['searchProfiles'],
-    queryFn: () => api('/search-profiles', searchProfilesPageSchema),
+    queryFn: () => api('/search-profiles', z.array(searchProfileListItemSchema)),
   });
 }
 

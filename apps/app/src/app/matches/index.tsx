@@ -20,7 +20,7 @@ const twoPaneMinWidth = 900;
 
 export default function MatchesScreen() {
   const wide = useWindowDimensions().width >= twoPaneMinWidth;
-  const profiles = useSearchProfiles().data?.items ?? [];
+  const profiles = useSearchProfiles().data ?? [];
   const [chosenProfileId, setProfileId] = useState<number>();
   const profile = profiles.find((p) => p.id === chosenProfileId) ?? profiles[0];
   const [state, setState] = useState<MatchState>('new');

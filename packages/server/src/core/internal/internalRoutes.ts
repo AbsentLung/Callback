@@ -1,0 +1,107 @@
+import {
+  type ApplyResult, applyResultSchema, type ApplyTarget, type ApprovedAnswers, draftAnswersRequestSchema,
+  type DraftAnswersResponse, idParamsSchema,
+} from '@callback/shared';
+import { and, asc, eq, isNull } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import type { Db } from '../../db/client.js';
+import {
+  applicationAnswers, applications, matches, searchProfiles, users,
+} from '../../db/schema/index.js';
+import { HttpError, notFound } from '../errors.js';
+import type { LlmProvider } from '../../llm/llm.js';
+import { draftAnswers } from './draftAnswers.js';
+import { requireServiceToken } from './serviceToken.js';
+
+type Deps = { db: Db; llm: LlmProvider; serviceToken: string };
+
+// Apply calls these as a service, so they look the attempt up by id, not by the signed-in user.
+async function loadTarget(
+  db: Db, id: number,
+): Promise<ApplyTarget & { matchId: number; userId: number; endedAt: Date | null }> {
+  const [row] = await db
+    .select({
+      mode: applications.mode, url: applications.url, resumeKey: applications.resumeKey,
+      resumeName: applications.resumeName, autopilot: users.autopilot, matchId: applications.matchId,
+      userId: users.id, endedAt: applications.endedAt,
+    })
+    .from(applications)
+    .innerJoin(matches, eq(matches.id, applications.matchId))
+    .innerJoin(searchProfiles, eq(searchProfiles.id, matches.searchProfileId))
+    .innerJoin(users, eq(users.id, searchProfiles.userId))
+    .where(eq(applications.id, id));
+  if (!row) throw notFound('Application');
+  return row;
+}
+
+function resultFields(result: ApplyResult, now: Date) {
+  switch (result.outcome) {
+    case 'submitted':
+      return { appliedAt: new Date(result.appliedAt), endedAt: now };
+    case 'failed':
+      return { error: result.error, endedAt: now };
+    case 'handoff':
+      return { handoff: result.handoff, endedAt: now };
+    case 'awaitingApproval':
+      return null;
+  }
+}
+
+async function recordResult(db: Db, id: number, matchId: number, result: ApplyResult) {
+  const fields = resultFields(result, new Date());
+  await db.transaction(async (tx) => {
+    const [attempt] = await tx
+      .select({ endedAt: applications.endedAt })
+      .from(applications)
+      .where(eq(applications.id, id))
+      .for('update');
+    // A cancel may have ended it while Apply was still working.
+    if (attempt!.endedAt) throw new HttpError(409, 'This application has already ended');
+    // Waiting for review keeps the attempt running, so the company stays blocked meanwhile.
+    if (!fields) return;
+    await tx.update(applications).set(fields).where(and(eq(applications.id, id), isNull(applications.endedAt)));
+    if (result.outcome === 'submitted') {
+      await tx.update(matches).set({ state: 'applied' }).where(eq(matches.id, matchId));
+    }
+  });
+}
+
+export async function internalRoutes(api: FastifyInstance, { db, llm, serviceToken }: Deps): Promise<void> {
+  requireServiceToken(api, serviceToken);
+
+  api.get('/applications/:id', async (req): Promise<ApplyTarget> => {
+    const t = await loadTarget(db, idParamsSchema.parse(req.params).id);
+    return { mode: t.mode, url: t.url, resumeKey: t.resumeKey, resumeName: t.resumeName, autopilot: t.autopilot };
+  });
+
+  api.get('/applications/:id/answers', async (req): Promise<ApprovedAnswers> => {
+    const { id } = idParamsSchema.parse(req.params);
+    const [attempt] = await db
+      .select({ appliedAt: applications.appliedAt })
+      .from(applications)
+      .where(eq(applications.id, id));
+    if (!attempt) throw notFound('Application');
+    const answers = await db
+      .select({ question: applicationAnswers.question, answer: applicationAnswers.answer })
+      .from(applicationAnswers)
+      .where(eq(applicationAnswers.applicationId, id))
+      .orderBy(asc(applicationAnswers.id));
+    return { appliedAt: attempt.appliedAt?.toISOString() ?? null, answers };
+  });
+
+  api.post('/applications/:id/draft-answers', async (req): Promise<DraftAnswersResponse> => {
+    const { id } = idParamsSchema.parse(req.params);
+    const { questions } = draftAnswersRequestSchema.parse(req.body);
+    const target = await loadTarget(db, id);
+    if (target.endedAt) throw new HttpError(409, 'This application has already ended');
+    return { answers: await draftAnswers(db, llm, target.userId, id, questions) };
+  });
+
+  api.post('/applications/:id/result', async (req, reply) => {
+    const { id } = idParamsSchema.parse(req.params);
+    const result = applyResultSchema.parse(req.body);
+    const { matchId } = await loadTarget(db, id);
+    await recordResult(db, id, matchId, result);
+    return reply.status(204).send();
+  });
+}

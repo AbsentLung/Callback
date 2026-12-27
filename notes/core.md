@@ -15,6 +15,24 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Each list in the model's reply is checked on its own (non-strings, empties and >100-char entries dropped); only a non-JSON or non-object reply is a 502, like resume parse.
 - Answer search ranks by pg_trgm `word_similarity(q, question)` ≥ 0.3, plus literal substring hits, closest first, max 50; no `q` lists newest first; alternative: plain `%` similarity; that scores a short query against a long question too low.
 - POST /answers saves with `approved: true` (API.md: "Save an approved answer"); one answer per question per user, compared case-insensitively, so a second copy is a 409; alternative: upsert; confirmed by Joey. Approve with saveToBank updates the existing answer instead (Joey).
+- /internal/* is registered only when CORE_SERVICE_TOKEN is set (else 404, per API.md); an onRequest hook compares SHA-256 digests of the bearer token with `timingSafeEqual`, so length isn't leaked; 401 otherwise.
+- Internal routes look attempts up by id, not by the auth-stub user: Apply is a service acting for the attempt's owner.
+- Result handling (only while endedAt is null, else 409, row locked FOR UPDATE): submitted → appliedAt + endedAt and match.state = applied; failed → error + endedAt; handoff → handoff + endedAt; awaitingApproval → no change, so the attempt stays running and the company stays blocked during review.
+- POST /matches/:id/apply returns 201 `{ id }` (no shape in shared yet); mode falls back to users.defaultMode; needs a resume (409) and an open job (409 if closedAt is set).
+- Company cap check runs in a transaction holding `pg_advisory_xact_lock(userId)`, so two quick applies can't both pass; a running attempt (endedAt null) at the same company is a 409, and only submitted attempts (appliedAt within companyCapDays) count toward companyCapMax.
+- If queueing the apply fails, the attempt is ended with `error` set, so it doesn't look running and block the company.
+- `applications.location` snapshots one place name (the job's first location by name), not a joined list, per the no-lists rule; alternative: an application_locations child table; the job row keeps the full set.
+- POST /applications/:id/cancel sets cancelledAt = endedAt = now (only if still running), then `queue.cancel('apply', { applicationId })` per Apply's #34; 204, or 409 if it already ended.
+- POST /answers saves with `approved: true` (API.md: "Save an approved answer"); one answer per question per user, compared case-insensitively, so a second copy is a 409; alternative: upsert; assumption, not confirmed by Joey.
+- `application_drafts` (app-ui #25 shape): answer/source/confidence nullable, saveToBank default false, indexed by applicationId, cascades with its application; no uniqueness on question yet (decided with draft-answers).
+- Applications list: Needs you = appliedAt null and not dismissed, newest id first; Applied = submitted, newest appliedAt first. Cursor and sort use appliedAt rounded to milliseconds, since JS dates can't hold Postgres microseconds; `q` is a literal ILIKE on title or company; counts ignore `q`.
+- `capUsed` on detail counts the user's submitted applications to the same companyId (match → job) with appliedAt inside companyCapDays, the same rule the apply cap check uses.
+- draft-answers (Joey): verbatim reuse of an approved user_answers row only on an exact match after `normalizeQuestion` (lowercase, no punctuation, single spaces), and for select/radio only if it equals an option; similar saved Q&As (word_similarity ≥ 0.3, top 3) go to the LLM as examples, never reused as-is; sets user_answers.firstUsedAt on first reuse.
+- draft-answers sends every new question to the LLM in one call (Apply allows 180 s per request), with work history and skills only; salary and EEO answers are never sent; the LLM may only say medium or low confidence (high is for the bank).
+- Repeat draft-answers calls insert new questions only and return existing drafts unchanged (Joey); a question repeated within one request is drafted once.
+- Unanswerable (model down, unreadable reply, no answer, or not one of the options) = answer null, source null, confidence low, stored as Needs you (Joey); `draftAnswersResponseSchema` answer and source are now nullable.
+- saveToBank defaults true for llm drafts, false for answerBank ones (Joey).
+- To keep the nullable answer compiling, Apply's modeC.ts and screens.ts now skip null drafts (never filled); the Apply session owns the real handling (C → newQuestions handoff, B → wait for the user).
 - Matches list order: listed salary first (salaryMin or salaryMax set, Q24), then score desc, then id desc; keyset cursor (base64url JSON of that key); the cursor score is cast to `real` so float rounding can't skip or repeat rows; alternative: offset paging; stable under inserts.
 - No `state` on GET matches means all states; `counts` always covers the whole profile.
 - PATCH /matches/:id can't change the state of an applied match (409) but can still vote; not-interested skips that jobId in all the user's profiles except applied matches; returns 204.
@@ -25,4 +43,6 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - docs/diagrams/2-data-model.png is not re-rendered (same tooling gap as in NOTES.md); d2.mjs is current.
 - Exclusions parse is tested with a fake LLM only; prompt quality with qwen3:4b is unverified.
 - Answer search doesn't use the GIN trigram index (word_similarity with a custom threshold isn't indexable); fine at one user's scale.
+- awaitingApproval stores nothing yet; drafts land with application_drafts (app-ui #25). No SSE fan-out of results yet.
+- draft-answers is tested with a fake LLM only; drafting quality and the 180 s budget with qwen3:4b are unverified.
 - The matches list doesn't hide duplicate jobs (`duplicateOf`) or closed ones; assumption: Fetch only matches canonical jobs.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  namedExclusionsSchema, putSearchProfileSchema,
   addUserSkillSchema, applicationsPageSchema, applicationsQuerySchema, applyResultSchema, approveApplicationSchema,
   applicationDraftSchema, patchApplicationDraftSchema, cursorQuerySchema, exclusionsSchema, matchesPageSchema, progressEventSchema, patchMatchSchema, patchMeSchema, userQuestionsSchema,
 } from './index.js';
@@ -57,6 +58,16 @@ describe('API schemas', () => {
     expect(applicationsQuerySchema.parse({ tab: 'needsYou', q: '  ramp ' })).toMatchObject({ tab: 'needsYou', q: 'ramp' });
     expect(applicationsQuerySchema.parse({}).q).toBeUndefined();
     expect(applicationsQuerySchema.safeParse({ q: '   ' }).success).toBe(false);
+  });
+
+  it('saves a whole search profile with exclusion ids, and shows exclusions with names', () => {
+    const fields = { name: 'Senior SWE', salaryFloor: 180_000, salaryCeiling: null, remoteOk: true, hybridOk: true, onsiteOk: true, fullTimeOk: true, partTimeOk: false, contractOk: false, internOk: false };
+    const exclusions = { keywords: ['PHP'], companyIds: [3], skillIds: [], marketIds: [1, 2], companySizeIds: [4], sourceIds: [] };
+    expect(putSearchProfileSchema.safeParse({ ...fields, jobTitles: ['Staff Backend Engineer'], locationIds: [7], exclusions }).success).toBe(true);
+    expect(putSearchProfileSchema.safeParse({ ...fields, jobTitles: [], locationIds: [] }).success).toBe(false);
+    const shown = { keywords: ['PHP'], companies: [{ id: 3, name: 'Meta' }], skills: [], markets: [{ id: 1, name: 'Crypto' }], companySizes: [{ id: 4, name: 'Enterprise (1,001+)' }], sources: [] };
+    expect(namedExclusionsSchema.safeParse(shown).success).toBe(true);
+    expect(namedExclusionsSchema.safeParse({ ...shown, companies: [3] }).success).toBe(false);
   });
 
   it('patches a draft with answer, saveToBank or both, but not neither', () => {
