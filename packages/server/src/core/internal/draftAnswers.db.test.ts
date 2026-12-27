@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  applicationDrafts, applications, companies, jobs, matches, searchProfiles, sources, userAnswers,
-  userQuestions, userWorkHistory,
+  applicationDrafts, applications, companies, jobs, locations, matches, searchProfiles, sources, userAnswers,
+  userQuestions, users, userWorkHistory,
 } from '../../db/schema/index.js';
 import type { LlmRequest } from '../../llm/llm.js';
 import { normalizeQuestion } from '../answers/normalize.js';
@@ -198,5 +198,28 @@ describe('POST /internal/applications/:id/draft-answers', () => {
     llmSays([{ index: 0, answer: 'A lock ordering bug in our job queue.', confidence: 'medium' }]);
     const res = await draft([{ question: 'Describe a race condition you fixed' }]);
     expect(res.json().answers[0].source).toBe('llm');
+  });
+
+  it('fills contact details from the user, never the model; unset ones are Needs you', async () => {
+    const [brooklyn] = await t.db.select().from(locations).where(eq(locations.name, 'Brooklyn'));
+    await t.db.update(users).set({
+      fullName: 'Sam Rivera', phone: '555-0100', linkedinUrl: 'https://linkedin.com/in/sam', homeLocationId: brooklyn!.id,
+      githubUrl: null,
+    }).where(eq(users.id, t.userId));
+    const res = await draft([
+      { question: 'First name' }, { question: 'Last name' }, { question: 'Email' }, { question: 'Phone' },
+      { question: 'LinkedIn Profile' }, { question: 'GitHub URL' }, { question: 'Location (City)' },
+    ]);
+    const [u] = await t.db.select().from(users).where(eq(users.id, t.userId));
+    expect(res.json().answers.map((a: { answer: string | null }) => a.answer)).toEqual([
+      'Sam', 'Rivera', u!.email, '555-0100', 'https://linkedin.com/in/sam', null, 'Brooklyn, New York',
+    ]);
+    expect(res.json().answers[0]).toMatchObject({ source: 'answerBank', confidence: 'high' });
+    expect(llm.requests).toHaveLength(0);
+  });
+
+  it('uses an exact saved answer for an unset contact field', async () => {
+    await bank('GitHub URL', 'https://github.com/sam');
+    expect((await draft([{ question: 'GitHub URL' }])).json().answers[0].answer).toBe('https://github.com/sam');
   });
 });
