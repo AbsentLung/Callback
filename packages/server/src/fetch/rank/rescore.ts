@@ -1,6 +1,6 @@
-import { and, eq, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, notExists, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
-import { jobs, matches, searchProfiles } from '../../db/schema/index.js';
+import { applications, jobs, matches, searchProfiles } from '../../db/schema/index.js';
 import type { Tx } from '../save/saveJobs.js';
 import { loadScoringInput } from './loadContext.js';
 import { scoreJob } from './score.js';
@@ -36,8 +36,9 @@ async function upsertScores(tx: Tx, searchProfileId: number, scores: { jobId: nu
   return created;
 }
 
-// Untouched matches (still new, no vote) whose open job no longer passes: a dealbreaker,
-// a job that became a duplicate, or a company that left the watch list. Closed jobs keep theirs.
+// Untouched matches (still new, no vote, never picked, no application) whose open job no longer
+// passes: a dealbreaker, a job that became a duplicate, or a company that left the watch list.
+// Closed jobs keep theirs. Applications reference matches with RESTRICT, so those must stay.
 async function removeStale(tx: Tx, searchProfileId: number, keepJobIds: number[]) {
   const openJobs = tx.select({ id: jobs.id }).from(jobs).where(isNull(jobs.closedAt));
   const removed = await tx
@@ -46,6 +47,8 @@ async function removeStale(tx: Tx, searchProfileId: number, keepJobIds: number[]
       eq(matches.searchProfileId, searchProfileId),
       eq(matches.state, 'new'),
       isNull(matches.vote),
+      isNull(matches.pickedAt),
+      notExists(tx.select({ one: sql`1` }).from(applications).where(eq(applications.matchId, matches.id))),
       inArray(matches.jobId, openJobs),
       keepJobIds.length ? notInArray(matches.jobId, keepJobIds) : undefined,
     ))

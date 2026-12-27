@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { resetDb } from '../../core/testApp.js';
 import { createDb } from '../../db/client.js';
 import {
-  companies, jobLocations, jobs, locations, matches, searchProfiles, skills, sources, spExcKeywords, spJobTitles,
+  applications, companies, jobLocations, jobs, locations, matches, searchProfiles, skills, sources, spExcKeywords, spJobTitles,
   spLocations, userSkills, userWatchCompanies,
 } from '../../db/schema/index.js';
 import { testDatabaseUrl } from '../../db/testDb.js';
@@ -99,6 +99,27 @@ describe('rescoreProfile', () => {
     await db.insert(spExcKeywords).values({ searchProfileId: ids.p1, keyword: 'php' });
     expect((await rescoreProfile(db, ids.p1, now))!.removed).toBe(1);
     expect(await jobsMatched(ids.p1)).toEqual(['fit', 'fresh', 'phpVoted']);
+  });
+
+  it('keeps excluded matches that were picked or have an application, instead of failing the rescore', async () => {
+    await addJob('kotlin', { summary: 'Kotlin.' });
+    await addJob('kotlinApplied', { summary: 'Kotlin.' });
+    await addJob('kotlinPicked', { summary: 'Kotlin.' });
+    await rescoreProfile(db, ids.p1, now);
+    const applied = (await matchFor(ids.p1, 'kotlinApplied'))!;
+    // An attempt that hasn't been submitted yet: the match is still `new`.
+    await db.insert(applications).values({
+      matchId: applied.id, mode: 'A', resumeKey: 'resumes/1/r.pdf', title: 'Senior Software Engineer',
+      companyName: 'Acme', url: 'https://x.example/kotlinApplied', workSetup: 'hybrid',
+    });
+    await db.update(matches).set({ pickedAt: now }).where(eq(matches.id, (await matchFor(ids.p1, 'kotlinPicked'))!.id));
+
+    await db.insert(spExcKeywords).values({ searchProfileId: ids.p1, keyword: 'kotlin' });
+    expect((await rescoreProfile(db, ids.p1, now))!.removed).toBe(1);
+    const left = await jobsMatched(ids.p1);
+    expect(left).toContain('kotlinApplied');
+    expect(left).toContain('kotlinPicked');
+    expect(left).not.toContain('kotlin');
   });
 
   it('returns null for a profile that no longer exists', async () => {
