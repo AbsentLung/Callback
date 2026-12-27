@@ -15,7 +15,7 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 ## Profile (about you)
 | Method | Path | What it does |
 |---|---|---|
-| GET / PUT | /me/questions | user_questions (encrypted at rest) |
+| GET / PUT | /me/questions | user_questions (plain in v1, field encryption in v3) |
 | PUT | /me/resume | Upload resume (multipart) → Blob Storage, sets resumeKey |
 | GET | /me/resume | Download resume |
 | POST | /me/resume/parse | LLM reads the uploaded resume and returns proposed Basics, skills, experience, education for the user to confirm |
