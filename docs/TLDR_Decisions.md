@@ -47,7 +47,7 @@ Already decided:
 - ✅ Q40: Autopilot setting: only previously answered questions, or also confident answers.
 - ✅ Q41: Application record in Postgres with job snapshot + answers; screenshots on disk.
 - ✅ Q45: No login in v1 (localhost only); accounts in v3.
-- ✅ Q46: Sensitive data encrypted at rest, never logged, LLM only when needed.
+- ✅ Q46: Sensitive data encrypted at rest, never logged, LLM only when needed. (v1: FileVault only; field-level encryption in v3.)
 - ✅ Q47: Unit tests + recorded source fixtures + local fake ATS site.
 - ✅ Q48: Dry run on by default (stops before Submit).
 - ✅ Q49: Protected main, branch + small PR per item, CI required.
@@ -313,6 +313,7 @@ Already decided:
 - **Recommend:** Keep resume, EEO answers and any stored site logins encrypted at rest with a local key, never sent to any LLM unless needed for that answer, and never logged. Ollama keeps it all on your machine, which is a nice side benefit.
 - Alternatives: (B) Plain storage for v1.
 - Decision: **A.** Resume, EEO answers and any stored site logins encrypted at rest with a key kept on the Mac; never logged; sent to the LLM only when a specific answer needs them. (2026-12-19)
+- 🔁 **Changed 2026-12-23:** for v1, `user_questions` stays as plain typed columns and relies on FileVault for encryption at rest. Field-level encryption comes in v3, when other users arrive. Never logged and LLM-only-when-needed still apply.
 
 ## K. Engineering process
 
