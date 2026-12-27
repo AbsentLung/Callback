@@ -52,10 +52,21 @@ export const approveApplicationSchema = z.object({
   ),
 });
 
+// GET /internal/applications/:id/answers: what the user approved in review, from application_answers.
+export const approvedAnswersResponseSchema = z.object({
+  appliedAt: timestampSchema.nullable(),
+  answers: z.array(z.object({ question: z.string(), answer: z.string() })),
+});
+export type ApprovedAnswers = z.infer<typeof approvedAnswersResponseSchema>;
+
 export const confidenceSchema = z.enum(['high', 'medium', 'low']);
 
 export const draftAnswersRequestSchema = z.object({
-  questions: z.array(z.object({ question: z.string().trim().min(1).max(2000) })).min(1).max(100),
+  questions: z.array(z.object({
+    question: z.string().trim().min(1).max(2000),
+    // A select or radio question: the draft must be one of these.
+    options: z.array(z.string().max(500)).max(200).optional(),
+  })).min(1).max(100),
 });
 export const draftAnswersResponseSchema = z.object({
   answers: z.array(
@@ -81,5 +92,7 @@ export const applyResultSchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('submitted'), appliedAt: timestampSchema }),
   z.object({ outcome: z.literal('failed'), error: z.string().max(2000) }),
   z.object({ outcome: z.literal('handoff'), handoff: handoffSchema }),
+  // Mode A: drafts are recorded and the user reviews them in the app.
+  z.object({ outcome: z.literal('awaitingApproval') }),
 ]);
 export type ApplyResult = z.infer<typeof applyResultSchema>;
