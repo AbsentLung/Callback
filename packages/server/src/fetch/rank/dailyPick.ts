@@ -1,0 +1,78 @@
+import { and, eq, gt, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import type { Db } from '../../db/client.js';
+import { jobs, matches, searchProfiles } from '../../db/schema/index.js';
+
+export type DailyPickResult = { users: number; picked: number };
+
+type Candidate = { matchId: number; jobId: number; userId: number; score: number; hasSalary: boolean };
+
+// A retry or a manual run the same morning shouldn't hand out a second batch.
+const sameRunWindowMs = 12 * 3_600_000;
+
+// New, never-picked matches on open primary jobs that the user hasn't acted on anywhere.
+async function candidates(db: Db): Promise<Candidate[]> {
+  const other = alias(matches, 'other');
+  const otherProfile = alias(searchProfiles, 'otherProfile');
+  const touchedElsewhere = db
+    .select({ one: sql`1` })
+    .from(other)
+    .innerJoin(otherProfile, eq(otherProfile.id, other.searchProfileId))
+    .where(and(
+      eq(other.jobId, matches.jobId),
+      eq(otherProfile.userId, searchProfiles.userId),
+      or(isNotNull(other.pickedAt), ne(other.state, 'new')),
+    ));
+  return db
+    .select({
+      matchId: matches.id, jobId: matches.jobId, userId: searchProfiles.userId, score: matches.score,
+      hasSalary: sql<boolean>`(${jobs.salaryMin} is not null or ${jobs.salaryMax} is not null)`,
+    })
+    .from(matches)
+    .innerJoin(searchProfiles, eq(searchProfiles.id, matches.searchProfileId))
+    .innerJoin(jobs, eq(jobs.id, matches.jobId))
+    .where(and(
+      eq(matches.state, 'new'),
+      isNull(matches.pickedAt),
+      isNull(jobs.closedAt),
+      isNull(jobs.duplicateOf),
+      notExists(touchedElsewhere),
+    ));
+}
+
+async function recentlyPickedUsers(db: Db, since: Date): Promise<Set<number>> {
+  const rows = await db
+    .selectDistinct({ userId: searchProfiles.userId })
+    .from(matches)
+    .innerJoin(searchProfiles, eq(searchProfiles.id, matches.searchProfileId))
+    .where(gt(matches.pickedAt, since));
+  return new Set(rows.map((r) => r.userId));
+}
+
+// Per user: one best match per job, salaried jobs first (Q24), then by score.
+export function choosePicks(rows: Candidate[], perUser: number, skipUsers: Set<number>): Map<number, number[]> {
+  const bestByUserJob = new Map<string, Candidate>();
+  for (const r of rows) {
+    if (skipUsers.has(r.userId)) continue;
+    const key = `${r.userId}:${r.jobId}`;
+    const best = bestByUserJob.get(key);
+    if (!best || r.score > best.score || (r.score === best.score && r.matchId < best.matchId)) bestByUserJob.set(key, r);
+  }
+  const byUser = new Map<number, Candidate[]>();
+  for (const c of bestByUserJob.values()) byUser.set(c.userId, [...(byUser.get(c.userId) ?? []), c]);
+  const picks = new Map<number, number[]>();
+  for (const [userId, list] of byUser) {
+    list.sort((a, b) => Number(b.hasSalary) - Number(a.hasSalary) || b.score - a.score || a.matchId - b.matchId);
+    picks.set(userId, list.slice(0, perUser).map((c) => c.matchId));
+  }
+  return picks;
+}
+
+// The `dailyPick` job (5 AM in SCHEDULE_TZ): about 10 new picks per user, each job once.
+export async function dailyPick(db: Db, now = new Date(), perUser = 10): Promise<DailyPickResult> {
+  const skip = await recentlyPickedUsers(db, new Date(now.getTime() - sameRunWindowMs));
+  const picks = choosePicks(await candidates(db), perUser, skip);
+  const matchIds = [...picks.values()].flat();
+  if (matchIds.length > 0) await db.update(matches).set({ pickedAt: now }).where(inArray(matches.id, matchIds));
+  return { users: picks.size, picked: matchIds.length };
+}
