@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema, timestampSchema } from './common.js';
+import { cursorQuerySchema, idSchema, pageSchema, timestampSchema } from './common.js';
 import { applyModeSchema, autopilotSchema, handoffSchema, workSetupSchema } from './enums.js';
 
 export const applyRequestSchema = z.object({ mode: applyModeSchema.optional() });
@@ -13,6 +13,24 @@ export const applicationListItemSchema = z.object({
   appliedAt: timestampSchema.nullable(),
 });
 export type ApplicationListItem = z.infer<typeof applicationListItemSchema>;
+
+// needsYou = attempts not yet submitted (appliedAt null); applied = submitted, newest first.
+export const applicationTabs = ['needsYou', 'applied'] as const;
+export const applicationTabSchema = z.enum(applicationTabs);
+export type ApplicationTab = z.infer<typeof applicationTabSchema>;
+
+export const applicationsQuerySchema = cursorQuerySchema.extend({
+  tab: applicationTabSchema.default('applied'),
+});
+
+// Counts cover all of the user's applications, whichever tab was asked for.
+export const applicationsPageSchema = pageSchema(applicationListItemSchema).extend({
+  counts: z.object({
+    needsYou: z.number().int().nonnegative(),
+    applied: z.number().int().nonnegative(),
+  }),
+});
+export type ApplicationsPage = z.infer<typeof applicationsPageSchema>;
 
 export const applicationDetailSchema = applicationListItemSchema.extend({
   matchId: idSchema,

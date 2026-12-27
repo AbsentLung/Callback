@@ -6,7 +6,7 @@ import {
   applyModeEnum, autopilotEnum, degreeEnum, disabilityEnum, genderEnum, planEnum, raceEnum,
   veteranEnum,
 } from './enums.js';
-import { locations, skills } from './picklists.js';
+import { companies, locations, skills } from './picklists.js';
 
 export const users = pgTable('users', {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -89,4 +89,14 @@ export const userAnswers = pgTable(
     index().on(t.userId),
     index('user_answers_question_trgm_idx').using('gin', sql`${t.question} gin_trgm_ops`),
   ],
+);
+
+// Q16: the companies a user picked by hand; their boards are what gets fetched.
+export const userWatchCompanies = pgTable(
+  'user_watch_companies',
+  {
+    userId: userId(),
+    companyId: integer().notNull().references(() => companies.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.companyId] }), index().on(t.companyId)],
 );
