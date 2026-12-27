@@ -31,4 +31,44 @@ describe('pg-boss queue', () => {
     // Cast on purpose: the type stops this at compile time, the schema at run time.
     await expect(queue.send('rescore', {} as QueuePayload<'rescore'>)).rejects.toThrow();
   });
+
+  describe('apply jobs', () => {
+    // The worker from the delivery test above would take these jobs first.
+    beforeAll(() => queue.boss.offWork('apply'));
+
+    it('never retry, may run for two hours and send heartbeats', async () => {
+      await queue.send('apply', { applicationId: 101 });
+      const [job] = await queue.boss.findJobs('apply', { data: { applicationId: 101 } });
+      expect(job).toMatchObject({ retryLimit: 0, expireInSeconds: 7200, heartbeatSeconds: 10 });
+      await queue.cancel('apply', { applicationId: 101 });
+    });
+
+    it('cancels a queued apply by its applicationId only', async () => {
+      await queue.send('apply', { applicationId: 102 });
+      await queue.send('apply', { applicationId: 103 });
+      expect(await queue.cancel('apply', { applicationId: 102 })).toBe(1);
+      const [mine] = await queue.boss.findJobs('apply', { data: { applicationId: 102 } });
+      const [other] = await queue.boss.findJobs('apply', { data: { applicationId: 103 } });
+      expect(mine?.state).toBe('cancelled');
+      expect(other?.state).toBe('created');
+      await queue.cancel('apply', { applicationId: 103 });
+      expect(await queue.cancel('apply', { applicationId: 999 })).toBe(0);
+    });
+
+    it('aborts a running apply when it is cancelled', async () => {
+      let started!: () => void;
+      const running = new Promise<void>((r) => { started = r; });
+      const aborted = new Promise<boolean>((resolve) => {
+        void queue.work('apply', async (_data, { signal }) => {
+          started();
+          await new Promise((r) => signal.addEventListener('abort', r, { once: true }));
+          resolve(signal.aborted);
+        });
+      });
+      await queue.send('apply', { applicationId: 104 });
+      await running;
+      expect(await queue.cancel('apply', { applicationId: 104 })).toBe(1);
+      expect(await aborted).toBe(true);
+    }, 30_000);
+  });
 });
