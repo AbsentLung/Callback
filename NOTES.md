@@ -34,7 +34,6 @@ Service notes live in notes/; one file per service, so parallel branches don't c
 - API responses expose `hasResume` / `hasCoverLetter`, not storage keys; alternative: return the keys; keys stay a server detail.
 - Dates are `YYYY-MM-DD` strings and timestamps ISO strings with offset in API bodies.
 - `POST /matches/:id/apply` takes an optional mode (falls back to users.defaultMode); `POST /applications/:id/approve` carries the final, possibly edited answers, each with `saveToBank`.
-- List pages carry `counts` for every tab (matches: new/saved/skipped/applied per search profile; applications: needsYou/applied), and `GET /applications` takes `?tab=needsYou|applied` (default applied), approved by Joey; alternative: a separate counts endpoint; one request fills both the list and the tab labels.
 - Draft answers carry `source` (answerBank | llm) and `confidence` (high | medium | low) per Q40.
 - Assumption: `GET /me/resume` and `/applications/:id/resume` return the file itself, so they have no Zod body; multipart uploads are validated in the route, not here.
 - Split the original PR 3 into API schemas (PR 4) and interfaces (PR 5) to stay under ~500 lines.

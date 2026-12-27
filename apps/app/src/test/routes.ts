@@ -1,0 +1,17 @@
+import ApplicationsScreen from '../app/applications';
+import ApplyScreen from '../app/apply/[id]';
+import RootLayout from '../app/_layout';
+import Index from '../app/index';
+import MatchScreen from '../app/matches/[id]';
+import MatchesScreen from '../app/matches/index';
+
+// Every real screen, plus stand-ins for routes whose screens aren't built yet.
+export const appRoutes = {
+  _layout: RootLayout,
+  index: Index,
+  'matches/index': MatchesScreen,
+  'matches/[id]': MatchScreen,
+  'apply/[id]': ApplyScreen,
+  applications: ApplicationsScreen,
+  settings: () => null,
+};

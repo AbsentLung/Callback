@@ -23,6 +23,10 @@ export const employmentTypes = ['fullTime', 'partTime', 'contract', 'intern', 'u
 export const matchStates = ['new', 'saved', 'skipped', 'applied'] as const;
 // login also covers CAPTCHAs: both mean a person has to finish this in the browser.
 export const handoffs = ['login', 'newQuestions', 'unsupported'] as const;
+export const draftSources = ['answerBank', 'llm'] as const;
+export const confidences = ['high', 'medium', 'low'] as const;
+// Apply reports these, in order, as SSE progress steps.
+export const applySteps = ['opening', 'reading', 'drafting', 'waitingForYou', 'submitting'] as const;
 
 export const planSchema = z.enum(plans);
 export const applyModeSchema = z.enum(applyModes);
@@ -38,6 +42,9 @@ export const jobLevelSchema = z.enum(jobLevels);
 export const employmentTypeSchema = z.enum(employmentTypes);
 export const matchStateSchema = z.enum(matchStates);
 export const handoffSchema = z.enum(handoffs);
+export const draftSourceSchema = z.enum(draftSources);
+export const confidenceSchema = z.enum(confidences);
+export const applyStepSchema = z.enum(applySteps);
 
 export type ApplyMode = z.infer<typeof applyModeSchema>;
 export type Handoff = z.infer<typeof handoffSchema>;
