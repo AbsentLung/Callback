@@ -1,0 +1,20 @@
+{
+  "name": "@callback/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:core": "tsx watch --env-file-if-exists=../../.env src/core/main.ts",
+    "dev:fetch": "tsx watch --env-file-if-exists=../../.env src/fetch/main.ts",
+    "dev:apply": "tsx watch --env-file-if-exists=../../.env src/apply/main.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@callback/shared": "*",
+    "fastify": "^5.12.10",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16"
+  }
+}
