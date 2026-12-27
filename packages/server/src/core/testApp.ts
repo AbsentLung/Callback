@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { createDb, type Db } from '../db/client.js';
 import { seed } from '../db/seed/seed.js';
-import { testDatabaseUrl } from '../db/testDb.js';
+import { assertTestDbName, testDatabaseUrl } from '../db/testDb.js';
 import { buildApp } from './app.js';
 import { findSeededUserId } from './authStub.js';
 
@@ -10,6 +10,8 @@ export type TestApp = { app: FastifyInstance; db: Db; userId: number; close: () 
 
 // Wipe every table and reseed, so each test starts from the same picklists and one user.
 export async function resetDb(db: Db): Promise<number> {
+  const { rows: [current] } = await db.execute<{ name: string }>(sql`SELECT current_database() AS name`);
+  assertTestDbName(current!.name);
   const { rows } = await db.execute<{ tablename: string }>(
     sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
   );

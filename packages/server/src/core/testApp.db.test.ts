@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Db } from '../db/client.js';
 import { skills, userWorkHistory } from '../db/schema/index.js';
 import { createTestApp, resetDb, type TestApp } from './testApp.js';
 
@@ -20,5 +21,10 @@ describe('test app', () => {
     expect(await t.db.select().from(userWorkHistory)).toEqual([]);
     expect(await t.db.select().from(skills).where(eq(skills.name, 'Test-only skill'))).toEqual([]);
     expect((await t.db.select().from(skills)).length).toBeGreaterThan(0);
+  });
+
+  it('refuses to wipe a database whose name does not end in _test', async () => {
+    const devLike = { execute: async () => ({ rows: [{ name: 'callback' }] }) } as unknown as Db;
+    await expect(resetDb(devLike)).rejects.toThrow(/Refusing/);
   });
 });

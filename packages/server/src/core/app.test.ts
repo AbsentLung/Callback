@@ -19,6 +19,10 @@ describe('Core app', () => {
   app.get('/boom', async () => {
     throw new Error('SELECT secret FROM users');
   });
+  app.get('/duplicate', async () => {
+    const pgError = Object.assign(new Error('duplicate key value'), { code: '23505' });
+    throw new Error('Failed query: update "users"', { cause: pgError });
+  });
   app.post('/validate', async (request) => z.object({ n: z.number() }).parse(request.body));
 
   beforeAll(() => app.ready());
@@ -52,6 +56,12 @@ describe('Core app', () => {
     const res = await app.inject({ method: 'GET', url: '/boom' });
     expect(res.statusCode).toBe(500);
     expect(res.json()).toEqual({ error: 'Internal error' });
+  });
+
+  it('maps a Postgres unique violation to 409 without the SQL', async () => {
+    const res = await app.inject({ method: 'GET', url: '/duplicate' });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({ error: 'Already exists' });
   });
 
   it('keeps Fastify 4xx errors such as a bad JSON body', async () => {
