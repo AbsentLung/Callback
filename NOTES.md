@@ -58,6 +58,11 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - The (companyId, titleKey) index replaces the plain (companyId) index; alternative: keep both; the composite serves companyId lookups too.
 - `company_boards` PK is (sourceId, boardToken) with an index on companyId; it's global, not per user, because a board is a fact about the company. `user_watch_companies` (userId, companyId) is the per-user part (Q16) and cascades when the user goes.
 - vitest.config.ts loads .env with process.loadEnvFile when the file exists (Joey's fix), so TEST_DATABASE_URL comes from .env; variables already set in the shell still win.
+- Fetch run: companies = those on any watch list (or the profile owner's, for a profile refresh) that have at least one board; fetched one at a time, then a `rescore` is queued per search profile of the users in scope; alternative: score inline after saving; keeps the ranker one worker for both paths (fetch and profile save).
+- A source counts as fetched completely only if every board answered and no posting failed validation; a skipped invalid posting would otherwise look closed.
+- Source exclusions (sp_exc_sources) are applied when scoring, not when fetching, because they're per profile and boards are per company; alternative: skip a source nobody's profiles allow; saves requests, but is more joins for little gain with a hand-picked watch list.
+- Worker logs are JSON lines on stdout (`service`, `event`, fields), via a tiny `jsonLog`; alternative: pino; no new dependency, and the Activity screen can read them later.
+- One company's save error is logged and the run moves on to the next company.
 - saveJobs works per (company, source) in one transaction: upsert on (sourceId, externalId) refreshing every source field, replace job_locations, then close open jobs not seen this fetch; a job seen again is reopened (closedAt = null). Callers pass all of a company's boards on that source together, with `complete: false` if any failed so nothing is closed by mistake; an empty result also closes nothing (review: a glitchy empty 200 would otherwise close every job at the company); alternative: per board; jobs carry no board token, so closing per board isn't possible.
 - firstSeen = first fetch, lastSeen = latest fetch, postedAt = source's date; upserts go in chunks of 500 rows (Postgres' 65,535-parameter cap).
 - Dedupe (Q20): open jobs of one company with the same titleKey sharing a location id are one group; primary = career-page source (Greenhouse, Lever, Ashby) first, then earliest firstSeen, then lowest id; only copies on another source get duplicateOf. Recomputed for touched titles after every save, so a copy is freed when its primary closes; alternative: link same-board twins too; on the recorded boards those were separate roles ("(Evening Shift)", a fixed-term contract, different salaries).
@@ -84,12 +89,11 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Resume parse (POST /me/resume/parse) is split into its own PR because it needs a PDF/DOCX text-extraction library, not yet approved.
 
 ## Stubs and limitations
-- Fetch and Apply entry points are stubs that log and exit (workers come later).
+- The Apply entry point is still a stub; the Fetch entry point runs the `fetch` worker (rescore and dailyPick workers come with the ranker).
 - docker-compose runs Postgres only; the three services get added once they do real work (CLAUDE.md says compose runs all of them).
 - docs/diagrams/2-data-model.png is not re-rendered: render.mjs needs puppeteer, Excalidraw fonts and a Linux Chrome path not set up here. d2.mjs is current.
 - Field-level encryption of `user_questions` is deferred to v3; v1 relies on FileVault (Joey, 2026-12-23).
 - The Ollama provider is tested only against a mocked fetch; no Ollama server was running when it was written.
-- Fetch and Apply entry points don't start pg-boss workers yet; only the queue setup exists.
 - PATCH /matches: the vote "reason" is dropped; votes are just +1 / -1 (reviewer decision).
 - No separate `plans` table yet; `users.plan` enum only (daily caps by plan come with v3).
 - No app tests yet; Vitest covers packages/* only.
@@ -106,3 +110,4 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - titleKey drops parentheticals, so a cross-source copy titled "Market Manager (Fixed-Term)" would merge with a permanent "Market Manager" in the same city.
 - The career-page source list is hardcoded in dedupe.ts; it moves to a column on `sources` if aggregators need ranking too.
 - A board that really does drop to zero jobs never closes them; they stay open until the board lists something again (closing them would need, say, two empty fetches in a row).
+- Sources without a fetcher yet (HiringCafe, LinkedIn, Indeed, HN, Remotive) are logged as skipped when a company has a board on them.
