@@ -1,6 +1,7 @@
 import { loadConfig } from '../config.js';
 import { createDb } from '../db/client.js';
 import { createPgBossQueue } from '../queue/pgBossQueue.js';
+import { dailyPick } from './rank/dailyPick.js';
 import { rescoreProfile } from './rank/rescore.js';
 import { jsonLog } from './run/log.js';
 import { runFetch } from './run/runFetch.js';
@@ -16,7 +17,8 @@ await queue.work('rescore', async ({ searchProfileId }) => {
   const result = await rescoreProfile(db, searchProfileId);
   jsonLog(result ? 'rescore.finished' : 'rescore.profileMissing', { searchProfileId, ...result });
 });
-jsonLog('worker.started', { queues: ['fetch', 'rescore'], timeZone: config.scheduleTimeZone });
+await queue.work('dailyPick', async () => jsonLog('dailyPick.finished', { ...(await dailyPick(db)) }));
+jsonLog('worker.started', { queues: ['fetch', 'rescore', 'dailyPick'], timeZone: config.scheduleTimeZone });
 
 async function shutdown(signal: string) {
   jsonLog('worker.stopping', { signal });
