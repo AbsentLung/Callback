@@ -21,7 +21,7 @@ describe('fetch schema', () => {
       .insert(jobs)
       .values({ ...ids, externalId: '1', url: 'https://x', title: 'SWE', titleKey: 'swe', raw: {} })
       .returning();
-    expect(job).toMatchObject({ level: 'unknown', employmentType: 'unknown', minYears: null });
+    expect(job).toMatchObject({ level: 'unknown', employmentType: 'unknown', minYears: null, postedAt: null });
   });
 
   it('allows one board token per source', async () => {

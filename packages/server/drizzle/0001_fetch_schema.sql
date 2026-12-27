@@ -18,6 +18,7 @@ ALTER TABLE "jobs" ADD COLUMN "titleKey" text NOT NULL;--> statement-breakpoint
 ALTER TABLE "jobs" ADD COLUMN "employmentType" "employment_type" DEFAULT 'unknown' NOT NULL;--> statement-breakpoint
 ALTER TABLE "jobs" ADD COLUMN "level" "job_level" DEFAULT 'unknown' NOT NULL;--> statement-breakpoint
 ALTER TABLE "jobs" ADD COLUMN "minYears" integer;--> statement-breakpoint
+ALTER TABLE "jobs" ADD COLUMN "postedAt" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "matches" ADD COLUMN "pickedAt" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "company_boards" ADD CONSTRAINT "company_boards_companyId_companies_id_fk" FOREIGN KEY ("companyId") REFERENCES "public"."companies"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "company_boards" ADD CONSTRAINT "company_boards_sourceId_sources_id_fk" FOREIGN KEY ("sourceId") REFERENCES "public"."sources"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint

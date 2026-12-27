@@ -1,5 +1,5 @@
 {
-  "id": "0f718773-977c-4806-9658-7ba7f35f64b1",
+  "id": "06372256-ad8a-4a09-973a-4c288d76a7f4",
   "prevId": "d370140b-6880-4099-8adc-f0f23fc0a424",
   "version": "7",
   "dialect": "postgresql",
@@ -2166,6 +2166,12 @@
         "currency": {
           "name": "currency",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "postedAt": {
+          "name": "postedAt",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

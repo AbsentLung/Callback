@@ -51,6 +51,9 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Source fixtures are trimmed real responses (GitLab and Airbnb on Greenhouse, Palantir and an empty Spotify board on Lever, Ramp and Linear on Ashby, recorded 2026-12-23); like migrations, they're left out of the ~500-line PR budget.
 - Approved by Joey (2026-12-23): `company_boards` + `user_watch_companies`; `jobs.level`, `jobs.minYears`, `jobs.titleKey` with index (companyId, titleKey); no job_skills table, skills matched against posting text at scoring time; nullable `matches.pickedAt` for the daily pick.
 - `jobs.employmentType` enum (fullTime, partTime, contract, intern, unknown; default unknown), approved by Joey 2026-12-27, so the profile's fullTimeOk/partTimeOk/contractOk/internOk can be applied after saving.
+- `jobs.postedAt` (nullable) keeps the source's posted date (review): firstSeen alone would make every old posting look new on the first fetch, and recency scoring needs the real date; null when the source gives none.
+- Ranker (later PR, decided in review): employmentType `unknown` counts as full-time when checking fullTimeOk/partTimeOk/contractOk/internOk, since most postings never say and fullTimeOk is the default.
+- Ranker: `matches.score` is 0–100 (app-ui assumes that range); alternative: 0–1; no conversion in the app.
 - `jobs.titleKey` is NOT NULL with no default; alternative: default ''; an empty key would silently dedupe unrelated jobs. Safe to add because nothing has written jobs yet.
 - The (companyId, titleKey) index replaces the plain (companyId) index; alternative: keep both; the composite serves companyId lookups too.
 - `company_boards` PK is (sourceId, boardToken) with an index on companyId; it's global, not per user, because a board is a fact about the company. `user_watch_companies` (userId, companyId) is the per-user part (Q16) and cascades when the user goes.

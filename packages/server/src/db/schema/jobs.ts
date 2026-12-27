@@ -28,6 +28,8 @@ export const jobs = pgTable(
     salaryMin: integer(),
     salaryMax: integer(),
     currency: text(),
+    // When the source says it was posted; firstSeen is only when we first fetched it.
+    postedAt: timestamp({ withTimezone: true }),
     firstSeen: timestamp({ withTimezone: true }).notNull().defaultNow(),
     lastSeen: timestamp({ withTimezone: true }).notNull().defaultNow(),
     closedAt: timestamp({ withTimezone: true }),

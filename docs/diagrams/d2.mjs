@@ -21,7 +21,7 @@ const T = {
   sp_exc_sources: ['searchProfileId (FK, PK)', 'sourceId (FK, PK)'],
   sources: ['id (PK)', 'name  (Greenhouse, Lever...)'],
   matches: ['id (PK)', 'searchProfileId (FK)', 'jobId (FK)', 'score (real)', 'fitNote (text)', 'vote (smallint, +1 / -1)', 'state (enum)', 'pickedAt (nullable)'],
-  jobs: ['id (PK)', 'companyId (FK)', 'sourceId (FK)', 'externalId', 'url', 'title', 'titleKey', 'summary', 'workSetup (enum)', 'employmentType (enum)', 'level (enum)', 'minYears (int)', 'salaryMin (int)', 'salaryMax (int)', 'currency', 'firstSeen', 'lastSeen', 'closedAt', 'duplicateOf (FK)', 'raw (jsonb)'],
+  jobs: ['id (PK)', 'companyId (FK)', 'sourceId (FK)', 'externalId', 'url', 'title', 'titleKey', 'summary', 'workSetup (enum)', 'employmentType (enum)', 'level (enum)', 'minYears (int)', 'salaryMin (int)', 'salaryMax (int)', 'currency', 'postedAt (nullable)', 'firstSeen', 'lastSeen', 'closedAt', 'duplicateOf (FK)', 'raw (jsonb)'],
   job_locations: ['jobId (FK, PK)', 'locationId (FK, PK)', 'remote (bool)'],
   locations: ['id (PK)', 'name', 'kind (enum: country,', 'state, city, hood...)', 'parentId (FK, nullable)'],
   location_ancestors: ['ancestorId (FK, PK)', 'descendantId (FK, PK)', 'depth (int)'],
