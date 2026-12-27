@@ -23,8 +23,18 @@ function findMatch(id: string | readonly string[] | undefined) {
   return db.matches.find((m) => m.id === Number(id));
 }
 
-function toListItem({ id, title, companyName, mode, handoff, appliedAt }: MockApplication): ApplicationListItem {
-  return { id, title, companyName, mode, handoff, appliedAt };
+function toListItem(a: MockApplication): ApplicationListItem {
+  const { id, title, companyName, mode, handoff, appliedAt, location, salaryMin, salaryMax } = a;
+  const unansweredDrafts = db.drafts.filter((d) => d.applicationId === id && d.answer === null).length;
+  return { id, title, companyName, mode, handoff, appliedAt, location, salaryMin, salaryMax, unansweredDrafts };
+}
+
+// Core counts by companyId; the mock has only names. Window is the user's cap window back from now.
+function capUsed(a: MockApplication): number {
+  const since = Date.now() - db.me.companyCapDays * 86_400_000;
+  return db.applications.filter(
+    (o) => o.companyName === a.companyName && o.appliedAt !== null && Date.parse(o.appliedAt) >= since,
+  ).length;
 }
 
 function toDraft(d: MockDraft): ApplicationDraft {
@@ -54,7 +64,8 @@ export const handlers = [
     const app = db.applications.find((a) => a.id === Number(params.id));
     if (!app) return notFound();
     const drafts = app.appliedAt === null ? db.drafts.filter((d) => d.applicationId === app.id) : [];
-    const detail: ApplicationDetail = { ...app, drafts: drafts.map(toDraft) };
+    // The extra dismissedAt key is harmless: the client's schema strips unknown keys.
+    const detail: ApplicationDetail = { ...app, ...toListItem(app), capUsed: capUsed(app), drafts: drafts.map(toDraft) };
     return HttpResponse.json(detail);
   }),
 

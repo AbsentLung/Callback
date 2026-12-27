@@ -122,6 +122,9 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 - Tests mock expo-document-picker (jest.mock), since the OS file dialog can't run in Jest.
 - `api()` sends the JSON content-type only for string bodies, so FormData gets fetch's multipart boundary.
 - Save for later sends `PATCH /applications/:id/drafts/:draftId { answer?, saveToBank? }` (Joey) for each changed draft, only the changed fields, in parallel; the alternative, one bulk PUT, would mean a second route shape. A blank answer is stored as null (needs you). Core builds the route; mocked here.
+- Applications contract (Joey, 2026-12-27): list items add location, salaryMin/Max and unansweredDrafts; `?q=` matches title or companyName case-insensitively and counts ignore it; detail adds `resumeName` (Core adds it to users and applications) and `capUsed` (submitted applications to the same companyId within the cap window); `POST /applications/:id/retry` (409 if capped or already running) and `POST /applications/:id/dismiss` (sets applications.dismissedAt, cancels a running attempt). Needs you = appliedAt null and not dismissed. Core builds the routes and columns.
+- Retry is named /retry, not /resume, because GET /applications/:id/resume already downloads the resume file.
+- Mock capUsed matches by company name (the mock has no companyId); Core counts by companyId.
 - Apply progress SSE is web only: React Native has no built-in EventSource, and a polyfill would be a new dependency. Native shows the step from page state only.
 - Core doesn't replay past steps, so a review opened after the fact starts the tracker at "Waiting for you" (assumed; drafts present means Apply already stopped there).
 - Mock SSE handler is registered in the browser worker only (MSW's sse() needs EventSource, which Jest's Node lacks); screen tests set the step locally after approve, and `subscribeToProgress` has its own unit test with a fake EventSource.

@@ -1,6 +1,9 @@
 import type { ApplicationDetail, ApplicationDraft, Location, Match, Me, SearchProfile } from '@callback/shared';
 
-export type MockApplication = Omit<ApplicationDetail, 'drafts'>;
+// Stored fields only; handlers derive unansweredDrafts and capUsed like Core would.
+export type MockApplication = Omit<ApplicationDetail, 'drafts' | 'unansweredDrafts' | 'capUsed'> & {
+  dismissedAt: string | null;
+};
 export type MockDraft = ApplicationDraft & { applicationId: number };
 
 type MockMatch = Match & { searchProfileId: number; summary: string };
@@ -66,6 +69,8 @@ export function application(
     workSetup: 'hybrid', salaryMin: 190_000, salaryMax: 240_000, location: 'Manhattan',
     summary: `${companyName} is hiring a ${title}.`,
     hasCoverLetter: false,
+    resumeName: 'Joey_Resume_2026.pdf',
+    dismissedAt: null,
     answers: [],
     ...job,
   };

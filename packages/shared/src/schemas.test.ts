@@ -53,6 +53,12 @@ describe('API schemas', () => {
     expect(applicationDraftSchema.safeParse({ ...draft, answer: 'Yes', source: 'guess', confidence: null }).success).toBe(false);
   });
 
+  it('takes an optional trimmed search on the applications list', () => {
+    expect(applicationsQuerySchema.parse({ tab: 'needsYou', q: '  ramp ' })).toMatchObject({ tab: 'needsYou', q: 'ramp' });
+    expect(applicationsQuerySchema.parse({}).q).toBeUndefined();
+    expect(applicationsQuerySchema.safeParse({ q: '   ' }).success).toBe(false);
+  });
+
   it('patches a draft with answer, saveToBank or both, but not neither', () => {
     expect(patchApplicationDraftSchema.safeParse({ answer: 'Yes' }).success).toBe(true);
     expect(patchApplicationDraftSchema.safeParse({ saveToBank: false }).success).toBe(true);

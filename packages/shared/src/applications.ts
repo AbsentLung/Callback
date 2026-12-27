@@ -18,16 +18,23 @@ export const applicationListItemSchema = z.object({
   mode: applyModeSchema,
   handoff: handoffSchema.nullable(),
   appliedAt: timestampSchema.nullable(),
+  location: z.string().nullable(),
+  salaryMin: z.number().int().nullable(),
+  salaryMax: z.number().int().nullable(),
+  // Drafts with no answer: "New questions (n)" on a Needs you row.
+  unansweredDrafts: z.number().int().nonnegative(),
 });
 export type ApplicationListItem = z.infer<typeof applicationListItemSchema>;
 
-// needsYou = attempts not yet submitted (appliedAt null); applied = submitted, newest first.
+// needsYou = attempts not yet submitted (appliedAt null) and not dismissed; applied = submitted, newest first.
 export const applicationTabs = ['needsYou', 'applied'] as const;
 export const applicationTabSchema = z.enum(applicationTabs);
 export type ApplicationTab = z.infer<typeof applicationTabSchema>;
 
 export const applicationsQuerySchema = cursorQuerySchema.extend({
   tab: applicationTabSchema.default('applied'),
+  // Case-insensitive match on title or company name; counts ignore it.
+  q: z.string().trim().min(1).max(200).optional(),
 });
 
 // Counts cover all of the user's applications, whichever tab was asked for.
@@ -54,11 +61,12 @@ export const applicationDetailSchema = applicationListItemSchema.extend({
   matchId: idSchema,
   url: z.url(),
   workSetup: workSetupSchema,
-  salaryMin: z.number().int().nullable(),
-  salaryMax: z.number().int().nullable(),
-  location: z.string().nullable(),
   summary: z.string().nullable(),
   hasCoverLetter: z.boolean(),
+  // Original filename of the resume sent (or to be sent).
+  resumeName: z.string().nullable(),
+  // Submitted applications to the same company (by companyId) within the user's cap window.
+  capUsed: z.number().int().nonnegative(),
   answers: z.array(z.object({ id: idSchema, question: z.string(), answer: z.string() })),
   // Empty once appliedAt is set; answers then holds what was sent.
   drafts: z.array(applicationDraftSchema),
