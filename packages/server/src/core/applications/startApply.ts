@@ -1,11 +1,12 @@
 import type { ApplyMode } from '@callback/shared';
-import { and, asc, count, eq, gte, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import {
   applicationDrafts, applications, companies, jobLocations, jobs, locations, matches, searchProfiles, users,
 } from '../../db/schema/index.js';
 import type { JobQueue } from '../../queue/jobQueue.js';
-import type { AttemptEvents } from './attemptEvents.js';
+import { type AttemptEvents, endedBecause } from './attemptEvents.js';
+import { notWhileUnclear } from './unclear.js';
 import { HttpError, notFound } from '../errors.js';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -30,13 +31,33 @@ async function assertWithinCap(tx: Tx, userId: number, companyId: number, compan
     throw new HttpError(409, `An application to ${companyName} is already in progress`);
   }
   const since = sql`now() - make_interval(days => ${cap.companyCapDays})`;
-  const sent = await attemptsAtCompany(tx, userId, companyId, gte(applications.appliedAt, since));
+  // An unclear attempt may have gone through, so it counts from when it ended.
+  const sent = await attemptsAtCompany(tx, userId, companyId, or(
+    gte(applications.appliedAt, since),
+    and(eq(applications.handoff, 'unclear'), gte(applications.endedAt, since)),
+  )!);
   if (sent >= cap.companyCapMax) {
     throw new HttpError(
       409,
       `You've applied to ${companyName} ${sent} times in the last ${cap.companyCapDays} days (your limit is ${cap.companyCapMax})`,
     );
   }
+}
+
+// The same job can be matched by several search profiles; one submission is enough.
+async function assertJobNotApplied(tx: Tx, userId: number, jobId: number) {
+  const [row] = await tx
+    .select({ appliedAt: applications.appliedAt })
+    .from(applications)
+    .innerJoin(matches, eq(matches.id, applications.matchId))
+    .innerJoin(searchProfiles, eq(searchProfiles.id, matches.searchProfileId))
+    .where(and(
+      eq(searchProfiles.userId, userId), eq(matches.jobId, jobId),
+      or(isNotNull(applications.appliedAt), eq(applications.handoff, 'unclear')),
+    ))
+    .limit(1);
+  if (row?.appliedAt) throw new HttpError(409, 'You already applied to this job');
+  if (row) throw new HttpError(409, notWhileUnclear);
 }
 
 async function loadMatchToApply(tx: Tx, userId: number, matchId: number) {
@@ -75,6 +96,7 @@ async function createAttempt(db: Db, userId: number, matchId: number, mode: Appl
     const [user] = await tx.select().from(users).where(eq(users.id, userId));
     if (!user!.resumeKey) throw new HttpError(409, 'Upload a resume before applying');
     if (job.closedAt) throw new HttpError(409, 'This job has been taken down');
+    await assertJobNotApplied(tx, userId, job.jobId);
     await assertWithinCap(tx, userId, job.companyId, job.companyName, user!);
     const [row] = await tx
       .insert(applications)
@@ -98,7 +120,7 @@ export async function queueAttempt(db: Db, queue: JobQueue, events: AttemptEvent
       .update(applications)
       .set({ endedAt: new Date(), error: 'Could not queue the application' })
       .where(eq(applications.id, id));
-    events.ended(id);
+    await events.ended(id, endedBecause.notQueued);
     throw err;
   }
 }
@@ -125,6 +147,7 @@ export async function copyAttempt(tx: Tx, userId: number, oldId: number, mode?: 
   if (!old) throw notFound('Application');
   const prev = old.attempt;
   if (prev.appliedAt) throw new HttpError(409, 'This application was already submitted');
+  if (prev.handoff === 'unclear') throw new HttpError(409, notWhileUnclear);
   if (!prev.endedAt) throw new HttpError(409, 'This application is still running');
   const job = await loadMatchToApply(tx, userId, prev.matchId);
   if (job.closedAt) throw new HttpError(409, 'This job has been taken down');

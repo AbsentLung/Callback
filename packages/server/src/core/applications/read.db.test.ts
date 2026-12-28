@@ -74,7 +74,7 @@ describe('GET /applications', () => {
       { applicationId: id, question: 'Pronouns', answer: null, required: false },
     ]);
     expect((await list('tab=needsYou')).items[0]).toEqual({
-      id, title: 'Engineer', companyName: 'Acme', mode: 'A', handoff: 'newQuestions', appliedAt: null,
+      id, title: 'Engineer', companyName: 'Acme', mode: 'A', status: 'stopped', error: null, handoff: 'newQuestions', appliedAt: null,
       location: 'Brooklyn', salaryMin: 100000, salaryMax: null, unansweredDrafts: 2,
     });
   });

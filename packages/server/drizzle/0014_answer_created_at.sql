@@ -1,0 +1,2 @@
+ALTER TABLE "user_answers" ADD COLUMN "createdAt" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
+CREATE INDEX "user_answers_answer_trgm_idx" ON "user_answers" USING gin ("answer" gin_trgm_ops);
