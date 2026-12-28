@@ -25,12 +25,25 @@ export function isRead(req: Pick<Request, 'method' | 'url' | 'postData'>): boole
   }
 }
 
-// A request belongs to an ATS page if it goes to an ATS, or an ATS page or frame sends it (uploads go to storage hosts).
-function fromAtsPage(req: Request): boolean {
-  if (isAtsHost(req.url())) return true;
+const localHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+// Local means this machine (the fake ATS in tests). Non-http URLs (about:blank, data:) never reach a site.
+export function isLocal(url: string): boolean {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return true;
+    return localHosts.has(u.hostname) || u.hostname.endsWith('.localhost');
+  } catch {
+    return true;
+  }
+}
+
+// Guarded if it goes to a real site, or a real site's page or frame sends it (a local page posting to the web counts).
+function leavesTheMachine(req: Request): boolean {
+  if (!isLocal(req.url())) return true;
   try {
     const frame = req.frame();
-    return isAtsHost(frame.url()) || isAtsHost(frame.page().url());
+    return !isLocal(frame.url()) || !isLocal(frame.page().url());
   } catch {
     // Service-worker requests have no frame; their URL decided above.
     return false;
@@ -38,8 +51,8 @@ function fromAtsPage(req: Request): boolean {
 }
 
 /**
- * Dry run on Greenhouse, Lever and Ashby: abort every request that could write (autosave, resume upload on pick,
- * Submit), so nothing the user filled in leaves the machine. Other pages (the local fake ATS) are untouched.
+ * Dry run: on every site that isn't local, abort each request that could write (autosave, a resume upload on pick,
+ * Submit, analytics), so nothing the user filled in leaves the machine. Local pages (the fake ATS) are untouched.
  */
 export async function guardWrites(context: BrowserContext): Promise<void> {
   if (guarded.has(context)) return;
@@ -47,7 +60,7 @@ export async function guardWrites(context: BrowserContext): Promise<void> {
   guarded.set(context, blocked);
   await context.route('**/*', (route: Route) => {
     const req = route.request();
-    if (isRead(req) || !fromAtsPage(req)) return route.fallback();
+    if (isRead(req) || !leavesTheMachine(req)) return route.fallback();
     blocked.push(`${req.method()} ${new URL(req.url()).host}${new URL(req.url()).pathname}`);
     return route.abort('blockedbyclient');
   });
