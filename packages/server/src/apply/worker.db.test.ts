@@ -97,6 +97,20 @@ describe('apply worker', () => {
     expect(guardedAtFirstRequest).toEqual([true]);
   });
 
+  it("reports unclear from its own catch when Core can't take the result after Submit", async () => {
+    const { core, deps } = setup();
+    const sent: unknown[] = [];
+    let calls = 0;
+    core.result = async (_id, result) => {
+      calls += 1;
+      if (calls === 1) throw new Error('Core is down');
+      sent.push(result);
+    };
+    expect(await handleApplyJob(deps, 1, new AbortController().signal))
+      .toEqual({ outcome: 'unclear', reason: 'Submit may have gone through, then: Core is down' });
+    expect(sent).toEqual([{ outcome: 'unclear', reason: 'Submit may have gone through, then: Core is down' }]);
+  });
+
   it('reports failed when the resume is missing, without opening a browser', async () => {
     const { core, deps, contexts } = setup({ resumeKey: 'resumes/missing.pdf' });
     expect(await handleApplyJob(deps, 1, new AbortController().signal)).toEqual({ outcome: 'failed', error: 'Blob not found: resumes/missing.pdf' });
@@ -111,8 +125,10 @@ describe('apply worker', () => {
     const run = handleApplyJob(deps, 1, cancel.signal);
     await expect.poll(() => core.events.some((e) => e.step === 'waitingForYou'), { timeout: 15_000 }).toBe(true);
     cancel.abort();
-    expect(await run).toEqual({ outcome: 'failed', error: 'Cancelled' });
-    expect(core.results).toEqual([{ outcome: 'failed', error: 'Cancelled' }]);
+    // It was waiting on the Submit screen, so the user may have clicked Submit first.
+    const cancelled = { outcome: 'unclear', reason: 'Submit may have gone through, then: Cancelled' };
+    expect(await run).toEqual(cancelled);
+    expect(core.results).toEqual([cancelled]);
     expect(contexts[0]?.pages()).toEqual([]);
   });
 });
@@ -130,6 +146,6 @@ describe('apply worker on the real queue', () => {
     await queue.send('apply', { applicationId: 42 });
     await expect.poll(() => core.events.some((e) => e.step === 'waitingForYou'), { timeout: 15_000 }).toBe(true);
     expect(await queue.cancel('apply', { applicationId: 42 })).toBe(1);
-    expect(await finished).toEqual({ outcome: 'failed', error: 'Cancelled' });
+    expect(await finished).toEqual({ outcome: 'unclear', reason: 'Submit may have gone through, then: Cancelled' });
   }, 40_000);
 });

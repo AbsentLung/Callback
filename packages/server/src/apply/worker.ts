@@ -5,6 +5,7 @@ import type { BrowserContext } from 'playwright';
 import type { ApplyMode, Id } from '@callback/shared';
 import type { BlobStorage } from '../storage/blobStorage.js';
 import type { CoreClient } from './coreClient.js';
+import { type AttemptState, settle } from './context.js';
 import { type ApplyOutcome, runApply } from './engine.js';
 import { guardWrites } from './ats/writeGuard.js';
 
@@ -57,6 +58,7 @@ function errorText(err: unknown): string {
 export async function handleApplyJob(deps: WorkerDeps, applicationId: Id, signal: AbortSignal): Promise<ApplyOutcome> {
   let context: BrowserContext | null = null;
   let resume: Awaited<ReturnType<typeof resumeFile>> | null = null;
+  const attempt: AttemptState = { submitMayHaveGone: false };
   const closeOnCancel = () => void context?.close().catch(() => undefined);
   signal.addEventListener('abort', closeOnCancel, { once: true });
   try {
@@ -70,11 +72,11 @@ export async function handleApplyJob(deps: WorkerDeps, applicationId: Id, signal
     await page.goto(target.url);
     return await runApply({
       applicationId, mode: target.mode, page, core: deps.core, resumePath: resume.path,
-      dryRun: deps.dryRun, humanWaitMs: deps.humanWaitMs, autopilot: target.autopilot, signal,
+      dryRun: deps.dryRun, humanWaitMs: deps.humanWaitMs, autopilot: target.autopilot, signal, attempt,
     });
   } catch (err) {
-    // Failed before the engine could report: tell Core here, if it is reachable at all.
-    const outcome: ApplyOutcome = { outcome: 'failed', error: signal.aborted ? 'Cancelled' : errorText(err) };
+    // The engine couldn't report (or never ran): tell Core here, if it is reachable at all. Unclear once Submit may have gone.
+    const outcome = settle({ outcome: 'failed', error: signal.aborted ? 'Cancelled' : errorText(err) }, attempt);
     await deps.core.result(applicationId, outcome).catch((e: unknown) => console.error('apply: could not report result', e));
     return outcome;
   } finally {

@@ -147,6 +147,12 @@ export function renderPosting(kind: PostingKind): string {
     + '<a href="/tips">Applying tips</a>' + applyControl[kind]);
 }
 
+// With the site's newsletter form, like a real careers page: Apply must not mistake it for the application.
 export function renderDone(): string {
-  return page('Application submitted', '<h1>Thanks! Your application was submitted.</h1>');
+  return page('Application submitted', '<h1>Thanks! Your application was submitted.</h1>', true);
+}
+
+// Proves nothing: the application may or may not have been taken.
+export function renderSomethingWrong(): string {
+  return page('Error', '<h1>Something went wrong</h1><p>Please try again later.</p>', true);
 }

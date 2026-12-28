@@ -95,10 +95,10 @@ describe('mode B', () => {
     await closeAll(page);
   });
 
-  it('reports failed, not a handoff, when the user never clicks Submit', async () => {
+  it('reports unclear, not failed, when the Submit screen times out: the user may have clicked it', async () => {
     const c = core();
     const { page, run } = await start('standard', c, { dryRun: false, humanWaitMs: 500 });
-    expect(await run).toEqual({ outcome: 'failed', error: 'Timed out waiting for you to Submit' });
+    expect(await run).toEqual({ outcome: 'unclear', reason: 'Timed out on the Submit screen' });
     await closeAll(page);
   });
 
@@ -165,7 +165,8 @@ describe('mode B', () => {
     const { page, run } = await start('captcha', c, { dryRun: false, humanWaitMs: 1_000 });
     await yourTurn(c);
     expect(c.events.at(-1)?.message).toContain('CAPTCHA');
-    expect(await run).toEqual({ outcome: 'handoff', handoff: 'login' });
+    // It is the Submit screen: the user may have solved it and clicked Submit, so a retry must wait for them.
+    expect(await run).toEqual({ outcome: 'unclear', reason: 'Timed out on the Submit screen' });
     expect(h.ats.submissions.length).toBe(before);
     await closeAll(page);
   });

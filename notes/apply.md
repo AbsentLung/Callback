@@ -21,7 +21,7 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - Mode B waits for the user (sign-in, CAPTCHA, unsupported field, unanswered required field, final Submit) up to `APPLY_HUMAN_WAIT_MINUTES` (default 30), then hands off; closing the window = failed.
 - A CAPTCHA that isn't cleared is handoff `login` (Joey); alternative: add `captcha` to the enum; both mean a person has to finish it in the browser, so no schema change.
 - Mode B never fills a sign-in form (no passwords are stored); the user signs in.
-- "Submitted" means the screen after Submit has no form fields, no blocker and no errors; alternative: per-ATS confirmation checks; generic, could misread an odd confirmation page.
+- "Submitted" needs a positive sign (Joey): thank-you or "application received" wording outside any form, or Greenhouse's `/confirmation` or Lever's `/thanks` URL; none of the submitted fields left, no errors or blocker. The form back with errors is failed (rejected) and with a blocker a handoff; both clear the may-have-gone flag. Anything else within 10 s is unclear; alternative: "our fields are gone, no errors"; a blank page, a 500 or "Something went wrong" passed it.
 - Mode A sends Core a new result outcome `awaitingApproval` when drafts are ready; alternative: a progress step only; progress is free text for SSE, review needs a typed signal.
 - Mode A review pass stops where a required field has no usable draft and asks for review then; the next pass gets further and any new question goes back to review; alternative: fill a placeholder to see later screens; never puts a made-up answer in the form.
 - Mode A approved pass matches approved answers to questions by exact label text; a question not in the approved list is drafted (so Core records it) and sent back to review.
@@ -31,7 +31,7 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - Mode C leaves optional questions blank when their draft is below the bar; a required one below the bar = handoff `newQuestions`.
 - `ApplyContext.autopilot` unset falls back to `answeredOnly` (the stricter bar); the worker passes the user's setting from GET /internal/applications/:id.
 - Attestation checkboxes (label says agree, certify, attest, acknowledge, consent, confirm, declare, affirm, authorize, understand, have read) are ticked only from an answer-bank answer, never a generated draft, in every mode (review); alternative: trust high-confidence drafts; a model must never certify something for the user. Detection is by label, so an oddly worded attestation could slip past.
-- Mode B final screen: if the user never clicks Submit, the result is failed "Timed out waiting for you to Submit", not a handoff (review).
+- Mode B: on the final screen the user may click Submit at any time, so a timeout, a closed window or a cancel there is unclear (CAPTCHA included), and every way off that screen goes through the same check.
 - Progress steps are typed: opening | reading | drafting | waitingForYou | submitting, message free text (Joey). They come from the shared `applySteps` / `ApplyStep` in @callback/shared; `awaitingApproval` and `dryRun` are outcomes, not steps.
 - Apply-click step (Joey): if the first page has no form, follow one visible link or button named exactly like "Apply" / "Apply now" / "Apply for this job" on the same site, at most once; still no form = handoff `unsupported`. Links are opened with goto (so target=_blank can't open a popup); off-site links are never followed.
 - "Same site" compares the last two hostname labels; alternative: a public-suffix list; no new dependency, but two different sites under e.g. co.uk would count as one.
@@ -69,6 +69,7 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - Lever's multiple-select becomes a `checkboxes` question; one box is ticked, since Core drafts one answer per question; alternative: several answers in one string; would need a new contract with Core.
 - Attestations also cover choices (radio, select, dropdown, Yes/No, checkbox group) whose question or options promise or consent (Lever's "Yes, I consent" to AI notetakers): answered only from a saved answer.
 - Unclear result (Joey, 2026-12-27): after Submit is clicked, anything short of a positive confirmation is `{ outcome: 'unclear', reason }`, stored as the `unclear` handoff with the reason in `error`, counted toward the cap, and not retryable until the user settles it (`POST /applications/:id/resolve { submitted }`); alternative: report failed; a retry could apply twice. The shared schema came first so Core can build on it; Apply sends unclear only once Core's part is on main.
+- Unclear in Apply: the submitting step must reach Core before Submit is clicked (if it fails, failed and no click). From the click (or mode B's final screen) a shared `AttemptState.submitMayHaveGone` turns every failed outcome into unclear, in the engine and in the worker's catch (Core refusing the result, a crash, a cancel). Submit is clicked with `noWaitAfter` and each page read is bounded, because reads hang during a navigation that never finishes.
 
 ## Stubs and limitations
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
@@ -79,5 +80,6 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - Ashby's consent radios (SMS/WhatsApp) read without a label; their labels sit outside the inputs.
 - Ashby's DOM doesn't say which custom fields are required (only a CSS class), so its location and Yes/No questions read as optional until the Ashby reader uses its form data.
 - Multi-select dropdowns (react-select with several picks) aren't handled: one pick only.
-- A form split across several `<form>` tags on one screen reads only the largest one. A newsletter form on the confirmation page would make it look like a form, so Apply reports "Unexpected screen after Submit" (failed) rather than submitted; the fake ATS has site chrome on its steps but not on its confirmation page.
+- A form split across several `<form>` tags on one screen reads only the largest one.
 - Lever multi-select questions get one ticked option even when several apply.
+- The confirmation wording and the Greenhouse/Lever confirmation URLs come from their public pages, not from a real Submit of ours (we never submit one); Ashby has no URL rule and relies on its wording. A real confirmation worded otherwise reads as unclear, which the user settles in the app.

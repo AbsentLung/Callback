@@ -16,12 +16,28 @@ export type ApplyContext = {
   signal?: AbortSignal;
   // Mode C: the user's autopilot bar; unset means the stricter answeredOnly.
   autopilot?: Autopilot;
+  // How long to look for a confirmation after Submit; tests shorten it.
+  confirmWaitMs?: number;
+  // Shared with the worker, so an error it catches after Submit is also reported as unclear.
+  attempt?: AttemptState;
 };
+
+// submitMayHaveGone: Submit was clicked (or, in mode B, the user was asked to click it) and the site hasn't
+// said no. From then on, anything short of a confirmation is unclear, so a retry can't apply twice.
+export type AttemptState = { submitMayHaveGone: boolean };
+
+export const unclear = (reason: string): ApplyResult => ({ outcome: 'unclear', reason: reason.slice(0, 2000) });
+
+/** A failure once Submit may have gone through is unclear, never failed. */
+export function settle<T extends ApplyOutcome>(outcome: T, attempt: AttemptState): T | ApplyResult {
+  if (outcome.outcome !== 'failed' || !attempt.submitMayHaveGone) return outcome;
+  return unclear(`Submit may have gone through, then: ${outcome.error}`);
+}
 
 // alreadySubmitted stays inside Apply: a duplicate job must not change a submitted application.
 export type ApplyOutcome = { outcome: 'alreadySubmitted' } | ApplyResult;
 
-export type Ctx = ApplyContext & { report(step: ApplyStep, message: string): Promise<void> };
+export type Ctx = ApplyContext & { attempt: AttemptState; report(step: ApplyStep, message: string): Promise<void> };
 
 // A CAPTCHA is a login handoff: either way a person has to finish it in the browser.
 export const handoffFor: Record<Blocker, Handoff> = { login: 'login', captcha: 'login', unsupported: 'unsupported' };
