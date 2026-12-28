@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { sources } from '../../db/schema/index.js';
+import { sourceItems, sources } from '../../db/schema/index.js';
 import { normalizePosting } from '../normalize/normalize.js';
 import { type BoardSaveResult, saveBoardJobs } from '../save/saveBoardJobs.js';
 import { boardSources } from '../sources/index.js';
@@ -16,9 +16,10 @@ export async function fetchBoards(deps: FetchDeps, resolve: ResolveLocation): Pr
   for (const row of rows) {
     const source = available[row.name];
     if (!source) continue;
+    const seen = await deps.db.select({ itemId: sourceItems.itemId }).from(sourceItems).where(eq(sourceItems.sourceId, row.id));
     let feed;
     try {
-      feed = await source.fetchFeed(deps.http);
+      feed = await source.fetchFeed(deps.http, { seenItemIds: new Set(seen.map((s) => s.itemId)), llm: deps.llm });
     } catch (err) {
       deps.log('fetch.feedFailed', { source: row.name, error: String(err) });
       continue;
@@ -29,8 +30,15 @@ export async function fetchBoards(deps: FetchDeps, resolve: ResolveLocation): Pr
       fetchedAt: (deps.now ?? (() => new Date()))(),
       // A skipped invalid posting would look "gone", so it also blocks closing.
       complete: feed.complete && feed.invalidCount === 0,
+      closePostedBefore: feed.closePostedBefore,
     });
-    const result = { source: row.name, invalid: feed.invalidCount, ...saved };
+    const fetchedAt = (deps.now ?? (() => new Date()))();
+    // Recorded after the save, so a failed save means the items are fetched again.
+    const items = (feed.itemsSeen ?? []).map((itemId) => ({ sourceId: row.id, itemId, seenAt: fetchedAt }));
+    for (let i = 0; i < items.length; i += 1000) {
+      await deps.db.insert(sourceItems).values(items.slice(i, i + 1000)).onConflictDoNothing();
+    }
+    const result = { source: row.name, invalid: feed.invalidCount, unparsed: feed.unparsed ?? 0, failed: feed.failed ?? 0, ...saved };
     deps.log('fetch.feedSaved', result);
     results.push(result);
   }
