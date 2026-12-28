@@ -15,6 +15,7 @@ import { http, HttpResponse } from 'msw/http';
 import { API_URL } from '../api/client';
 import { application, db, draftsFor, type MockApplication, type MockDraft } from './db';
 import { pushStep } from './progress';
+import { searchProfileHandlers } from './searchProfileHandlers';
 
 function toMatch({ searchProfileId: _p, summary: _s, ...m }: (typeof db.matches)[number]): Match {
   return m;
@@ -111,16 +112,19 @@ export const handlers = [
     return new HttpResponse(null, { status: 202 });
   }),
 
-  // Mock has no running state, so only the cap can refuse a retry.
+  // The mock has no running state, so only the cap can refuse a retry.
   http.post(`${API_URL}/applications/:id/retry`, ({ params }) => {
     const app = db.applications.find((a) => a.id === Number(params.id));
     if (!app) return notFound();
     if (db.cappedCompanies.includes(app.companyName)) {
       return HttpResponse.json({ error: `${app.companyName}: 3 of 3 applications in the last 90 days` }, { status: 409 });
     }
-    app.handoff = null;
-    pushStep(app.id, 'opening', 'Opening the form');
-    return HttpResponse.json(toListItem(app), { status: 202 });
+    // Like Core, a retry is a new attempt with its own id. Assumed: the old one leaves Needs you.
+    const next: MockApplication = { ...app, id: Math.max(...db.applications.map((a) => a.id)) + 1, handoff: null, answers: [] };
+    app.dismissedAt = new Date().toISOString();
+    db.applications.push(next);
+    pushStep(next.id, 'opening', 'Opening the form');
+    return HttpResponse.json(toListItem(next), { status: 202 });
   }),
 
   http.post(`${API_URL}/applications/:id/dismiss`, ({ params }) => {
@@ -141,9 +145,7 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  http.get(`${API_URL}/search-profiles`, () =>
-    HttpResponse.json({ items: db.searchProfiles, nextCursor: null }),
-  ),
+  ...searchProfileHandlers,
 
   http.post(`${API_URL}/search-profiles/:id/refresh`, () => new HttpResponse(null, { status: 202 })),
 

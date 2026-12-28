@@ -33,6 +33,10 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Unanswerable (model down, unreadable reply, no answer, or not one of the options) = answer null, source null, confidence low, stored as Needs you (Joey); `draftAnswersResponseSchema` answer and source are now nullable.
 - saveToBank defaults true for llm drafts, false for answerBank ones (Joey).
 - To keep the nullable answer compiling, Apply's modeC.ts and screens.ts now skip null drafts (never filled); the Apply session owns the real handling (C → newQuestions handoff, B → wait for the user).
+- Matches list order: listed salary first (salaryMin or salaryMax set, Q24), then score desc, then id desc; keyset cursor (base64url JSON of that key); the cursor score is cast to `real` so float rounding can't skip or repeat rows; alternative: offset paging; stable under inserts.
+- No `state` on GET matches means all states; `counts` always covers the whole profile.
+- PATCH /matches/:id can't change the state of an applied match (409) but can still vote; not-interested skips that jobId in all the user's profiles except applied matches; returns 204.
+- dryRun result (Joey) sets endedAt only; the attempt then looks like an ended, unsubmitted attempt (in Needs you, no error, no handoff) and doesn't count toward the cap. Apply still has to send it (Apply session).
 - Personal facts (Joey): questions are matched by whole question shapes (not single words) for salary, work authorization, sponsorship, authorized-without-sponsorship, start date, notice, relocation, commute and EEO; answered from user_questions (source answerBank, confidence high), else an exact approved saved answer, else null (Needs you); never the LLM or a similar saved answer. The model prompt also says to return null rather than guess any personal fact.
 - "Authorized without sponsorship" (Joey): Yes only if workAuthorized is true and needsSponsorship false; No if either rules it out; else Needs you.
 - Saved work-authorization facts cover the US only (Joey): an authorization or sponsorship question naming any other place ("in Canada", "in the country where this job is located") is Needs you unless an exact saved answer exists. Alternative: a country list; rejected because the seeded locations hold only four countries.
@@ -52,6 +56,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Answer search doesn't use the GIN trigram index (word_similarity with a custom threshold isn't indexable); fine at one user's scale.
 - awaitingApproval stores nothing yet; drafts land with application_drafts (app-ui #25). No SSE fan-out of results yet.
 - draft-answers is tested with a fake LLM only; drafting quality and the 180 s budget with qwen3:4b are unverified.
+- The matches list doesn't hide duplicate jobs (`duplicateOf`) or closed ones; assumption: Fetch only matches canonical jobs.
+- pgBossQueue "aborts a running apply when it is cancelled" failed once in a full run (163 s, 2026-12-27) and passed alone and on the next full run: likely flaky under load, not investigated yet.
 - Core can't tell an optional EEO question from a required one (the request has no `required` flag), so an unanswered EEO draft returns null and shows in review as Needs you; Apply leaves optional ones blank.
 - Fact detection matches known question shapes; an oddly worded fact question can still reach the model, which is told to return null for personal facts.
 - The anti-slop rules and thresholds are a first cut, untested against real qwen3:4b output; a rewrite adds a second LLM call inside Apply's 180 s draft budget.

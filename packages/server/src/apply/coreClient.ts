@@ -35,7 +35,8 @@ export class MemoryCoreClient implements CoreClient {
     this.drafted.push(questions);
     return questions.map(({ question }) => ({
       question,
-      ...(this.bank.get(question) ?? { answer: '', source: 'llm', confidence: 'low' }),
+      // Like Core: a question it can't answer comes back as a null draft ("Needs you").
+      ...(this.bank.get(question) ?? { answer: null, source: null, confidence: 'low' }),
     }));
   }
 
