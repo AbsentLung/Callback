@@ -19,7 +19,7 @@ const T = {
   company_sizes: ['id (PK)', 'label  (Small, Medium...)', 'minEmployees (int)', 'maxEmployees (int, nullable)'],
   sp_exc_keywords: ['id (PK)', 'searchProfileId (FK)', 'keyword'],
   sp_exc_sources: ['searchProfileId (FK, PK)', 'sourceId (FK, PK)'],
-  sources: ['id (PK)', 'name  (Greenhouse, Lever...)', 'kind  (careerPage | board)'],
+  sources: ['id (PK)', 'name  (Greenhouse, Lever...)', 'kind  (careerPage | board)', 'lastCalledAt (nullable)'],
   matches: ['id (PK)', 'searchProfileId (FK)', 'jobId (FK)', 'score (real)', 'fitNote (text)', 'vote (smallint, +1 / -1)', 'state (enum)', 'pickedAt (nullable)'],
   jobs: ['id (PK)', 'companyId (FK)', 'sourceId (FK)', 'externalId', 'url', 'title', 'titleKey', 'summary', 'workSetup (enum)', 'employmentType (enum)', 'level (enum)', 'minYears (int)', 'salaryMin (int)', 'salaryMax (int)', 'currency', 'postedAt (nullable)', 'firstSeen', 'lastSeen', 'closedAt', 'duplicateOf (FK)', 'raw (jsonb)'],
   job_locations: ['jobId (FK, PK)', 'locationId (FK, PK)', 'remote (bool)'],
@@ -28,6 +28,7 @@ const T = {
   companies: ['id (PK)', 'name', 'nameKey  (unique, companyNameKey)', 'companySizeId (FK)', 'summary  (v5)'],
   company_boards: ['companyId (FK)', 'sourceId (FK, PK)', 'boardToken (PK)'],
   user_watch_companies: ['userId (FK, PK)', 'companyId (FK, PK)'],
+  source_items: ['sourceId (FK, PK)', 'itemId (PK, e.g. HN comment id)', 'seenAt'],
   applications: ['id (PK)', 'matchId (FK)', 'mode (enum A | B | C)', 'handoff (enum, nullable)', 'resumeKey', 'resumeName', 'coverLetterKey (nullable)', 'coverLetterName (nullable)', 'appliedAt (null = unfinished)', 'endedAt (null = running)', 'cancelledAt (nullable)', 'error (nullable)', 'dismissedAt (nullable)', 'step (enum, nullable)', 'stepMessage (nullable)', 'stepAt (nullable)', 'title', 'companyName', 'url', 'workSetup (enum)', 'salaryMin (int)', 'salaryMax (int)', 'location', 'summary'],
   application_answers: ['id (PK)', 'applicationId (FK)', 'question', 'answer'],
   application_drafts: ['id (PK)', 'applicationId (FK)', 'question', 'answer (null = needs you)', 'source (enum, nullable)', 'confidence (enum, nullable)', 'saveToBank (bool, false)', 'required (bool, false)'],
@@ -38,7 +39,7 @@ const rows = [
   [null, null, 'sp_job_titles', 'search_profiles', 'sp_locations', null, 'user_watch_companies'],
   ['sp_exc_keywords', 'sp_exc_sources', 'sp_exc_markets', 'matches', 'sp_exc_companies', 'sp_exc_skills', 'sp_exc_company_sizes'],
   [null, 'sources', 'markets', 'applications', 'jobs', 'companies', 'company_sizes'],
-  [null, null, 'application_drafts', 'application_answers', null, 'company_boards', 'locations'],
+  [null, 'source_items', 'application_drafts', 'application_answers', null, 'company_boards', 'locations'],
   [null, null, null, null, null, 'job_locations', 'location_ancestors'],
 ];
 const gaps = [110, 200, 90, 90, 90, 90];
@@ -76,7 +77,7 @@ L('matches', 'applications'); L('matches', 'jobs'); L('companies', 'jobs'); L('l
 { const a = S.locations, b = S.sp_locations, rx = a.x + a.width + 50, ay = a.y + 40, by = b.y + b.height / 2;
   d.arrow([[a.x + a.width + 8, ay], [rx, ay], [rx, by], [b.x + b.width + 8, by]], { sharp: true }); }
 L('applications', 'application_answers'); L('applications', 'application_drafts');
-L('users', 'user_watch_companies'); L('companies', 'user_watch_companies'); L('companies', 'company_boards'); L('sources', 'company_boards');
+L('users', 'user_watch_companies'); L('companies', 'user_watch_companies'); L('companies', 'company_boards'); L('sources', 'company_boards'); L('sources', 'source_items');
 over('users', 'user_answers', 18, 260);
 const ix = 40, iy = S.application_answers.y;
 d.text(ix, iy, 'indexes', { size: 19 });
