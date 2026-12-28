@@ -1,6 +1,6 @@
 import {
   type ApplyResult, applyResultSchema, type ApplyTarget, type ApprovedAnswers, draftAnswersRequestSchema,
-  type DraftAnswersResponse, idParamsSchema,
+  type DraftAnswersResponse, idParamsSchema, progressEventSchema,
 } from '@callback/shared';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -55,8 +55,9 @@ function resultFields(result: ApplyResult, now: Date) {
       return { handoff: result.handoff, endedAt: now };
     case 'dryRun':
       return { endedAt: now };
+    // Still running, so the company stays blocked; the step tells approve it's ready.
     case 'awaitingApproval':
-      return null;
+      return { step: 'waitingForYou' as const, stepMessage: 'Ready for review', stepAt: now };
   }
 }
 
@@ -70,8 +71,6 @@ async function recordResult(db: Db, id: number, matchId: number, result: ApplyRe
       .for('update');
     // A cancel may have ended it while Apply was still working.
     if (attempt!.endedAt) throw new HttpError(409, 'This application has already ended');
-    // Waiting for review keeps the attempt running, so the company stays blocked meanwhile.
-    if (!fields) return;
     await tx.update(applications).set(fields).where(and(eq(applications.id, id), isNull(applications.endedAt)));
     if (result.outcome === 'submitted') {
       await tx.update(matches).set({ state: 'applied' }).where(eq(matches.id, matchId));
@@ -111,6 +110,21 @@ export async function internalRoutes(api: FastifyInstance, { db, llm, serviceTok
     const target = await loadTarget(db, id);
     if (target.endedAt) throw new HttpError(409, 'This application has already ended');
     return { answers: await draftAnswers(db, llm, target.userId, id, questions) };
+  });
+
+  api.post('/applications/:id/progress', async (req, reply) => {
+    const { id } = idParamsSchema.parse(req.params);
+    const event = progressEventSchema.parse(req.body);
+    const updated = await db
+      .update(applications)
+      .set({ step: event.step, stepMessage: event.message, stepAt: new Date(event.at) })
+      .where(and(eq(applications.id, id), isNull(applications.endedAt)))
+      .returning({ id: applications.id });
+    if (updated.length === 0) {
+      await loadTarget(db, id);
+      throw new HttpError(409, 'This application has already ended');
+    }
+    return reply.status(204).send();
   });
 
   api.post('/applications/:id/result', async (req, reply) => {

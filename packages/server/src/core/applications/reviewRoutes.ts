@@ -63,6 +63,18 @@ export function withEveryDraft(drafts: DraftRow[], answers: Approved[]): Approve
 }
 
 // What Apply's second pass fills: these replace any answers approved earlier for this attempt.
+// A running attempt can only be approved while mode A waits for review. Moving the step off
+// waitingForYou here means a second click gets a 409 instead of queuing a second job.
+async function takeReview(tx: Tx, id: number): Promise<number> {
+  const taken = await tx
+    .update(applications)
+    .set({ step: null, stepMessage: null, stepAt: null })
+    .where(and(eq(applications.id, id), eq(applications.mode, 'A'), eq(applications.step, 'waitingForYou')))
+    .returning({ id: applications.id });
+  if (taken.length === 0) throw new HttpError(409, 'This application is not waiting for review');
+  return id;
+}
+
 // An attempt that ended unsubmitted (e.g. a newQuestions handoff) gets a new mode A attempt to carry the answers.
 async function recordApproval(db: Db, userId: number, oldId: number, approved: Approved[]): Promise<number> {
   return db.transaction(async (tx) => {
@@ -71,7 +83,7 @@ async function recordApproval(db: Db, userId: number, oldId: number, approved: A
       .from(applications)
       .where(eq(applications.id, oldId))
       .for('update');
-    const id = attempt!.endedAt ? await copyAttempt(tx, userId, oldId, 'A') : oldId;
+    const id = attempt!.endedAt ? await copyAttempt(tx, userId, oldId, 'A') : await takeReview(tx, oldId);
     const drafts = await tx
       .select({
         question: applicationDrafts.question, answer: applicationDrafts.answer, saveToBank: applicationDrafts.saveToBank,
