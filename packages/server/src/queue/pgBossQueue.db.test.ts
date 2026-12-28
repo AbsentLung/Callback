@@ -18,6 +18,17 @@ describe('pg-boss queue', () => {
     expect(byName.dailyPick).toMatchObject({ cron: '0 5 * * *', timezone: 'Europe/Berlin' });
   });
 
+  it('gives the daily pick two hours before it expires, scheduled or sent by hand', async () => {
+    await queue.boss.updateQueue('dailyPick', { expireInSeconds: 900 });
+    const again = await createPgBossQueue(testDatabaseUrl, 'Europe/Berlin');
+    await again.stop();
+    expect((await queue.boss.getQueue('dailyPick'))?.expireInSeconds).toBe(7200);
+    await queue.send('dailyPick', {});
+    const [job] = await queue.boss.findJobs('dailyPick');
+    expect(job?.expireInSeconds).toBe(7200);
+    await queue.cancel('dailyPick', {});
+  });
+
   it('delivers a validated apply job to its worker', async () => {
     const received = new Promise<QueuePayload<'apply'>>((resolve) => {
       void queue.work('apply', async (data) => resolve(data));

@@ -18,7 +18,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - /internal/* is registered only when CORE_SERVICE_TOKEN is set (else 404, per API.md); an onRequest hook compares SHA-256 digests of the bearer token with `timingSafeEqual`, so length isn't leaked; 401 otherwise.
 - Internal routes look attempts up by id, not by the auth-stub user: Apply is a service acting for the attempt's owner.
 - Result handling (only while endedAt is null, else 409, row locked FOR UPDATE): submitted → appliedAt + endedAt and match.state = applied; failed → error + endedAt; handoff → handoff + endedAt; awaitingApproval → no change, so the attempt stays running and the company stays blocked during review.
-- POST /matches/:id/apply returns 201 `{ id }` (no shape in shared yet); mode falls back to users.defaultMode; needs a resume (409) and an open job (409 if closedAt is set).
+- POST /matches/:id/apply returns 201 with the application list item (Joey; the app parses it with applicationListItemSchema); mode falls back to users.defaultMode; needs a resume (409) and an open job (409 if closedAt is set).
 - Company cap check runs in a transaction holding `pg_advisory_xact_lock(userId)`, so two quick applies can't both pass; a running attempt (endedAt null) at the same company is a 409, and only submitted attempts (appliedAt within companyCapDays) count toward companyCapMax.
 - If queueing the apply fails, the attempt is ended with `error` set, so it doesn't look running and block the company.
 - `applications.location` snapshots one place name (the job's first location by name), not a joined list, per the no-lists rule; alternative: an application_locations child table; the job row keeps the full set.
@@ -49,6 +49,12 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Contact questions (Joey): name, first/last name, email, phone, LinkedIn, GitHub, postal code and location are filled from users (location = home location plus its nearest state, else country, via location_ancestors), else an exact saved answer, else Needs you; never the LLM. Matched by anchored label shapes ("Email", "What is your email address"), so "Which email clients have you supported?" is an ordinary question.
 - Assumption (unconfirmed): first name = first word of fullName, last name = the rest; a one-word fullName leaves last name as Needs you. Alternative: separate firstName/lastName columns on users.
 - Preferred name is never filled from fullName: exact saved answer or Needs you.
+- CORS is a ~20-line onRequest hook (core/cors.ts) instead of @fastify/cors, to avoid a new dependency; allowed origins are the two Expo web dev URLs, hardcoded. Writes and preflights from any other Origin (including "null") get 403, so a web page can't drive the localhost API; requests without Origin pass.
+- Watched companies (Joey asked for list/add/remove; shape mine, in shared): POST takes `{ companyId }` or `{ name }`, since a company only exists once jobs are fetched and jobs need a board; a name matches an existing company case-insensitively. Alternative: a separate POST /companies; rejected as one more call for the same step.
+- Boards are limited to Greenhouse, Lever and Ashby (Fetch's adapters, `boardSourceNames` in shared). Adding a board doesn't queue a fetch; the 6-hourly schedule picks it up.
+- Anti-slop (Q31, Joey: regenerate once, then null): free-text LLM answers are checked for banned phrases, more than one em dash, generic openers ("As a…", "I'm excited…") and 4+ sentences within 3 words of each other; failures go back in one rewrite call listing each problem; still failing (or the rewrite call fails) → Needs you. Option answers aren't checked (they're the form's wording). The system prompt also asks for short answers, varied sentences, no em dashes.
+- Screen 8 (app-ui #53): profile detail and exclusions/parse return exclusions as { id, name } lists (sorted by name; company sizes by label) via one `nameExclusions` helper; list items carry `locations`; `searchProfileDetailSchema` (ids) is removed from shared now that Core returns `searchProfileViewSchema`.
+- PUT /search-profiles/:id validates every id first (400 before any write), then updates fields, titles, locations and exclusions in one transaction and queues one rescore. The per-part PUTs share the same check/write helpers and stay for now.
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
@@ -62,3 +68,5 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - pgBossQueue "aborts a running apply when it is cancelled" failed once in a full run (163 s, 2026-12-27) and passed alone and on the next full run: likely flaky under load, not investigated yet.
 - Core can't tell an optional EEO question from a required one (the request has no `required` flag), so an unanswered EEO draft returns null and shows in review as Needs you; Apply leaves optional ones blank.
 - Fact detection matches known question shapes; an oddly worded fact question can still reach the model, which is told to return null for personal facts.
+- company_boards and companies are shared by all users, so any user can add or remove a board; fine for one user in v1, needs an admin role or per-user ownership in v3.
+- The anti-slop rules and thresholds are a first cut, untested against real qwen3:4b output; a rewrite adds a second LLM call inside Apply's 180 s draft budget.

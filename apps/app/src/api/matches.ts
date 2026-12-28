@@ -49,6 +49,15 @@ export function useUpdateMatch() {
   });
 }
 
+// Skips the job in every search profile, not just the one on screen.
+export function useNotInterested() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api(`/matches/${id}/not-interested`, z.unknown(), { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['matches'] }),
+  });
+}
+
 export function useRefresh() {
   return useMutation({
     mutationFn: (searchProfileId: number) =>
