@@ -10,6 +10,7 @@ import { readRoutes as applicationReadRoutes } from './applications/readRoutes.j
 import { registerAuthStub } from './authStub.js';
 import { maxDocumentBytes } from './documentUpload.js';
 import { registerCors } from './cors.js';
+import { watchRoutes } from './companies/watchRoutes.js';
 import { registerErrorHandler } from './errors.js';
 import { internalRoutes } from './internal/internalRoutes.js';
 import { matchRoutes } from './jobs/matchRoutes.js';
@@ -38,6 +39,7 @@ export function buildApp(deps: CoreDeps): FastifyInstance {
       api.get('/health', async () => ({ ok: true }));
       await api.register(picklistRoutes, { db: deps.db });
       await api.register(answerRoutes, { db: deps.db });
+      await api.register(watchRoutes, { db: deps.db });
       await api.register(applicationReadRoutes, { db: deps.db });
       await api.register(matchRoutes, { db: deps.db });
       await api.register(profileModule, { db: deps.db, storage: deps.storage, llm: deps.llm });

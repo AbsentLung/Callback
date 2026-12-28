@@ -47,6 +47,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Assumption (unconfirmed): first name = first word of fullName, last name = the rest; a one-word fullName leaves last name as Needs you. Alternative: separate firstName/lastName columns on users.
 - Preferred name is never filled from fullName: exact saved answer or Needs you.
 - CORS is a ~20-line onRequest hook (core/cors.ts) instead of @fastify/cors, to avoid a new dependency; allowed origins are the two Expo web dev URLs, hardcoded. Writes and preflights from any other Origin (including "null") get 403, so a web page can't drive the localhost API; requests without Origin pass.
+- Watched companies (Joey asked for list/add/remove; shape mine, in shared): POST takes `{ companyId }` or `{ name }`, since a company only exists once jobs are fetched and jobs need a board; a name matches an existing company case-insensitively. Alternative: a separate POST /companies; rejected as one more call for the same step.
+- Boards are limited to Greenhouse, Lever and Ashby (Fetch's adapters, `boardSourceNames` in shared). Adding a board doesn't queue a fetch; the 6-hourly schedule picks it up.
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
@@ -60,3 +62,4 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - pgBossQueue "aborts a running apply when it is cancelled" failed once in a full run (163 s, 2026-12-27) and passed alone and on the next full run: likely flaky under load, not investigated yet.
 - Core can't tell an optional EEO question from a required one (the request has no `required` flag), so an unanswered EEO draft returns null and shows in review as Needs you; Apply leaves optional ones blank.
 - Fact detection matches known question shapes; an oddly worded fact question can still reach the model, which is told to return null for personal facts.
+- company_boards and companies are shared by all users, so any user can add or remove a board; fine for one user in v1, needs an admin role or per-user ownership in v3.
