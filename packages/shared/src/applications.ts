@@ -105,6 +105,9 @@ export const applyTargetSchema = z.object({
   externalId: z.string(),
   // Null when the company has no board, or more than one, on that source.
   boardToken: z.string().nullable(),
+  // This attempt's cover letter, if the user uploaded one; the name is the one they uploaded.
+  coverLetterKey: z.string().min(1).nullable(),
+  coverLetterName: z.string().max(255).nullable(),
 });
 export type ApplyTarget = z.infer<typeof applyTargetSchema>;
 

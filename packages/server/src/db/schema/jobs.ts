@@ -89,6 +89,8 @@ export const applications = pgTable(
     // Copied from users.resumeName at apply time, like the job snapshot below.
     resumeName: text(),
     coverLetterKey: text(),
+    // The uploaded file name, so Apply can attach it under its real name.
+    coverLetterName: text(),
     appliedAt: timestamp({ withTimezone: true }),
     // Null while queued or running. Failed = ended with no appliedAt and no handoff.
     endedAt: timestamp({ withTimezone: true }),

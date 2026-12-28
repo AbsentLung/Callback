@@ -132,7 +132,7 @@ export async function copyAttempt(tx: Tx, userId: number, oldId: number, mode?: 
 
   const [row] = await tx.insert(applications).values({
     matchId: prev.matchId, mode: mode ?? prev.mode, resumeKey: prev.resumeKey, resumeName: prev.resumeName,
-    coverLetterKey: prev.coverLetterKey, title: prev.title, companyName: prev.companyName, url: prev.url,
+    coverLetterKey: prev.coverLetterKey, coverLetterName: prev.coverLetterName, title: prev.title, companyName: prev.companyName, url: prev.url,
     workSetup: prev.workSetup, salaryMin: prev.salaryMin, salaryMax: prev.salaryMax, location: prev.location,
     summary: prev.summary,
   }).returning({ id: applications.id });
