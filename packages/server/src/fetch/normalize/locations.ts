@@ -5,6 +5,7 @@ export type LocationRow = {
   name: string;
   kind: (typeof locationKinds)[number];
   parentId: number | null;
+  population?: number | null;
 };
 
 export type ResolvedLocation = { locationId: number | null; remote: boolean };
@@ -41,6 +42,14 @@ function splitParts(raw: string): string[] {
     .filter((p) => p && !noise.test(p));
 }
 
+// "London" alone: the London far larger than every other one (10x the next), else no guess.
+const dominance = 10;
+function clearlyLargestCity(places: LocationRow[]): number | null {
+  if (places.length < 2 || !places.every((p) => p.kind === 'city' && p.population)) return null;
+  const [top, next] = [...places].sort((a, b) => b.population! - a.population!);
+  return top!.population! >= dominance * next!.population! ? top!.id : null;
+}
+
 export function createLocationResolver(rows: LocationRow[]): (raw: string) => ResolvedLocation {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const byName = new Map<string, LocationRow[]>();
@@ -75,6 +84,6 @@ export function createLocationResolver(rows: LocationRow[]): (raw: string) => Re
     });
     const deepest = Math.max(...consistent.map(depth));
     const best = [...new Set(consistent.filter((c) => depth(c) === deepest))];
-    return { locationId: best.length === 1 ? best[0]!.id : null, remote };
+    return { locationId: best.length === 1 ? best[0]!.id : clearlyLargestCity(best), remote };
   };
 }

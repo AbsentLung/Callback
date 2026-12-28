@@ -55,6 +55,8 @@ export const locations = pgTable(
     parentId: integer().references((): AnyPgColumn => locations.id),
     // GeoNames id; null for hand-made places (regions, metros, most neighborhoods).
     geonameId: integer().unique(),
+    // GeoNames population, to pick the main city when several share a name.
+    population: integer(),
   },
   (t) => [index().on(t.parentId)],
 );
