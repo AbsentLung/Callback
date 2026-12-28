@@ -1,1 +1,0 @@
-ALTER TYPE "public"."handoff" ADD VALUE 'unclear';
