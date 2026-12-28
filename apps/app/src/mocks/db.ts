@@ -79,9 +79,9 @@ export function application(
 export function draftsFor(applicationId: number, company: string): MockDraft[] {
   const rows: Omit<ApplicationDraft, 'id'>[] = [
     { question: 'Are you authorized to work in the US?', answer: 'Yes', source: 'answerBank', confidence: 'high', saveToBank: false },
-    { question: 'Desired salary', answer: '$200,000', source: 'answerBank', confidence: 'high', saveToBank: false },
-    { question: `Why do you want to work at ${company}?`, answer: `The backend work at ${company} (payments, queues, rate limits) is close to what I built at Textline.`, source: 'llm', confidence: 'medium', saveToBank: true },
-    { question: 'Tell us about a system you designed end to end.', answer: 'At Textline I led the Instagram DM integration: queues, flush jobs, and round-robin rate limiting.', source: 'llm', confidence: 'medium', saveToBank: false },
+    { question: 'Desired salary', answer: '$175,000', source: 'answerBank', confidence: 'high', saveToBank: false },
+    { question: `Why do you want to work at ${company}?`, answer: `The backend work at ${company} (payments, queues, rate limits) is close to what I built at Northwind Labs.`, source: 'llm', confidence: 'medium', saveToBank: true },
+    { question: 'Tell us about a system you designed end to end.', answer: 'At Northwind Labs I led the SMS inbox integration: queues, flush jobs, and round-robin rate limiting.', source: 'llm', confidence: 'medium', saveToBank: false },
     { question: 'Are you comfortable with on-call one week per month?', answer: null, source: null, confidence: null, saveToBank: true },
   ];
   return rows.map((row) => ({ ...row, id: nextDraftId++, applicationId }));
@@ -106,12 +106,12 @@ function seed() {
     } satisfies Me,
     searchProfiles: searchProfiles(),
     matches: [
-      match(1, 'Ramp', 'Senior Backend Engineer', 92, { salary: [190_000, 240_000], daysAgo: 2, fitNote: 'Node + Postgres payments team; queues like your Textline work' }),
+      match(1, 'Ramp', 'Senior Backend Engineer', 92, { salary: [190_000, 240_000], daysAgo: 2, fitNote: 'Node + Postgres payments team; queues like your Northwind Labs work' }),
       match(1, 'Hex', 'Staff Engineer', 88, { where: us, remote: true, workSetup: 'remote', salary: [210_000, 260_000], fitNote: 'TypeScript backend on a data product, small team' }),
       match(1, 'Acme', 'Software Engineer III', 74, { where: nyc, workSetup: 'unknown', salary: [180_000, 210_000], fitNote: 'Good stack match; office location not listed' }),
       match(1, 'Mercury', 'Senior Software Engineer', 71, { fitNote: 'Banking APIs in TypeScript' }),
       match(1, 'Datadog', 'Senior Engineer, Queues', 69, { workSetup: 'onsite', fitNote: 'Queue internals; on-site five days' }),
-      match(1, 'Plaid', 'Senior Software Engineer', 66, { salary: [200_000, 250_000], fitNote: 'Payments infra close to your Textline work' }),
+      match(1, 'Plaid', 'Senior Software Engineer', 66, { salary: [200_000, 250_000], fitNote: 'Payments infra close to your Northwind Labs work' }),
       match(1, 'Notion', 'Backend Engineer', 61, { fitNote: 'Sync engine work, less backend-heavy' }),
       match(1, 'Stealth', 'Founding Engineer', 40, { salary: null, fitNote: 'No salary listed' }),
       match(1, 'Linear', 'Senior Backend Engineer', 85, { state: 'saved', vote: 1 }),
@@ -125,9 +125,9 @@ function seed() {
       application(1, 'Ramp', 'Senior Backend Engineer', 'A', null, '2026-12-22T14:14:00Z', {
         answers: [
           { id: 1, question: 'Authorized to work in the US?', answer: 'Yes' },
-          { id: 2, question: 'Desired salary', answer: '$200,000' },
+          { id: 2, question: 'Desired salary', answer: '$175,000' },
           { id: 3, question: 'Why Ramp?', answer: "I like that Ramp's product saves finance teams real hours." },
-          { id: 4, question: 'A system you designed end to end', answer: 'At Textline I led the Instagram DM integration.' },
+          { id: 4, question: 'A system you designed end to end', answer: 'At Northwind Labs I led the SMS inbox integration.' },
           { id: 5, question: 'On-call one week per month?', answer: 'Yes' },
         ],
       }),

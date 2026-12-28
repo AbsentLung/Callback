@@ -13,7 +13,7 @@ async function openReview() {
 it('shows the application header and each question with its draft', async () => {
   await openReview();
   expect(screen.getByRole('header', { name: 'Apply · Acme · Software Engineer III' })).toBeTruthy();
-  expect(screen.getByLabelText('Answer to: Desired salary').props.value).toBe('$200,000');
+  expect(screen.getByLabelText('Answer to: Desired salary').props.value).toBe('$175,000');
   expect(screen.getByLabelText('Answer to: Are you comfortable with on-call one week per month?').props.value).toBe('');
 });
 
@@ -76,7 +76,7 @@ it('sends each answer with its save-to-bank choice', async () => {
   expect(body).toEqual({
     answers: [
       { question: 'Are you authorized to work in the US?', answer: 'Yes', saveToBank: false },
-      { question: 'Desired salary', answer: '$200,000', saveToBank: false },
+      { question: 'Desired salary', answer: '$175,000', saveToBank: false },
       { question: 'Why do you want to work at Acme?', answer: expect.any(String), saveToBank: false },
       { question: 'Tell us about a system you designed end to end.', answer: expect.any(String), saveToBank: false },
       { question: 'Are you comfortable with on-call one week per month?', answer: 'Yes', saveToBank: true },
