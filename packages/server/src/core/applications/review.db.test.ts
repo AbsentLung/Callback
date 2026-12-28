@@ -160,6 +160,21 @@ describe('POST /applications/:id/approve', () => {
     expect(sent.map((a) => [a.question, a.answer])).toEqual([['Why us?', 'Mine'], ['Pronouns (optional)', ''], ['Team?', 'Platform']]);
   });
 
+  it('400s when a required answer is blank, saving and sending nothing', async () => {
+    const id = await startAttempt();
+    t.queue.sent.length = 0;
+    await t.db.insert(applicationDrafts).values([
+      { applicationId: id, question: 'Last name', required: true },
+      { applicationId: id, question: 'Pronouns', required: false },
+    ]);
+    const res = await approve(id, [{ question: 'Last name', answer: '  ', saveToBank: true }]);
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toContain('Last name');
+    expect(await t.db.select().from(applicationAnswers).where(eq(applicationAnswers.applicationId, id))).toEqual([]);
+    expect(t.queue.sent).toEqual([]);
+    expect((await approve(id, [{ question: 'Last name', answer: 'Rivera', saveToBank: false }])).statusCode).toBe(202);
+  });
+
   it('updates an existing saved answer for the same question (any case) instead of a 409', async () => {
     await t.db.insert(userAnswers).values({ userId: t.userId, question: 'Why Us?', answer: 'Old', approved: true });
     const id = await startAttempt();

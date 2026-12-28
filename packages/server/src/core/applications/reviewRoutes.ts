@@ -72,11 +72,17 @@ async function recordApproval(db: Db, userId: number, id: number, approved: Appr
       .for('update');
     if (attempt!.endedAt) throw new HttpError(409, 'This application has already ended');
     const drafts = await tx
-      .select({ question: applicationDrafts.question, answer: applicationDrafts.answer, saveToBank: applicationDrafts.saveToBank })
+      .select({
+        question: applicationDrafts.question, answer: applicationDrafts.answer, saveToBank: applicationDrafts.saveToBank,
+        required: applicationDrafts.required,
+      })
       .from(applicationDrafts)
       .where(eq(applicationDrafts.applicationId, id))
       .orderBy(asc(applicationDrafts.id));
     const answers = withEveryDraft(drafts, approved);
+    // withEveryDraft keeps the drafts first and in order, so index i is draft i.
+    const blank = drafts.filter((d, i) => d.required && !answers[i]!.answer).map((d) => d.question);
+    if (blank.length) throw new HttpError(400, `Answer every required question: ${blank.join('; ')}`);
     await tx.delete(applicationAnswers).where(eq(applicationAnswers.applicationId, id));
     if (answers.length) {
       await tx.insert(applicationAnswers).values(answers.map((a) => ({ applicationId: id, question: a.question, answer: a.answer })));
