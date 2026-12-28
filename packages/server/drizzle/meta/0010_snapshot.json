@@ -1,5 +1,5 @@
 {
-  "id": "3d741c6f-d87d-46ef-ae37-08a7483d2a26",
+  "id": "fbd2e86a-2c4c-4175-a413-128db03780c8",
   "prevId": "8052956e-0c43-40b4-8780-e93fe1dff0f0",
   "version": "7",
   "dialect": "postgresql",
@@ -474,6 +474,59 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.source_items": {
+      "name": "source_items",
+      "schema": "",
+      "columns": {
+        "sourceId": {
+          "name": "sourceId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "itemId": {
+          "name": "itemId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seenAt": {
+          "name": "seenAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "source_items_sourceId_sources_id_fk": {
+          "name": "source_items_sourceId_sources_id_fk",
+          "tableFrom": "source_items",
+          "tableTo": "sources",
+          "columnsFrom": [
+            "sourceId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "source_items_sourceId_itemId_pk": {
+          "name": "source_items_sourceId_itemId_pk",
+          "columns": [
+            "sourceId",
+            "itemId"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.sources": {
       "name": "sources",
       "schema": "",
@@ -576,13 +629,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {
@@ -606,21 +652,6 @@
           "columns": [
             {
               "expression": "\"question\" gin_trgm_ops",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        },
-        "user_answers_answer_trgm_idx": {
-          "name": "user_answers_answer_trgm_idx",
-          "columns": [
-            {
-              "expression": "\"answer\" gin_trgm_ops",
               "asc": true,
               "isExpression": true,
               "nulls": "last"

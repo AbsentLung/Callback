@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
+import type { LlmProvider } from '../../llm/llm.js';
 import { companyBoards, locations, sources } from '../../db/schema/index.js';
 import { createLocationResolver, type ResolvedLocation } from '../normalize/locations.js';
 import { normalizePosting } from '../normalize/normalize.js';
@@ -17,6 +18,8 @@ export type FetchDeps = {
   // Injected in tests; default to the real sources in sources/index.ts.
   sources?: Partial<Record<string, JobSource>>;
   boardSources?: Partial<Record<string, BoardSource>>;
+  // Reads Hacker News comments the rules can't; without it those wait for a later run.
+  llm?: LlmProvider;
 };
 
 export type SourceFetchResult = SaveResult & { source: string; boards: number; failed: number; invalid: number };
