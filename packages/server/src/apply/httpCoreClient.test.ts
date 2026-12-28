@@ -51,6 +51,11 @@ describe('HttpCoreClient', () => {
     expect(received.at(-1)).toEqual({ path: 'result', body: { outcome: 'handoff', handoff: 'login' } });
   });
 
+  it('sends a dry run as a result, so Core ends the attempt', async () => {
+    await client().result(7, { outcome: 'dryRun' });
+    expect(received.at(-1)).toEqual({ path: 'result', body: { outcome: 'dryRun' } });
+  });
+
   it('checks bodies before they leave', async () => {
     const before = received.length;
     await expect(client().result(7, { outcome: 'failed', error: 'x'.repeat(3000) })).rejects.toThrow();

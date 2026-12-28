@@ -3,8 +3,9 @@
 Decision log for the app (apps/app) and its shared contracts. One line each: decision; alternative; trade-off. Moved here from the root NOTES.md on 2026-12-27; add new entries here, not to NOTES.md.
 
 ## Decisions
+- Skip (card, detail pane, keyboard) calls `POST /matches/:id/not-interested` (Joey); alternative: `PATCH { state: 'skipped' }` on this profile only; one Skip clears the job everywhere, so it can't be skipped in one profile and kept in another.
 - `npm run dev:real` runs Core and the web app with MSW off (`EXPO_PUBLIC_API_MOCKS=off`); plain `npm run dev` keeps the mocks; alternative: a runtime toggle; an env var at build time keeps the worker out of the real-Core bundle path. Mismatches found are in notes/app-ui-vs-core.md.
-- Retry opens the new attempt's id from the response (Joey: Core returns a new application); the mock creates a new row and, assumed, dismisses the old one.
+- Retry opens the new attempt's id from the response (Joey: Core returns a new application and dismisses the old one, as the mock does).
 - Search profiles contract (Joey, 2026-12-27): `GET /search-profiles/:id` and `POST …/exclusions/parse` return exclusions as named lists (`namedExclusionsSchema`; sizes use their label, keywords stay strings); list items carry `locations`; `PUT /search-profiles/:id` saves the whole profile in one transaction with one rescore, with `jobTitles` named as in the view (Joey); per-list PUTs stay for now (`PUT …/job-titles` keeps its `titles` body).
 - New schema names (`searchProfileViewSchema`, `searchProfileListItemSchema`) instead of reshaping `searchProfileDetailSchema` and `searchProfileSchema`, which Core's code returns today; changing them in place would break main's typecheck before Core switches. The old detail schema is marked for removal.
 - `GET /search-profiles` is an array (what Core returns), not a cursor page as the app's mock assumed.

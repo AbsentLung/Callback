@@ -78,12 +78,12 @@ describe('apply worker', () => {
     expect(await leftovers()).toEqual([]);
   });
 
-  it('keeps dry run on: stops before Submit and records no result', async () => {
+  it('keeps dry run on: stops before Submit and reports a dryRun result', async () => {
     const before = h.ats.submissions.length;
     const { core, deps } = setup({}, true);
     expect(await handleApplyJob(deps, 1, new AbortController().signal)).toEqual({ outcome: 'dryRun' });
     expect(h.ats.submissions.length).toBe(before);
-    expect(core.results).toEqual([]);
+    expect(core.results).toEqual([{ outcome: 'dryRun' }]);
   });
 
   it('reports failed when the resume is missing, without opening a browser', async () => {

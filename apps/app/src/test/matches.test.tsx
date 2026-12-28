@@ -33,6 +33,15 @@ it('skipping moves a match from New to Skipped', async () => {
   expect(screen.queryByLabelText(ramp)).toBeNull();
 });
 
+it('skipping a job skips it in every search profile', async () => {
+  const rampMatch = db.matches.find((m) => m.job.company.name === 'Ramp')!;
+  db.matches.push({ ...match(2, 'Ramp', 'Senior Backend Engineer', 80), job: rampMatch.job });
+  await openFeed();
+  await fireEvent.press(screen.getByLabelText(`Skip ${ramp}`));
+  await screen.findByText('New (7)');
+  expect(db.matches.filter((m) => m.job.id === rampMatch.job.id).map((m) => m.state)).toEqual(['skipped', 'skipped']);
+});
+
 it('voting saves +1, and pressing it again clears the vote', async () => {
   await openFeed();
   const card = within(screen.getByLabelText(ramp));
