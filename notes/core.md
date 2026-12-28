@@ -39,6 +39,9 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Current salary and pronouns are never filled from desiredSalary or gender (Joey): exact saved answer or Needs you.
 - Fact select/radio options are mapped by rules checked in order (declined and "not" first), so "Female" never matches "Male" and "not a protected veteran" never matches "protected veteran"; a free-text fact (salary, start date, notice) against options that don't contain it is null. Salary is sent as plain digits, notice as "N days".
 - Fact classification splits on punctuation ("Race/Ethnicity" → two words); bank matching keeps `normalizeQuestion`, which drops punctuation so "U.S." still equals "US".
+- Contact questions (Joey): name, first/last name, email, phone, LinkedIn, GitHub, postal code and location are filled from users (location = home location plus its nearest state, else country, via location_ancestors), else an exact saved answer, else Needs you; never the LLM. Matched by anchored label shapes ("Email", "What is your email address"), so "Which email clients have you supported?" is an ordinary question.
+- Assumption (unconfirmed): first name = first word of fullName, last name = the rest; a one-word fullName leaves last name as Needs you. Alternative: separate firstName/lastName columns on users.
+- Preferred name is never filled from fullName: exact saved answer or Needs you.
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.

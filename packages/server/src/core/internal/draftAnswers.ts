@@ -7,6 +7,7 @@ import {
 } from '../../db/schema/index.js';
 import type { LlmProvider } from '../../llm/llm.js';
 import { normalizeQuestion } from '../answers/normalize.js';
+import { answerFromContact, type Contact, contactKind, loadContact } from './contactFacts.js';
 import { answerFromFacts, factKind } from './personalFacts.js';
 
 export type Question = { question: string; options?: string[] };
@@ -59,8 +60,8 @@ const system = `You draft answers to job application questions for one applicant
 Write plainly and specifically, like a person typing: no buzzwords, no filler, no "I am excited to".
 Use only facts from the applicant's profile and example answers. Never invent employers, numbers or dates.
 If the facts don't answer a question, set its answer to null.
-Never guess a personal fact (salary, work authorization, visa or sponsorship, start date, notice,
-relocation, gender, race, veteran or disability status): return null instead.
+Never guess a personal fact (name, email, phone, links, address or location, salary, work authorization,
+visa or sponsorship, start date, notice, relocation, gender, race, veteran or disability status): return null instead.
 When options are listed, the answer must be exactly one of them.
 Reply with one JSON object: {"answers":[{"index":number,"answer":string|null,"confidence":"medium"|"low"}]}.
 Use "medium" only when the facts clearly support the answer.`;
@@ -108,10 +109,15 @@ async function loadFacts(db: Db, userId: number): Promise<UserQuestions | null> 
 
 const withoutUserId = ({ userId: _userId, ...facts }: typeof userQuestions.$inferSelect): UserQuestions => facts;
 
-// A personal fact: the saved fact, or failing that an exact saved answer; never the model.
-function fromFacts(facts: UserQuestions | null, q: Question): Proposal | null {
-  const kind = factKind(q.question);
-  const answer = kind && answerFromFacts(kind, facts, q.options);
+type Personal = { facts: UserQuestions | null; contact: Contact | null };
+
+const isPersonal = (q: Question) => contactKind(q.question) !== null || factKind(q.question) !== null;
+
+// A personal fact: the stored value, or failing that an exact saved answer; never the model.
+function fromFacts({ facts, contact }: Personal, q: Question): Proposal | null {
+  const ck = contactKind(q.question);
+  const fk = ck ? null : factKind(q.question);
+  const answer = ck ? answerFromContact(ck, contact, q.options) : fk && answerFromFacts(fk, facts, q.options);
   return answer ? { answer, source: 'answerBank', confidence: 'high' } : null;
 }
 
@@ -125,7 +131,8 @@ export async function draftAnswers(
 ): Promise<Draft[]> {
   const existing = await db.select().from(applicationDrafts).where(eq(applicationDrafts.applicationId, applicationId));
   const known = new Map(existing.map((d) => [normalizeQuestion(d.question), d]));
-  const [bank, facts] = await Promise.all([loadBank(db, userId), loadFacts(db, userId)]);
+  const [bank, facts, contact] = await Promise.all([loadBank(db, userId), loadFacts(db, userId), loadContact(db, userId)]);
+  const personal: Personal = { facts, contact };
 
   // Only questions with no draft yet are drafted; a repeat question in one request is drafted once.
   const fresh = new Map<string, Question>();
@@ -137,10 +144,10 @@ export async function draftAnswers(
   const fromSavedAnswer = new Set<string>();
   const forLlm: [string, Question][] = [];
   for (const [key, q] of fresh) {
-    const fact = fromFacts(facts, q);
+    const fact = fromFacts(personal, q);
     const banked = fact ? null : fromBank(bank.get(key), q);
     if (banked) fromSavedAnswer.add(key);
-    const answered = fact ?? banked ?? (factKind(q.question) ? needsYou : null);
+    const answered = fact ?? banked ?? (isPersonal(q) ? needsYou : null);
     if (answered) proposals.set(key, answered);
     else forLlm.push([key, q]);
   }
