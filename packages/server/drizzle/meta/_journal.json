@@ -40,15 +40,29 @@
     {
       "idx": 5,
       "version": "7",
-      "when": 1798421403183,
-      "tag": "0005_apply_step",
+      "when": 1798420666072,
+      "tag": "0005_source_kind_company_key",
       "breakpoints": true
     },
     {
       "idx": 6,
       "version": "7",
-      "when": 1798421712434,
-      "tag": "0006_cover_letter_name",
+      "when": 1798420949998,
+      "tag": "0006_remove_skipped_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798424928121,
+      "tag": "0007_apply_step",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798424950061,
+      "tag": "0008_cover_letter_name",
       "breakpoints": true
     }
   ]

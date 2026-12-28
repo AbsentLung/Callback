@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { companyRow } from '../../db/companies.js';
 import { applications, companies, jobs, matches, searchProfiles, sources, users } from '../../db/schema/index.js';
 import { buildApp } from '../app.js';
 import { createTestApp, noLlm, recordingQueue, resetDb, type TestApp, testServiceToken } from '../testApp.js';
@@ -19,7 +20,7 @@ beforeEach(async () => {
   await resetDb(t.db);
   await t.db.update(users).set({ resumeKey: 'resumes/1/cv.pdf' }).where(eq(users.id, t.userId));
   const [p] = await t.db.insert(searchProfiles).values({ userId: t.userId, name: 'SWE', salaryFloor: 1 }).returning();
-  const [c] = await t.db.insert(companies).values({ name: 'Acme' }).returning();
+  const [c] = await t.db.insert(companies).values(companyRow('Acme')).returning();
   const [s] = await t.db.select().from(sources).limit(1);
   const [j] = await t.db.insert(jobs).values({
     companyId: c!.id, sourceId: s!.id, externalId: 'e', url: 'https://x', title: 'Engineer', titleKey: 'engineer', raw: {},

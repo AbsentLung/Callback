@@ -1,6 +1,6 @@
 {
-  "id": "cbf24b37-10ad-41e1-afa7-ca50ba2c9b98",
-  "prevId": "8b6f6539-1c4c-4ef1-816e-5cdb48439064",
+  "id": "b3b53248-9012-42be-985c-916e84a96976",
+  "prevId": "a71f7b64-39a7-4f5e-862a-9257b8cc158e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -14,19 +14,25 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "companies_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "name": {
           "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nameKey": {
+          "name": "nameKey",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -49,25 +55,32 @@
         "companies_companySizeId_company_sizes_id_fk": {
           "name": "companies_companySizeId_company_sizes_id_fk",
           "tableFrom": "companies",
-          "tableTo": "company_sizes",
           "columnsFrom": [
             "companySizeId"
           ],
+          "tableTo": "company_sizes",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "companies_name_unique": {
           "name": "companies_name_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "name"
-          ]
+          ],
+          "nullsNotDistinct": false
+        },
+        "companies_nameKey_unique": {
+          "name": "companies_nameKey_unique",
+          "columns": [
+            "nameKey"
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -109,37 +122,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "company_boards_companyId_companies_id_fk": {
           "name": "company_boards_companyId_companies_id_fk",
           "tableFrom": "company_boards",
-          "tableTo": "companies",
           "columnsFrom": [
             "companyId"
           ],
+          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "company_boards_sourceId_sources_id_fk": {
           "name": "company_boards_sourceId_sources_id_fk",
           "tableFrom": "company_boards",
-          "tableTo": "sources",
           "columnsFrom": [
             "sourceId"
           ],
+          "tableTo": "sources",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -166,15 +179,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "company_sizes_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "label": {
@@ -202,10 +215,10 @@
       "uniqueConstraints": {
         "company_sizes_label_unique": {
           "name": "company_sizes_label_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "label"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -247,37 +260,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "location_ancestors_ancestorId_locations_id_fk": {
           "name": "location_ancestors_ancestorId_locations_id_fk",
           "tableFrom": "location_ancestors",
-          "tableTo": "locations",
           "columnsFrom": [
             "ancestorId"
           ],
+          "tableTo": "locations",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "location_ancestors_descendantId_locations_id_fk": {
           "name": "location_ancestors_descendantId_locations_id_fk",
           "tableFrom": "location_ancestors",
-          "tableTo": "locations",
           "columnsFrom": [
             "descendantId"
           ],
+          "tableTo": "locations",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -304,15 +317,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "locations_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "name": {
@@ -347,24 +360,24 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "locations_parentId_locations_id_fk": {
           "name": "locations_parentId_locations_id_fk",
           "tableFrom": "locations",
-          "tableTo": "locations",
           "columnsFrom": [
             "parentId"
           ],
+          "tableTo": "locations",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -383,15 +396,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "markets_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "name": {
@@ -407,10 +420,10 @@
       "uniqueConstraints": {
         "markets_name_unique": {
           "name": "markets_name_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "name"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -427,15 +440,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "skills_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "name": {
@@ -451,10 +464,10 @@
       "uniqueConstraints": {
         "skills_name_unique": {
           "name": "skills_name_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "name"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -471,20 +484,27 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "sources_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "name": {
           "name": "name",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "source_kind",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         }
@@ -495,10 +515,10 @@
       "uniqueConstraints": {
         "sources_name_unique": {
           "name": "sources_name_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "name"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -515,15 +535,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "user_answers_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "userId": {
@@ -570,39 +590,39 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "user_answers_question_trgm_idx": {
           "name": "user_answers_question_trgm_idx",
           "columns": [
             {
               "expression": "\"question\" gin_trgm_ops",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "gin",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "user_answers_userId_users_id_fk": {
           "name": "user_answers_userId_users_id_fk",
           "tableFrom": "user_answers",
-          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -621,15 +641,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "user_education_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "userId": {
@@ -681,15 +701,15 @@
         "user_education_userId_users_id_fk": {
           "name": "user_education_userId_users_id_fk",
           "tableFrom": "user_education",
-          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -784,15 +804,15 @@
         "user_questions_userId_users_id_fk": {
           "name": "user_questions_userId_users_id_fk",
           "tableFrom": "user_questions",
-          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -829,28 +849,28 @@
         "user_skills_userId_users_id_fk": {
           "name": "user_skills_userId_users_id_fk",
           "tableFrom": "user_skills",
-          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "user_skills_skillId_skills_id_fk": {
           "name": "user_skills_skillId_skills_id_fk",
           "tableFrom": "user_skills",
-          "tableTo": "skills",
           "columnsFrom": [
             "skillId"
           ],
+          "tableTo": "skills",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -896,37 +916,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "user_watch_companies_userId_users_id_fk": {
           "name": "user_watch_companies_userId_users_id_fk",
           "tableFrom": "user_watch_companies",
-          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "user_watch_companies_companyId_companies_id_fk": {
           "name": "user_watch_companies_companyId_companies_id_fk",
           "tableFrom": "user_watch_companies",
-          "tableTo": "companies",
           "columnsFrom": [
             "companyId"
           ],
+          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -953,15 +973,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "user_work_history_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "userId": {
@@ -1000,15 +1020,15 @@
         "user_work_history_userId_users_id_fk": {
           "name": "user_work_history_userId_users_id_fk",
           "tableFrom": "user_work_history",
-          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1027,15 +1047,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "users_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "email": {
@@ -1143,25 +1163,25 @@
         "users_homeLocationId_locations_id_fk": {
           "name": "users_homeLocationId_locations_id_fk",
           "tableFrom": "users",
-          "tableTo": "locations",
           "columnsFrom": [
             "homeLocationId"
           ],
+          "tableTo": "locations",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "users_email_unique": {
           "name": "users_email_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "email"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1178,15 +1198,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "search_profiles_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "userId": {
@@ -1268,15 +1288,15 @@
         "search_profiles_userId_users_id_fk": {
           "name": "search_profiles_userId_users_id_fk",
           "tableFrom": "search_profiles",
-          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1307,28 +1327,28 @@
         "sp_exc_companies_searchProfileId_search_profiles_id_fk": {
           "name": "sp_exc_companies_searchProfileId_search_profiles_id_fk",
           "tableFrom": "sp_exc_companies",
-          "tableTo": "search_profiles",
           "columnsFrom": [
             "searchProfileId"
           ],
+          "tableTo": "search_profiles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "sp_exc_companies_companyId_companies_id_fk": {
           "name": "sp_exc_companies_companyId_companies_id_fk",
           "tableFrom": "sp_exc_companies",
-          "tableTo": "companies",
           "columnsFrom": [
             "companyId"
           ],
+          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1367,28 +1387,28 @@
         "sp_exc_company_sizes_searchProfileId_search_profiles_id_fk": {
           "name": "sp_exc_company_sizes_searchProfileId_search_profiles_id_fk",
           "tableFrom": "sp_exc_company_sizes",
-          "tableTo": "search_profiles",
           "columnsFrom": [
             "searchProfileId"
           ],
+          "tableTo": "search_profiles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "sp_exc_company_sizes_companySizeId_company_sizes_id_fk": {
           "name": "sp_exc_company_sizes_companySizeId_company_sizes_id_fk",
           "tableFrom": "sp_exc_company_sizes",
-          "tableTo": "company_sizes",
           "columnsFrom": [
             "companySizeId"
           ],
+          "tableTo": "company_sizes",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1415,15 +1435,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "sp_exc_keywords_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "searchProfileId": {
@@ -1444,15 +1464,15 @@
         "sp_exc_keywords_searchProfileId_search_profiles_id_fk": {
           "name": "sp_exc_keywords_searchProfileId_search_profiles_id_fk",
           "tableFrom": "sp_exc_keywords",
-          "tableTo": "search_profiles",
           "columnsFrom": [
             "searchProfileId"
           ],
+          "tableTo": "search_profiles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1483,28 +1503,28 @@
         "sp_exc_markets_searchProfileId_search_profiles_id_fk": {
           "name": "sp_exc_markets_searchProfileId_search_profiles_id_fk",
           "tableFrom": "sp_exc_markets",
-          "tableTo": "search_profiles",
           "columnsFrom": [
             "searchProfileId"
           ],
+          "tableTo": "search_profiles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "sp_exc_markets_marketId_markets_id_fk": {
           "name": "sp_exc_markets_marketId_markets_id_fk",
           "tableFrom": "sp_exc_markets",
-          "tableTo": "markets",
           "columnsFrom": [
             "marketId"
           ],
+          "tableTo": "markets",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1543,28 +1563,28 @@
         "sp_exc_skills_searchProfileId_search_profiles_id_fk": {
           "name": "sp_exc_skills_searchProfileId_search_profiles_id_fk",
           "tableFrom": "sp_exc_skills",
-          "tableTo": "search_profiles",
           "columnsFrom": [
             "searchProfileId"
           ],
+          "tableTo": "search_profiles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "sp_exc_skills_skillId_skills_id_fk": {
           "name": "sp_exc_skills_skillId_skills_id_fk",
           "tableFrom": "sp_exc_skills",
-          "tableTo": "skills",
           "columnsFrom": [
             "skillId"
           ],
+          "tableTo": "skills",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1603,28 +1623,28 @@
         "sp_exc_sources_searchProfileId_search_profiles_id_fk": {
           "name": "sp_exc_sources_searchProfileId_search_profiles_id_fk",
           "tableFrom": "sp_exc_sources",
-          "tableTo": "search_profiles",
           "columnsFrom": [
             "searchProfileId"
           ],
+          "tableTo": "search_profiles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "sp_exc_sources_sourceId_sources_id_fk": {
           "name": "sp_exc_sources_sourceId_sources_id_fk",
           "tableFrom": "sp_exc_sources",
-          "tableTo": "sources",
           "columnsFrom": [
             "sourceId"
           ],
+          "tableTo": "sources",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1651,15 +1671,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "sp_job_titles_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "searchProfileId": {
@@ -1680,15 +1700,15 @@
         "sp_job_titles_searchProfileId_search_profiles_id_fk": {
           "name": "sp_job_titles_searchProfileId_search_profiles_id_fk",
           "tableFrom": "sp_job_titles",
-          "tableTo": "search_profiles",
           "columnsFrom": [
             "searchProfileId"
           ],
+          "tableTo": "search_profiles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1719,28 +1739,28 @@
         "sp_locations_searchProfileId_search_profiles_id_fk": {
           "name": "sp_locations_searchProfileId_search_profiles_id_fk",
           "tableFrom": "sp_locations",
-          "tableTo": "search_profiles",
           "columnsFrom": [
             "searchProfileId"
           ],
+          "tableTo": "search_profiles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "sp_locations_locationId_locations_id_fk": {
           "name": "sp_locations_locationId_locations_id_fk",
           "tableFrom": "sp_locations",
-          "tableTo": "locations",
           "columnsFrom": [
             "locationId"
           ],
+          "tableTo": "locations",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1767,15 +1787,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "application_answers_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "applicationId": {
@@ -1802,15 +1822,15 @@
         "application_answers_applicationId_applications_id_fk": {
           "name": "application_answers_applicationId_applications_id_fk",
           "tableFrom": "application_answers",
-          "tableTo": "applications",
           "columnsFrom": [
             "applicationId"
           ],
+          "tableTo": "applications",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1829,15 +1849,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "application_drafts_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "applicationId": {
@@ -1899,24 +1919,24 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "application_drafts_applicationId_applications_id_fk": {
           "name": "application_drafts_applicationId_applications_id_fk",
           "tableFrom": "application_drafts",
-          "tableTo": "applications",
           "columnsFrom": [
             "applicationId"
           ],
+          "tableTo": "applications",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1935,15 +1955,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "applications_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "matchId": {
@@ -1984,12 +2004,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "coverLetterName": {
-          "name": "coverLetterName",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "appliedAt": {
           "name": "appliedAt",
           "type": "timestamp with time zone",
@@ -2016,25 +2030,6 @@
         },
         "dismissedAt": {
           "name": "dismissedAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "step": {
-          "name": "step",
-          "type": "apply_step",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stepMessage": {
-          "name": "stepMessage",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stepAt": {
-          "name": "stepAt",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -2101,9 +2096,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "applications_appliedAt_index": {
           "name": "applications_appliedAt_index",
@@ -2116,24 +2111,24 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "applications_matchId_matches_id_fk": {
           "name": "applications_matchId_matches_id_fk",
           "tableFrom": "applications",
-          "tableTo": "matches",
           "columnsFrom": [
             "matchId"
           ],
+          "tableTo": "matches",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2187,37 +2182,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "job_locations_jobId_jobs_id_fk": {
           "name": "job_locations_jobId_jobs_id_fk",
           "tableFrom": "job_locations",
-          "tableTo": "jobs",
           "columnsFrom": [
             "jobId"
           ],
+          "tableTo": "jobs",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "job_locations_locationId_locations_id_fk": {
           "name": "job_locations_locationId_locations_id_fk",
           "tableFrom": "job_locations",
-          "tableTo": "locations",
           "columnsFrom": [
             "locationId"
           ],
+          "tableTo": "locations",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2244,15 +2239,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "jobs_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "companyId": {
@@ -2402,9 +2397,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "jobs_companyId_titleKey_index": {
           "name": "jobs_companyId_titleKey_index",
@@ -2423,9 +2418,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "jobs_lastSeen_index": {
           "name": "jobs_lastSeen_index",
@@ -2438,50 +2433,50 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "jobs_companyId_companies_id_fk": {
           "name": "jobs_companyId_companies_id_fk",
           "tableFrom": "jobs",
-          "tableTo": "companies",
           "columnsFrom": [
             "companyId"
           ],
+          "tableTo": "companies",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "jobs_sourceId_sources_id_fk": {
           "name": "jobs_sourceId_sources_id_fk",
           "tableFrom": "jobs",
-          "tableTo": "sources",
           "columnsFrom": [
             "sourceId"
           ],
+          "tableTo": "sources",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "jobs_duplicateOf_jobs_id_fk": {
           "name": "jobs_duplicateOf_jobs_id_fk",
           "tableFrom": "jobs",
-          "tableTo": "jobs",
           "columnsFrom": [
             "duplicateOf"
           ],
+          "tableTo": "jobs",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2500,15 +2495,15 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
-            "type": "always",
             "name": "matches_id_seq",
-            "schema": "public",
             "increment": "1",
-            "startWith": "1",
             "minValue": "1",
             "maxValue": "2147483647",
+            "startWith": "1",
             "cache": "1",
-            "cycle": false
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
           }
         },
         "searchProfileId": {
@@ -2574,9 +2569,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "matches_jobId_index": {
           "name": "matches_jobId_index",
@@ -2589,9 +2584,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "matches_searchProfileId_state_score_index": {
           "name": "matches_searchProfileId_state_score_index",
@@ -2616,37 +2611,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "matches_searchProfileId_search_profiles_id_fk": {
           "name": "matches_searchProfileId_search_profiles_id_fk",
           "tableFrom": "matches",
-          "tableTo": "search_profiles",
           "columnsFrom": [
             "searchProfileId"
           ],
+          "tableTo": "search_profiles",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "matches_jobId_jobs_id_fk": {
           "name": "matches_jobId_jobs_id_fk",
           "tableFrom": "matches",
-          "tableTo": "jobs",
           "columnsFrom": [
             "jobId"
           ],
+          "tableTo": "jobs",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2669,17 +2664,6 @@
         "A",
         "B",
         "C"
-      ]
-    },
-    "public.apply_step": {
-      "name": "apply_step",
-      "schema": "public",
-      "values": [
-        "opening",
-        "reading",
-        "drafting",
-        "waitingForYou",
-        "submitting"
       ]
     },
     "public.autopilot": {
@@ -2819,6 +2803,14 @@
         "declined"
       ]
     },
+    "public.source_kind": {
+      "name": "source_kind",
+      "schema": "public",
+      "values": [
+        "careerPage",
+        "board"
+      ]
+    },
     "public.veteran": {
       "name": "veteran",
       "schema": "public",
@@ -2840,10 +2832,10 @@
     }
   },
   "schemas": {},
+  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},
