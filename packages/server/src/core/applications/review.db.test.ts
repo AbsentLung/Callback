@@ -66,7 +66,7 @@ describe('POST /applications/:id/retry', () => {
     const oldId = await startAttempt();
     await t.db.insert(applicationDrafts).values([
       { applicationId: oldId, question: 'Q1', answer: 'A1', source: 'llm', confidence: 'medium', saveToBank: true },
-      { applicationId: oldId, question: 'Q2', answer: null },
+      { applicationId: oldId, question: 'Q2', answer: null, required: true },
     ]);
     await end(oldId);
     t.queue.sent.length = 0;
@@ -82,6 +82,10 @@ describe('POST /applications/:id/retry', () => {
     );
     expect((await row(oldId)).dismissedAt).not.toBeNull();
     expect(t.queue.sent).toEqual([{ name: 'apply', data: { applicationId: item.id } }]);
+    const approve = await inject('POST', `/applications/${item.id}/approve`, {
+      answers: [{ question: 'Q2', answer: '', saveToBank: false }],
+    });
+    expect(approve.statusCode).toBe(400);
   });
 
   it('409s while running, once submitted, or at the company cap; 404 for others', async () => {
