@@ -7,3 +7,4 @@ export * from './searchProfiles.js';
 export * from './matches.js';
 export * from './applications.js';
 export * from './answers.js';
+export * from './watchedCompanies.js';

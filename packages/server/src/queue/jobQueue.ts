@@ -21,6 +21,12 @@ export const schedules: { name: QueueName; cron: string }[] = [
   { name: 'dailyPick', cron: '0 5 * * *' },
 ];
 
+// Set on the queue, so the 5 AM scheduled job and a manual send both get it: writing 50 fit
+// notes on a small local model can outlast pg-boss's 15-minute default.
+export const queueOptions: Partial<Record<QueueName, { expireInSeconds: number }>> = {
+  dailyPick: { expireInSeconds: 2 * 60 * 60 },
+};
+
 export type SendOptions = { retryLimit: number; expireInSeconds: number; heartbeatSeconds: number };
 
 // Set per job, not per queue, because pg-boss can't change a queue's heartbeat once it exists.
