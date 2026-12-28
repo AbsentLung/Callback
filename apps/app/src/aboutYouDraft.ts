@@ -64,12 +64,13 @@ export function toSaveBodies(d: AboutYouDraft): { basics: PatchMe; questions: Us
 }
 
 // The resume only fills fields still blank, so nothing the user typed is overwritten.
-export function fillBlankBasics(d: AboutYouDraft, basics: ResumeBasics): AboutYouDraft {
+export function fillBlankBasics(d: AboutYouDraft, basics: ResumeBasics, home: Location | null = null): AboutYouDraft {
   const fill = (current: string, proposed: string | null) => (current.trim() === '' && proposed ? proposed : current);
   return {
     ...d,
     fullName: fill(d.fullName, basics.fullName), email: fill(d.email, basics.email), phone: fill(d.phone, basics.phone),
     linkedinUrl: fill(d.linkedinUrl, basics.linkedinUrl), githubUrl: fill(d.githubUrl, basics.githubUrl),
+    homeLocation: d.homeLocation ?? home,
   };
 }
 
@@ -77,5 +78,5 @@ export function useAboutYouDraft(me: MeView, questions: UserQuestions) {
   const [draft, setDraft] = useState(() => toAboutYouDraft(me, questions));
   const set = <K extends keyof AboutYouDraft>(key: K, value: AboutYouDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
-  return { draft, set, fillFromResume: (basics: ResumeBasics) => setDraft((d) => fillBlankBasics(d, basics)) };
+  return { draft, set, fillFromResume: (basics: ResumeBasics, home: Location | null = null) => setDraft((d) => fillBlankBasics(d, basics, home)) };
 }

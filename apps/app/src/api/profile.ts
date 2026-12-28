@@ -1,5 +1,5 @@
 import {
-  type AddUserSkill, type createEducationSchema, type createWorkHistorySchema, educationSchema, meViewSchema, type PatchMe, resumeParseResultSchema, userQuestionsSchema,
+  type AddUserSkill, type createEducationSchema, type Location, locationSchema, type ResumeParseResult, type createWorkHistorySchema, educationSchema, meViewSchema, type PatchMe, resumeParseResultSchema, userQuestionsSchema,
   type UserQuestions, userSkillSchema, workHistorySchema,
 } from '@callback/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -45,6 +45,25 @@ export function useUploadResume() {
       return api('/me/resume', meViewSchema, { method: 'PUT', body: form });
     },
     onSuccess: (me) => queryClient.setQueryData(['me'], me),
+  });
+}
+
+// The import names the home location only by id and name; the form needs its full path, so look it up.
+async function findLocation(home: { id: number; name: string }): Promise<Location | null> {
+  const found = await api(`/locations?q=${encodeURIComponent(home.name)}`, z.array(locationSchema));
+  return found.find((l) => l.id === home.id) ?? null;
+}
+
+// LinkedIn's data-export ZIP in, the same proposals as resume parse out. Nothing is saved.
+export function useLinkedinImport() {
+  return useMutation({
+    mutationFn: async (file: { blob: Blob; name: string }): Promise<{ proposals: ResumeParseResult; home: Location | null }> => {
+      const form = new FormData();
+      form.append('file', file.blob, file.name);
+      const proposals = await api('/me/linkedin-import', resumeParseResultSchema, { method: 'POST', body: form });
+      const home = proposals.homeLocation ? await findLocation(proposals.homeLocation) : null;
+      return { proposals, home };
+    },
   });
 }
 
