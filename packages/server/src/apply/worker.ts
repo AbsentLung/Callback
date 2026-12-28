@@ -6,6 +6,7 @@ import type { ApplyMode, ApplyTarget, Id } from '@callback/shared';
 import type { JsonGetter } from '../fetch/sources/http.js';
 import type { BlobStorage } from '../storage/blobStorage.js';
 import type { CoreClient } from './coreClient.js';
+import { type AttemptState, settle } from './context.js';
 import { type ApplyOutcome, runApply } from './engine.js';
 import { watchAshbyForm } from './ats/ashby.js';
 import { setAtsFields } from './ats/fields.js';
@@ -73,6 +74,7 @@ export async function handleApplyJob(deps: WorkerDeps, applicationId: Id, signal
   let context: BrowserContext | null = null;
   let resume: TempFile | null = null;
   let coverLetter: TempFile | null = null;
+  const attempt: AttemptState = { submitMayHaveGone: false };
   const closeOnCancel = () => void context?.close().catch(() => undefined);
   signal.addEventListener('abort', closeOnCancel, { once: true });
   try {
@@ -93,11 +95,11 @@ export async function handleApplyJob(deps: WorkerDeps, applicationId: Id, signal
     await page.goto(target.url);
     return await runApply({
       applicationId, mode: target.mode, page, core: deps.core, resumePath: resume.path, coverLetterPath: coverLetter?.path ?? null,
-      dryRun: deps.dryRun, humanWaitMs: deps.humanWaitMs, autopilot: target.autopilot, signal,
+      dryRun: deps.dryRun, humanWaitMs: deps.humanWaitMs, autopilot: target.autopilot, signal, attempt,
     });
   } catch (err) {
-    // Failed before the engine could report: tell Core here, if it is reachable at all.
-    const outcome: ApplyOutcome = { outcome: 'failed', error: signal.aborted ? 'Cancelled' : errorText(err) };
+    // The engine couldn't report (or never ran): tell Core here, if it is reachable at all. Unclear once Submit may have gone.
+    const outcome = settle({ outcome: 'failed', error: signal.aborted ? 'Cancelled' : errorText(err) }, attempt);
     await deps.core.result(applicationId, outcome).catch((e: unknown) => console.error('apply: could not report result', e));
     return outcome;
   } finally {
