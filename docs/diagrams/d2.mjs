@@ -19,7 +19,7 @@ const T = {
   company_sizes: ['id (PK)', 'label  (Small, Medium...)', 'minEmployees (int)', 'maxEmployees (int, nullable)'],
   sp_exc_keywords: ['id (PK)', 'searchProfileId (FK)', 'keyword'],
   sp_exc_sources: ['searchProfileId (FK, PK)', 'sourceId (FK, PK)'],
-  sources: ['id (PK)', 'name  (Greenhouse, Lever...)', 'kind  (careerPage | board)'],
+  sources: ['id (PK)', 'name  (Greenhouse, Lever...)', 'kind  (careerPage | board)', 'lastCalledAt (nullable)'],
   matches: ['id (PK)', 'searchProfileId (FK)', 'jobId (FK)', 'score (real)', 'fitNote (text)', 'vote (smallint, +1 / -1)', 'state (enum)', 'pickedAt (nullable)'],
   jobs: ['id (PK)', 'companyId (FK)', 'sourceId (FK)', 'externalId', 'url', 'title', 'titleKey', 'summary', 'workSetup (enum)', 'employmentType (enum)', 'level (enum)', 'minYears (int)', 'salaryMin (int)', 'salaryMax (int)', 'currency', 'postedAt (nullable)', 'firstSeen', 'lastSeen', 'closedAt', 'duplicateOf (FK)', 'raw (jsonb)'],
   job_locations: ['jobId (FK, PK)', 'locationId (FK, PK)', 'remote (bool)'],

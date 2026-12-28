@@ -1,4 +1,5 @@
 import { decodeEntities, htmlToText } from '../normalize/text.js';
+import { payOf } from './pay.js';
 import type { Employment, PostedPay, WorkSetup } from './types.js';
 
 export type HnRole = { title: string; locationNames: string[]; workSetup: WorkSetup; employment: Employment; pay: PostedPay | null };
@@ -8,7 +9,6 @@ const roleWord = /\b(engineers?|engineering|developers?|designers?|managers?|sci
 const setupWord = /\b(remote|hybrid|on-?site|in[- ]office)\b/i;
 const employmentWord = /\b(full[- ]?time|part[- ]?time|contract(?:or)?|intern(?:ship)?|freelance)\b/i;
 const urlLike = /https?:\/\/|\bwww\.|^[\w-]+(\.[\w-]+)+\/?$/i;
-const amount = /([$€£])?\s?(\d{1,3}(?:[.,]\d{3})*(?:\.\d+)?)\s?(k)?\b/gi;
 const skipWord = /\b(visa|sponsor|equity|relocation|junior|senior|principal)\b.*$/i;
 // Words that say "where" without naming a place we can resolve.
 const notAPlace = /time ?zones?|worldwide|anywhere|global|±|\+\/-|\b(cet|est|pst|utc|gmt|amer|emea|apac|latam)\b|\d/i;
@@ -20,23 +20,6 @@ function employmentOf(text: string): Employment | null {
   if (m.startsWith('part')) return 'partTime';
   if (m.startsWith('intern')) return 'intern';
   return 'contract';
-}
-
-// "$80k to $160k", "220K–300K", "$25 USD/hour": the lowest and highest amounts in the part.
-export function payOf(text: string): PostedPay | null {
-  if (!/[$€£]|\d\s?k\b|\b(usd|eur|gbp)\b/i.test(text)) return null;
-  const values: number[] = [];
-  let symbol: string | undefined;
-  for (const m of text.matchAll(amount)) {
-    const n = Number(m[2]!.replace(/,/g, '')) * (m[3] ? 1000 : 1);
-    if (n > 0) values.push(n);
-    symbol ??= m[1];
-  }
-  if (values.length === 0) return null;
-  const code = /\b(usd|eur|gbp)\b/i.exec(text)?.[1]?.toUpperCase();
-  const currency = code ?? (symbol === '€' ? 'EUR' : symbol === '£' ? 'GBP' : symbol === '$' ? 'USD' : null);
-  const hourly = /\/\s?h(ou)?r|per hour|hourly/i.test(text);
-  return { min: Math.min(...values), max: Math.max(...values), currency, interval: hourly ? 'hour' : 'year' };
 }
 
 // "Senior Software Engineer, Software Engineer" is two roles; "Infrastructure / Platform Engineer" is one.

@@ -1,5 +1,5 @@
 {
-  "id": "46aa6294-010e-46a9-89a9-9aebc31a065d",
+  "id": "aacf6447-e205-47d1-960d-9bf23884880a",
   "prevId": "fbd2e86a-2c4c-4175-a413-128db03780c8",
   "version": "7",
   "dialect": "postgresql",
@@ -560,6 +560,12 @@
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
+        },
+        "lastCalledAt": {
+          "name": "lastCalledAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -2834,8 +2840,7 @@
       "values": [
         "login",
         "newQuestions",
-        "unsupported",
-        "unclear"
+        "unsupported"
       ]
     },
     "public.job_level": {
