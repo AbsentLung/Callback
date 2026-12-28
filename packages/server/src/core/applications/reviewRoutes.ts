@@ -13,7 +13,7 @@ import type { JobQueue } from '../../queue/jobQueue.js';
 import { normalizeQuestion } from '../answers/normalize.js';
 import { HttpError, notFound } from '../errors.js';
 import { loadListItem } from './readRoutes.js';
-import { queueAttempt, retryApply } from './startApply.js';
+import { copyAttempt, queueAttempt, retryApply } from './startApply.js';
 
 type Deps = { db: Db; queue: JobQueue };
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -63,14 +63,15 @@ export function withEveryDraft(drafts: DraftRow[], answers: Approved[]): Approve
 }
 
 // What Apply's second pass fills: these replace any answers approved earlier for this attempt.
-async function recordApproval(db: Db, userId: number, id: number, approved: Approved[]) {
-  await db.transaction(async (tx) => {
+// An attempt that ended unsubmitted (e.g. a newQuestions handoff) gets a new mode A attempt to carry the answers.
+async function recordApproval(db: Db, userId: number, oldId: number, approved: Approved[]): Promise<number> {
+  return db.transaction(async (tx) => {
     const [attempt] = await tx
       .select({ endedAt: applications.endedAt })
       .from(applications)
-      .where(eq(applications.id, id))
+      .where(eq(applications.id, oldId))
       .for('update');
-    if (attempt!.endedAt) throw new HttpError(409, 'This application has already ended');
+    const id = attempt!.endedAt ? await copyAttempt(tx, userId, oldId, 'A') : oldId;
     const drafts = await tx
       .select({
         question: applicationDrafts.question, answer: applicationDrafts.answer, saveToBank: applicationDrafts.saveToBank,
@@ -89,6 +90,7 @@ async function recordApproval(db: Db, userId: number, id: number, approved: Appr
     }
     // A blank answer leaves the field empty on the form; it isn't worth saving.
     for (const a of answers) if (a.saveToBank && a.answer.trim()) await saveToBank(tx, userId, a);
+    return id;
   });
 }
 
@@ -135,14 +137,16 @@ export async function reviewRoutes(api: FastifyInstance, { db, queue }: Deps): P
     return reply.status(204).send();
   });
 
-  api.post('/applications/:id/approve', async (req, reply) => {
+  // The id may be new (see recordApproval), so the list item is returned.
+  api.post('/applications/:id/approve', async (req, reply): Promise<ApplicationListItem> => {
     const { id } = idParamsSchema.parse(req.params);
     const { answers } = approveApplicationSchema.parse(req.body);
     const attempt = await ownAttempt(db, req.userId, id);
     if (attempt.appliedAt) throw new HttpError(409, 'This application was already submitted');
-    await recordApproval(db, req.userId, id, answers.map((a) => ({ ...a, answer: a.answer.trim() })));
+    const target = await recordApproval(db, req.userId, id, answers.map((a) => ({ ...a, answer: a.answer.trim() })));
     // Apply's mode A sees saved answers and runs its fill-and-submit pass.
-    await queueAttempt(db, queue, id);
-    return reply.status(202).send();
+    await queueAttempt(db, queue, target);
+    reply.status(202);
+    return loadListItem(db, req.userId, target);
   });
 }

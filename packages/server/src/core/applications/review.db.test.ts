@@ -66,7 +66,7 @@ describe('POST /applications/:id/retry', () => {
     const oldId = await startAttempt();
     await t.db.insert(applicationDrafts).values([
       { applicationId: oldId, question: 'Q1', answer: 'A1', source: 'llm', confidence: 'medium', saveToBank: true },
-      { applicationId: oldId, question: 'Q2', answer: null },
+      { applicationId: oldId, question: 'Q2', answer: null, required: true },
     ]);
     await end(oldId);
     t.queue.sent.length = 0;
@@ -82,6 +82,10 @@ describe('POST /applications/:id/retry', () => {
     );
     expect((await row(oldId)).dismissedAt).not.toBeNull();
     expect(t.queue.sent).toEqual([{ name: 'apply', data: { applicationId: item.id } }]);
+    const approve = await inject('POST', `/applications/${item.id}/approve`, {
+      answers: [{ question: 'Q2', answer: '', saveToBank: false }],
+    });
+    expect(approve.statusCode).toBe(400);
   });
 
   it('409s while running, once submitted, or at the company cap; 404 for others', async () => {
@@ -190,14 +194,36 @@ describe('POST /applications/:id/approve', () => {
     expect(sent.map((a) => a.answer)).toEqual(['second', 'x']);
   });
 
-  it('409s once the attempt ended or was submitted, saving nothing', async () => {
+  it('on an ended, unsubmitted attempt, starts a new mode A attempt carrying the answers', async () => {
+    const oldId = await startAttempt();
+    await t.db.insert(applicationDrafts).values({ applicationId: oldId, question: 'Why us?', answer: null, required: true });
+    await end(oldId);
+    t.queue.sent.length = 0;
+    const res = await approve(oldId, [{ question: 'Why us?', answer: 'Mine', saveToBank: true }]);
+    expect(res.statusCode).toBe(202);
+    const item = res.json();
+    expect(item.id).not.toBe(oldId);
+    expect(item).toMatchObject({ mode: 'A', handoff: null, appliedAt: null });
+    const sent = await t.db.select().from(applicationAnswers).where(eq(applicationAnswers.applicationId, item.id));
+    expect(sent.map((a) => [a.question, a.answer])).toEqual([['Why us?', 'Mine']]);
+    expect((await row(oldId)).dismissedAt).not.toBeNull();
+    expect((await bankRows()).map((a) => a.answer)).toEqual(['Mine']);
+    expect(t.queue.sent).toEqual([{ name: 'apply', data: { applicationId: item.id } }]);
+  });
+
+  it('returns the list item for the same id on a running attempt', async () => {
     const id = await startAttempt();
-    await end(id);
+    const res = await approve(id, []);
+    expect(res.statusCode).toBe(202);
+    expect(res.json()).toMatchObject({ id });
+  });
+
+  it('409s once submitted, saving nothing', async () => {
+    const id = await startAttempt();
+    await end(id, { appliedAt: new Date() });
     t.queue.sent.length = 0;
     expect((await approve(id, [{ question: 'Q', answer: 'A', saveToBank: true }])).statusCode).toBe(409);
     expect(await bankRows()).toEqual([]);
     expect(t.queue.sent).toEqual([]);
-    await end(id, { appliedAt: new Date() });
-    expect((await approve(id, [])).statusCode).toBe(409);
   });
 });
