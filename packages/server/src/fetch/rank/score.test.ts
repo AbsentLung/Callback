@@ -21,7 +21,7 @@ function ctx(extra: Partial<ProfileContext> = {}): ProfileContext {
     levels: new Set(['senior']),
     locationIds: new Set([loc('New York City')]),
     homeLocationId: null,
-    excludedCompanyIds: new Set(), excludedSourceIds: new Set(), excludedCompanySizeIds: new Set(),
+    excludedCompanyIds: new Set(), excludedSourceIds: new Set(), excludedCompanySizeIds: new Set(), excludedMarketIds: new Set(),
     excludedKeywords: [], excludedSkills: [],
     userSkills: new Set(['typescript', 'postgresql']),
     userYears: 8,
@@ -35,7 +35,7 @@ function ctx(extra: Partial<ProfileContext> = {}): ProfileContext {
 
 function job(extra: Partial<JobForScoring> = {}): JobForScoring {
   return {
-    companyId: 1, sourceId: 1, companySizeId: null,
+    companyId: 1, sourceId: 1, companySizeId: null, marketIds: [],
     title: 'Senior Software Engineer', titleKey: 'senior software engineer',
     summary: 'TypeScript and PostgreSQL. 5+ years of experience.',
     workSetup: 'hybrid', employmentType: 'fullTime', level: 'senior', minYears: 5,
@@ -56,6 +56,7 @@ describe('dealbreakers', () => {
     ['company', job(), ctx({ excludedCompanyIds: new Set([1]) })],
     ['source', job(), ctx({ excludedSourceIds: new Set([1]) })],
     ['companySize', job({ companySizeId: 3 }), ctx({ excludedCompanySizeIds: new Set([3]) })],
+    ['market', job({ marketIds: [2, 5] }), ctx({ excludedMarketIds: new Set([5]) })],
     ['workSetup', job({ workSetup: 'onsite' }), ctx({ setupOk: { remote: true, hybrid: true, onsite: false } })],
     ['employmentType', job({ employmentType: 'contract' }), ctx()],
     ['salary', job({ salaryMin: 90_000, salaryMax: 120_000 }), ctx()],
@@ -82,6 +83,10 @@ describe('dealbreakers', () => {
     expect(reason(job({ locations: [{ locationId: loc('United States'), remote: false }] }))).toBeNull();
     expect(reason(job({ locations: [] }))).toBeNull();
     expect(reason(job({ locations: [{ locationId: loc('London'), remote: true }] }))).toBe('location');
+  });
+
+  it('lets a company with no known markets through', () => {
+    expect(reason(job({ marketIds: [] }), ctx({ excludedMarketIds: new Set([5]) }))).toBeNull();
   });
 
   it('lets an unknown work setup through', () => {

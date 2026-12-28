@@ -33,7 +33,18 @@ export const companies = pgTable('companies', {
   nameKey: text().notNull().unique(),
   companySizeId: integer().references(() => companySizes.id),
   summary: text(),
+  // When the model last read a posting for markets and size, so a company is asked only once.
+  detailsCheckedAt: timestamp({ withTimezone: true }),
 });
+
+export const companyMarkets = pgTable(
+  'company_markets',
+  {
+    companyId: integer().notNull().references(() => companies.id, { onDelete: 'cascade' }),
+    marketId: integer().notNull().references(() => markets.id),
+  },
+  (t) => [primaryKey({ columns: [t.companyId, t.marketId] }), index().on(t.marketId)],
+);
 
 export const locations = pgTable(
   'locations',
