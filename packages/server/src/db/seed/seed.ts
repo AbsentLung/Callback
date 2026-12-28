@@ -22,10 +22,14 @@ async function findOrCreateLocation(tx: Tx, node: LocationNode, parentId: number
     .select({ id: locations.id })
     .from(locations)
     .where(and(eq(locations.name, node.name), parentMatch));
-  if (existing) return existing.id;
+  if (existing) {
+    // Rows seeded before geonameId existed get it now.
+    if (node.geonameId) await tx.update(locations).set({ geonameId: node.geonameId }).where(and(eq(locations.id, existing.id), isNull(locations.geonameId)));
+    return existing.id;
+  }
   const [created] = await tx
     .insert(locations)
-    .values({ name: node.name, kind: node.kind, parentId })
+    .values({ name: node.name, kind: node.kind, parentId, geonameId: node.geonameId ?? null })
     .returning({ id: locations.id });
   if (!created) throw new Error(`failed to insert location ${node.name}`);
   return created.id;

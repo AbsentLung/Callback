@@ -23,7 +23,7 @@ const T = {
   matches: ['id (PK)', 'searchProfileId (FK)', 'jobId (FK)', 'score (real)', 'fitNote (text)', 'vote (smallint, +1 / -1)', 'state (enum)', 'pickedAt (nullable)'],
   jobs: ['id (PK)', 'companyId (FK)', 'sourceId (FK)', 'externalId', 'url', 'title', 'titleKey', 'summary', 'workSetup (enum)', 'employmentType (enum)', 'level (enum)', 'minYears (int)', 'salaryMin (int)', 'salaryMax (int)', 'currency', 'postedAt (nullable)', 'firstSeen', 'lastSeen', 'closedAt', 'duplicateOf (FK)', 'raw (jsonb)'],
   job_locations: ['jobId (FK, PK)', 'locationId (FK, PK)', 'remote (bool)'],
-  locations: ['id (PK)', 'name', 'kind (enum: country,', 'state, city, hood...)', 'parentId (FK, nullable)'],
+  locations: ['id (PK)', 'name', 'kind (enum: country,', 'state, city, hood...)', 'parentId (FK, nullable)', 'geonameId (unique, nullable)'],
   location_ancestors: ['ancestorId (FK, PK)', 'descendantId (FK, PK)', 'depth (int)'],
   companies: ['id (PK)', 'name', 'nameKey  (unique, companyNameKey)', 'companySizeId (FK)', 'summary  (v5)'],
   company_boards: ['companyId (FK)', 'sourceId (FK, PK)', 'boardToken (PK)'],
