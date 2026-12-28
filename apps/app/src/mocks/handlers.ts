@@ -28,7 +28,7 @@ function findMatch(id: string | readonly string[] | undefined) {
 
 function toListItem(a: MockApplication): ApplicationListItem {
   const { id, title, companyName, mode, handoff, appliedAt, location, salaryMin, salaryMax } = a;
-  const unansweredDrafts = db.drafts.filter((d) => d.applicationId === id && d.answer === null).length;
+  const unansweredDrafts = db.drafts.filter((d) => d.applicationId === id && d.answer === null && d.required).length;
   return { id, title, companyName, mode, handoff, appliedAt, location, salaryMin, salaryMax, unansweredDrafts };
 }
 

@@ -46,7 +46,7 @@ describe('PATCH /applications/:id/drafts/:draftId', () => {
     const [d] = await t.db.insert(applicationDrafts).values({ applicationId: id, question: 'Why?', answer: 'x', source: 'llm' }).returning();
     const url = `/applications/${id}/drafts/${d!.id}`;
     expect((await inject('PATCH', url, { answer: '  Because  ' })).json()).toEqual({
-      id: d!.id, question: 'Why?', answer: 'Because', source: 'llm', confidence: null, saveToBank: false,
+      id: d!.id, question: 'Why?', answer: 'Because', source: 'llm', confidence: null, saveToBank: false, required: false,
     });
     expect((await inject('PATCH', url, { saveToBank: true })).json()).toMatchObject({ answer: 'Because', saveToBank: true });
     expect((await inject('PATCH', url, { answer: '   ' })).json().answer).toBeNull();
@@ -217,6 +217,19 @@ describe('POST /applications/:id/approve', () => {
     const res = await approve(id, []);
     expect(res.statusCode).toBe(202);
     expect(res.json()).toMatchObject({ id });
+  });
+
+  it('races retry on the same ended attempt without deadlocking: one wins, the other 409s', async () => {
+    for (let i = 0; i < 5; i++) {
+      const oldId = await startAttempt();
+      await end(oldId);
+      const [a, r] = await Promise.all([
+        approve(oldId, []), inject('POST', `/applications/${oldId}/retry`),
+      ]);
+      expect([a.statusCode, r.statusCode].sort()).toEqual([202, 409]);
+      const winner = a.statusCode === 202 ? a : r;
+      await end(winner.json().id);
+    }
   });
 
   it('409s once submitted, saving nothing', async () => {

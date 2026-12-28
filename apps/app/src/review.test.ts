@@ -1,7 +1,7 @@
 import type { ApplicationDraft } from '@callback/shared';
 import { draftChanges, draftTag } from './review';
 
-const base: ApplicationDraft = { id: 1, question: 'Q', answer: 'Yes', source: 'answerBank', confidence: 'high', saveToBank: false };
+const base: ApplicationDraft = { id: 1, question: 'Q', answer: 'Yes', source: 'answerBank', confidence: 'high', saveToBank: false, required: false };
 const llm: ApplicationDraft = { ...base, answer: 'I like it.', source: 'llm', confidence: 'medium', saveToBank: true };
 const blank: ApplicationDraft = { ...base, answer: null, source: null, confidence: null, saveToBank: true };
 

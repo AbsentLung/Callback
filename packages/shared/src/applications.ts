@@ -23,6 +23,7 @@ export const applicationListItemSchema = z.object({
   salaryMin: z.number().int().nullable(),
   salaryMax: z.number().int().nullable(),
   // Drafts with no answer: "New questions (n)" on a Needs you row.
+  // Blank required drafts only; a blank optional one doesn't block approve.
   unansweredDrafts: z.number().int().nonnegative(),
 });
 export type ApplicationListItem = z.infer<typeof applicationListItemSchema>;
@@ -55,8 +56,8 @@ export const applicationDraftSchema = z.object({
   source: draftSourceSchema.nullable(),
   confidence: confidenceSchema.nullable(),
   saveToBank: z.boolean(),
-  // As the form marks it. Optional until Core's detail selects the column; missing reads as not required.
-  required: z.boolean().optional(),
+  // As the form marks it; approve refuses a blank required answer.
+  required: z.boolean(),
 });
 export type ApplicationDraft = z.infer<typeof applicationDraftSchema>;
 

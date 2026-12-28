@@ -66,6 +66,8 @@ export function withEveryDraft(drafts: DraftRow[], answers: Approved[]): Approve
 // An attempt that ended unsubmitted (e.g. a newQuestions handoff) gets a new mode A attempt to carry the answers.
 async function recordApproval(db: Db, userId: number, oldId: number, approved: Approved[]): Promise<number> {
   return db.transaction(async (tx) => {
+    // The user lock first, as retry and apply take it, so the two can't deadlock on the row lock.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(${userId})`);
     const [attempt] = await tx
       .select({ endedAt: applications.endedAt })
       .from(applications)
@@ -108,6 +110,7 @@ export async function reviewRoutes(api: FastifyInstance, { db, queue }: Deps): P
       .returning({
         id: applicationDrafts.id, question: applicationDrafts.question, answer: applicationDrafts.answer,
         source: applicationDrafts.source, confidence: applicationDrafts.confidence, saveToBank: applicationDrafts.saveToBank,
+        required: applicationDrafts.required,
       });
     if (!draft) throw notFound('Draft');
     return draft;
