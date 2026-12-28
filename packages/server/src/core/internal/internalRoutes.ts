@@ -10,10 +10,11 @@ import {
 } from '../../db/schema/index.js';
 import { HttpError, notFound } from '../errors.js';
 import type { LlmProvider } from '../../llm/llm.js';
+import type { AttemptEvents } from '../applications/attemptEvents.js';
 import { draftAnswers } from './draftAnswers.js';
 import { requireServiceToken } from './serviceToken.js';
 
-type Deps = { db: Db; llm: LlmProvider; serviceToken: string };
+type Deps = { db: Db; llm: LlmProvider; serviceToken: string; events: AttemptEvents };
 
 // Apply calls these as a service, so they look the attempt up by id, not by the signed-in user.
 async function loadTarget(db: Db, id: number) {
@@ -61,7 +62,7 @@ function resultFields(result: ApplyResult, now: Date) {
   }
 }
 
-async function recordResult(db: Db, id: number, matchId: number, result: ApplyResult) {
+async function recordResult(db: Db, events: AttemptEvents, id: number, matchId: number, result: ApplyResult) {
   const fields = resultFields(result, new Date());
   await db.transaction(async (tx) => {
     const [attempt] = await tx
@@ -76,9 +77,11 @@ async function recordResult(db: Db, id: number, matchId: number, result: ApplyRe
       await tx.update(matches).set({ state: 'applied' }).where(eq(matches.id, matchId));
     }
   });
+  if ('endedAt' in fields) events.ended(id, fields.endedAt);
+  else events.progress(id, { step: fields.step, message: fields.stepMessage, at: fields.stepAt.toISOString() });
 }
 
-export async function internalRoutes(api: FastifyInstance, { db, llm, serviceToken }: Deps): Promise<void> {
+export async function internalRoutes(api: FastifyInstance, { db, llm, serviceToken, events }: Deps): Promise<void> {
   requireServiceToken(api, serviceToken);
 
   api.get('/applications/:id', async (req): Promise<ApplyTarget> => {
@@ -124,6 +127,7 @@ export async function internalRoutes(api: FastifyInstance, { db, llm, serviceTok
       await loadTarget(db, id);
       throw new HttpError(409, 'This application has already ended');
     }
+    events.progress(id, event);
     return reply.status(204).send();
   });
 
@@ -131,7 +135,7 @@ export async function internalRoutes(api: FastifyInstance, { db, llm, serviceTok
     const { id } = idParamsSchema.parse(req.params);
     const result = applyResultSchema.parse(req.body);
     const { matchId } = await loadTarget(db, id);
-    await recordResult(db, id, matchId, result);
+    await recordResult(db, events, id, matchId, result);
     return reply.status(204).send();
   });
 }

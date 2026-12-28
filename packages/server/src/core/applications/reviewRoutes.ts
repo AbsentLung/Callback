@@ -12,10 +12,11 @@ import {
 import type { JobQueue } from '../../queue/jobQueue.js';
 import { normalizeQuestion } from '../answers/normalize.js';
 import { HttpError, notFound } from '../errors.js';
+import type { AttemptEvents } from './attemptEvents.js';
 import { loadListItem } from './readRoutes.js';
 import { copyAttempt, queueAttempt, retryApply } from './startApply.js';
 
-type Deps = { db: Db; queue: JobQueue };
+type Deps = { db: Db; queue: JobQueue; events: AttemptEvents };
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Approved = { question: string; answer: string; saveToBank: boolean };
 
@@ -108,7 +109,7 @@ async function recordApproval(db: Db, userId: number, oldId: number, approved: A
   });
 }
 
-export async function reviewRoutes(api: FastifyInstance, { db, queue }: Deps): Promise<void> {
+export async function reviewRoutes(api: FastifyInstance, { db, queue, events }: Deps): Promise<void> {
   api.patch('/applications/:id/drafts/:draftId', async (req): Promise<ApplicationDraft> => {
     const { id, draftId } = draftParamsSchema.parse(req.params);
     const body = patchApplicationDraftSchema.parse(req.body);
@@ -130,7 +131,7 @@ export async function reviewRoutes(api: FastifyInstance, { db, queue }: Deps): P
 
   api.post('/applications/:id/retry', async (req, reply): Promise<ApplicationListItem> => {
     const { id } = idParamsSchema.parse(req.params);
-    const newId = await retryApply(db, queue, req.userId, id);
+    const newId = await retryApply(db, queue, events, req.userId, id);
     reply.status(202);
     return loadListItem(db, req.userId, newId);
   });
@@ -146,7 +147,10 @@ export async function reviewRoutes(api: FastifyInstance, { db, queue }: Deps): P
       .set({ cancelledAt: now, endedAt: now })
       .where(and(eq(applications.id, id), isNull(applications.endedAt)))
       .returning({ id: applications.id });
-    if (cancelled.length) await queue.cancel('apply', { applicationId: id });
+    if (cancelled.length) {
+      events.ended(id, now);
+      await queue.cancel('apply', { applicationId: id });
+    }
     await db.update(applications).set({ dismissedAt: attempt.dismissedAt ?? now }).where(eq(applications.id, id));
     return reply.status(204).send();
   });
@@ -159,7 +163,7 @@ export async function reviewRoutes(api: FastifyInstance, { db, queue }: Deps): P
     if (attempt.appliedAt) throw new HttpError(409, 'This application was already submitted');
     const target = await recordApproval(db, req.userId, id, answers.map((a) => ({ ...a, answer: a.answer.trim() })));
     // Apply's mode A sees saved answers and runs its fill-and-submit pass.
-    await queueAttempt(db, queue, target);
+    await queueAttempt(db, queue, events, target);
     reply.status(202);
     return loadListItem(db, req.userId, target);
   });

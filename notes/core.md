@@ -74,6 +74,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Latest step (approved plan): applications.step/stepMessage/stepAt hold Apply's latest progress report, so SSE can send it on connect. Alternative: an events table; rejected, nothing reads the history.
 - Approve on a running attempt (Joey): only mode A at step waitingForYou (mode B reports that step too); the same transaction clears the step, so a double click is a 409 rather than a second apply job. awaitingApproval sets waitingForYou.
 
+- SSE (approved plan): an in-process hub (AttemptEvents) relays progress from the internal route to open streams; fine for one Core process in v1, needs Postgres LISTEN/NOTIFY or similar if Core ever runs as several. `ended` is its own typed event in shared and closes the stream. The stream writes to the raw response, so the CORS headers set in onRequest are copied onto it (Fastify skips its headers there).
+
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.

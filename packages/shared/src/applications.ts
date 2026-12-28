@@ -145,6 +145,14 @@ export const progressEventSchema = z.object({
 });
 export type ProgressEvent = z.infer<typeof progressEventSchema>;
 
+// GET /applications/:id/events (SSE): `event: progress` carries a ProgressEvent; `event: ended` is sent
+// once, however the attempt ended (result, cancel, dismiss, failed queue send), and then the stream closes.
+export const endedEventSchema = z.object({ at: timestampSchema });
+export type EndedEvent = z.infer<typeof endedEventSchema>;
+export type ApplicationEvent =
+  | { event: 'progress'; data: ProgressEvent }
+  | { event: 'ended'; data: EndedEvent };
+
 export const applyResultSchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('submitted'), appliedAt: timestampSchema }),
   z.object({ outcome: z.literal('failed'), error: z.string().max(2000) }),

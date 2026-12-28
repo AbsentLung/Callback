@@ -6,6 +6,8 @@ import type { JobQueue } from '../queue/jobQueue.js';
 import type { BlobStorage } from '../storage/blobStorage.js';
 import { answerRoutes } from './answers/answerRoutes.js';
 import { applyRoutes } from './applications/applyRoutes.js';
+import { AttemptEvents } from './applications/attemptEvents.js';
+import { eventRoutes } from './applications/eventRoutes.js';
 import { reviewRoutes } from './applications/reviewRoutes.js';
 import { readRoutes as applicationReadRoutes } from './applications/readRoutes.js';
 import { registerAuthStub } from './authStub.js';
@@ -31,6 +33,7 @@ export type CoreDeps = {
 
 export function buildApp(deps: CoreDeps): FastifyInstance {
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test' });
+  const events = new AttemptEvents();
   registerCors(app);
   registerAuthStub(app, deps.userId);
   registerErrorHandler(app);
@@ -47,11 +50,12 @@ export function buildApp(deps: CoreDeps): FastifyInstance {
       await api.register(searchProfileRoutes, { db: deps.db, queue: deps.queue, llm: deps.llm });
       if (deps.serviceToken) {
         await api.register(internalRoutes, {
-          prefix: '/internal', db: deps.db, llm: deps.llm, serviceToken: deps.serviceToken,
+          prefix: '/internal', db: deps.db, llm: deps.llm, serviceToken: deps.serviceToken, events,
         });
       }
-      await api.register(applyRoutes, { db: deps.db, queue: deps.queue });
-      await api.register(reviewRoutes, { db: deps.db, queue: deps.queue });
+      await api.register(applyRoutes, { db: deps.db, queue: deps.queue, events });
+      await api.register(reviewRoutes, { db: deps.db, queue: deps.queue, events });
+      await api.register(eventRoutes, { db: deps.db, events });
     },
     { prefix: '/api/v1' },
   );
