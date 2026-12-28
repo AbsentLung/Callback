@@ -54,6 +54,7 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - Option lists in fixtures are cut to 40 (countries, universities); alternative: full lists; the Lever fixture alone was 1.2 MB.
 - The recorder aborts every non-GET request except Ashby GraphQL whose query starts with `query`; alternative: an allowlist of operation names; the query/mutation check is exact and doesn't need updating when Ashby adds operations.
 - The HAR replay test is optional and local: it skips when recordings/ is missing (as in CI) and otherwise checks the committed fixture still has the recording's field names.
+- Draft-answers timeout is 270 s (Joey): Core can make two LLM calls of up to 120 s each; other Core calls keep 30 s.
 
 ## Stubs and limitations
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
