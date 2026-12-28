@@ -30,7 +30,9 @@ function Review({ application }: { application: ApplicationDetail }) {
   const reviewing = step === 'waitingForYou' && drafts.length > 0 && !approved;
 
   const onApprove = () =>
-    approve.mutate({ answers: approvalAnswers(drafts, review.values) }, { onSuccess: () => setStep('submitting') });
+    approve.mutate({ answers: approvalAnswers(drafts, review.values) }, {
+      onSuccess: (next) => (next.id === application.id ? setStep('submitting') : router.replace(`/apply/${next.id}`)),
+    });
   const onCancel = () => cancel.mutate(undefined, { onSuccess: () => router.replace('/matches') });
   const onSaveForLater = () =>
     saveDrafts.mutate(draftChanges(drafts, review.values), {
@@ -83,7 +85,7 @@ function Review({ application }: { application: ApplicationDetail }) {
       {reviewing && (
         <ReviewFooter
           mode={application.mode}
-          unanswered={review.unanswered}
+          blankRequired={review.blankRequired}
           busy={approve.isPending || cancel.isPending || saveDrafts.isPending}
           error={error ? error.message : null}
           onCancel={onCancel}

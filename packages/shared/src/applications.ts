@@ -55,6 +55,8 @@ export const applicationDraftSchema = z.object({
   source: draftSourceSchema.nullable(),
   confidence: confidenceSchema.nullable(),
   saveToBank: z.boolean(),
+  // As the form marks it. Optional until Core's detail selects the column; missing reads as not required.
+  required: z.boolean().optional(),
 });
 export type ApplicationDraft = z.infer<typeof applicationDraftSchema>;
 

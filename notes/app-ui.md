@@ -3,6 +3,8 @@
 Decision log for the app (apps/app) and its shared contracts. One line each: decision; alternative; trade-off. Moved here from the root NOTES.md on 2026-12-27; add new entries here, not to NOTES.md.
 
 ## Decisions
+- Drafts carry `required` (Joey); review marks required questions and only blank required ones block Approve. `required` is optional in the schema until Core's detail selects the column; missing reads as not required, so until then nothing blocks Approve and Core's 400 is the backstop.
+- Approve returns the list item (Joey); the app opens its id when it differs from the one on screen, else shows Submitting.
 - Skip (card, detail pane, keyboard) calls `POST /matches/:id/not-interested` (Joey); alternative: `PATCH { state: 'skipped' }` on this profile only; one Skip clears the job everywhere, so it can't be skipped in one profile and kept in another.
 - `npm run dev:real` runs Core and the web app with MSW off (`EXPO_PUBLIC_API_MOCKS=off`); plain `npm run dev` keeps the mocks; alternative: a runtime toggle; an env var at build time keeps the worker out of the real-Core bundle path. Mismatches found are in notes/app-ui-vs-core.md.
 - Retry opens the new attempt's id from the response (Joey: Core returns a new application and dismisses the old one, as the mock does).

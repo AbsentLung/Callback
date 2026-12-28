@@ -22,6 +22,10 @@ Every call the app makes, checked against Core on main (`df172a1`, 2026-12-27) b
 - **PUT /applications/:id/cover-letter**: multipart, field `file`.
 - **GET /applications/:id/resume**: the detail pane's download link.
 
+## Contract ahead of Core
+- `GET /applications/:id` drafts don't include `required` yet (Core stores it and checks it on approve).
+- `POST /applications/:id/approve` returns 202 with no body; the contract now says the list item.
+
 ## Matches the app
 - GET /me; GET /applications (tabs, `q`, cursor, counts); GET /applications/:id (drafts, capUsed, resumeName); POST /applications/:id/cancel (204); POST /search-profiles/:id/refresh (202, empty body); GET /markets, /company-sizes, /sources, /locations?q=, /companies?q=, /skills?q= (arrays); errors as `{ error }` with `issues` on 400.
 - Unknown routes answer with Fastify's `{ message, error: "Not Found", statusCode }`, so the app shows "Not Found".
