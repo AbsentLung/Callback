@@ -1,5 +1,5 @@
 import {
-  type ApplicationDetail, type ApplicationListItem, type ApplicationsPage, applicationsQuerySchema,
+  type ApplicationDetail, type ApplicationListItem, type ApplicationStatus, type ApplicationsPage, applicationsQuerySchema,
   idParamsSchema,
 } from '@callback/shared';
 import { and, asc, count, desc, eq, gte, ilike, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
@@ -26,7 +26,11 @@ const unanswered = sql<number>`(
 
 const listColumns = {
   id: applications.id, title: applications.title, companyName: applications.companyName,
-  mode: applications.mode, handoff: applications.handoff, appliedAt: applications.appliedAt,
+  mode: applications.mode, status: sql<ApplicationStatus>`CASE
+    WHEN ${applications.endedAt} IS NOT NULL THEN 'stopped'
+    WHEN ${applications.mode} = 'A' AND ${applications.step} = 'waitingForYou' THEN 'waitingForReview'
+    ELSE 'running' END`,
+  handoff: applications.handoff, error: applications.error, appliedAt: applications.appliedAt,
   location: applications.location, salaryMin: applications.salaryMin, salaryMax: applications.salaryMax,
   unansweredDrafts: unanswered,
 };

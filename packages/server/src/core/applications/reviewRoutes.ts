@@ -12,9 +12,10 @@ import {
 import type { JobQueue } from '../../queue/jobQueue.js';
 import { normalizeQuestion } from '../answers/normalize.js';
 import { HttpError, notFound } from '../errors.js';
-import type { AttemptEvents } from './attemptEvents.js';
+import { type AttemptEvents, endedBecause, endedBy } from './attemptEvents.js';
 import { loadListItem } from './readRoutes.js';
 import { copyAttempt, queueAttempt, retryApply } from './startApply.js';
+import { endedFields, notWhileUnclear, unclearBecause } from './unclear.js';
 
 type Deps = { db: Db; queue: JobQueue; events: AttemptEvents };
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -27,7 +28,10 @@ const draftParamsSchema = z.object({
 
 async function ownAttempt(db: Db, userId: number, id: number) {
   const [row] = await db
-    .select({ appliedAt: applications.appliedAt, endedAt: applications.endedAt, dismissedAt: applications.dismissedAt })
+    .select({
+      appliedAt: applications.appliedAt, endedAt: applications.endedAt, dismissedAt: applications.dismissedAt,
+      handoff: applications.handoff,
+    })
     .from(applications)
     .innerJoin(matches, eq(matches.id, applications.matchId))
     .innerJoin(searchProfiles, eq(searchProfiles.id, matches.searchProfileId))
@@ -140,18 +144,25 @@ export async function reviewRoutes(api: FastifyInstance, { db, queue, events }: 
     const { id } = idParamsSchema.parse(req.params);
     const attempt = await ownAttempt(db, req.userId, id);
     if (attempt.appliedAt) throw new HttpError(409, 'This application was already submitted');
+    if (attempt.handoff === 'unclear') throw new HttpError(409, notWhileUnclear);
     const now = new Date();
     // A running attempt is cancelled first, so Apply stops and the company isn't blocked.
-    const cancelled = await db
+    const [cancelled] = await db
       .update(applications)
-      .set({ cancelledAt: now, endedAt: now })
+      .set({ cancelledAt: now, endedAt: now, ...endedFields(unclearBecause.cancelled) })
       .where(and(eq(applications.id, id), isNull(applications.endedAt)))
-      .returning({ id: applications.id });
-    if (cancelled.length) {
-      events.ended(id, now);
+      .returning({ handoff: applications.handoff });
+    if (cancelled) {
+      await events.ended(id, endedBy(cancelled.handoff, endedBecause.dismissed, unclearBecause.cancelled), now);
       await queue.cancel('apply', { applicationId: id });
     }
-    await db.update(applications).set({ dismissedAt: attempt.dismissedAt ?? now }).where(eq(applications.id, id));
+    // An unclear attempt stays in Needs you until the user settles it, including one that just became unclear.
+    const dismissed = await db
+      .update(applications)
+      .set({ dismissedAt: attempt.dismissedAt ?? now })
+      .where(and(eq(applications.id, id), sql`${applications.handoff} IS DISTINCT FROM 'unclear'`))
+      .returning({ id: applications.id });
+    if (dismissed.length === 0) throw new HttpError(409, notWhileUnclear);
     return reply.status(204).send();
   });
 
@@ -161,6 +172,7 @@ export async function reviewRoutes(api: FastifyInstance, { db, queue, events }: 
     const { answers } = approveApplicationSchema.parse(req.body);
     const attempt = await ownAttempt(db, req.userId, id);
     if (attempt.appliedAt) throw new HttpError(409, 'This application was already submitted');
+    if (attempt.handoff === 'unclear') throw new HttpError(409, notWhileUnclear);
     const target = await recordApproval(db, req.userId, id, answers.map((a) => ({ ...a, answer: a.answer.trim() })));
     // Apply's mode A sees saved answers and runs its fill-and-submit pass.
     await queueAttempt(db, queue, events, target);

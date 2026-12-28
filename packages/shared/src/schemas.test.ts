@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
-  meViewSchema, namedExclusionsSchema, putSearchProfileSchema,
-  addUserSkillSchema, applicationsPageSchema, applicationsQuerySchema, applyResultSchema, approveApplicationSchema,
-  applicationDraftSchema, patchApplicationDraftSchema, cursorQuerySchema, exclusionsSchema, matchesPageSchema, progressEventSchema, patchMatchSchema, patchMeSchema, userQuestionsSchema,
+  meViewSchema, namedExclusionsSchema, putSearchProfileSchema, addUserSkillSchema, applicationsPageSchema,
+  applicationsQuerySchema, applyResultSchema, approveApplicationSchema, handoffSchema, resolveApplicationSchema,
+  answersPageSchema, answersQuerySchema, applicationDraftSchema, patchApplicationDraftSchema, cursorQuerySchema,
+  exclusionsSchema, matchesPageSchema, progressEventSchema, patchMatchSchema, patchMeSchema, userQuestionsSchema,
 } from './index.js';
 
 describe('API schemas', () => {
+  it('pages the answer bank with createdAt on each answer', () => {
+    const answer = { id: 1, question: 'Desired salary', answer: '$175,000', approved: false, firstUsedAt: null, createdAt: '2026-12-03T10:00:00Z' };
+    expect(answersPageSchema.parse({ items: [answer], nextCursor: 'abc' }).items[0]?.approved).toBe(false);
+    expect(answersPageSchema.safeParse({ items: [{ ...answer, createdAt: undefined }], nextCursor: null }).success).toBe(false);
+    expect(answersQuerySchema.parse({ q: ' salary ' })).toEqual({ q: 'salary', limit: 25 });
+  });
+
   it('reads /me with its home location and resume details', () => {
     const me = {
       id: 1, email: 'joey@example.com', fullName: 'Joey', phone: null, homeLocationId: 13, postalCode: '11206',
@@ -98,6 +106,26 @@ describe('API schemas', () => {
   it('requires a handoff reason when Apply hands off', () => {
     expect(applyResultSchema.safeParse({ outcome: 'handoff', handoff: 'login' }).success).toBe(true);
     expect(applyResultSchema.safeParse({ outcome: 'handoff' }).success).toBe(false);
+  });
+
+  it('takes an unclear result with a reason, stored as the unclear handoff', () => {
+    expect(applyResultSchema.safeParse({ outcome: 'unclear', reason: "The page didn't change after Submit" }).success).toBe(true);
+    expect(applyResultSchema.safeParse({ outcome: 'unclear' }).success).toBe(false);
+    expect(applyResultSchema.safeParse({ outcome: 'unclear', reason: 'x'.repeat(2001) }).success).toBe(false);
+    expect(handoffSchema.safeParse('unclear').success).toBe(true);
+  });
+
+  it('takes status and error on a list item', () => {
+    const item = { id: 1, title: 'T', companyName: 'C', mode: 'A', handoff: null, appliedAt: null, location: null, salaryMin: null, salaryMax: null, unansweredDrafts: 0 };
+    expect(applicationsPageSchema.shape.items.element.safeParse(item).success).toBe(false);
+    expect(applicationsPageSchema.shape.items.element.parse({ ...item, status: 'stopped', error: 'Timed out' }).error).toBe('Timed out');
+    expect(applicationsPageSchema.shape.items.element.safeParse({ ...item, error: null, status: 'failed' }).success).toBe(false);
+  });
+
+  it('settles an unclear attempt with a yes or no', () => {
+    expect(resolveApplicationSchema.parse({ submitted: false })).toEqual({ submitted: false });
+    expect(resolveApplicationSchema.safeParse({ submitted: 'yes' }).success).toBe(false);
+    expect(resolveApplicationSchema.safeParse({}).success).toBe(false);
   });
 
   it('coerces and caps the page limit', () => {
