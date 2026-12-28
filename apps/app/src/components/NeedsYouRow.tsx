@@ -19,6 +19,8 @@ export function needsYouReason(a: ApplicationListItem): string {
       return 'Needs you to sign in';
     case 'unsupported':
       return 'Form not supported';
+    case 'unclear':
+      return 'Not sure it went through';
     case 'newQuestions':
       return `New questions (${a.unansweredDrafts})`;
     case null:
