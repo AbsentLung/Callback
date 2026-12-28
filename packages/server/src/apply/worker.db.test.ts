@@ -34,7 +34,8 @@ const storage: BlobStorage = {
 
 function setup(over: Partial<MemoryCoreClient['application']> = {}, dryRun = false) {
   const core = new MemoryCoreClient(new Map(bank.map(([q, answer]) => [q, { answer, source: 'answerBank', confidence: 'high' }])));
-  core.application = { mode: 'C', url: h.ats.postingUrl('link'), resumeKey: 'resumes/3f2b9c1e-7a4d-4e8b-9c1a-2b3c4d5e6f70.pdf', resumeName: 'Joey B Resume.pdf', autopilot: 'answeredOnly', ...over };
+  core.application = { mode: 'C', url: h.ats.postingUrl('link'), resumeKey: 'resumes/3f2b9c1e-7a4d-4e8b-9c1a-2b3c4d5e6f70.pdf', resumeName: 'Joey B Resume.pdf', autopilot: 'answeredOnly',
+    source: 'Greenhouse', externalId: 'link', boardToken: null, ...over };
   const contexts: BrowserContext[] = [];
   const deps: WorkerDeps = {
     core, storage, dryRun, humanWaitMs: 20_000, tempRoot,

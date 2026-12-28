@@ -97,6 +97,11 @@ export const applyTargetSchema = z.object({
   // The file name the user uploaded; the key itself is a UUID, which an employer shouldn't see.
   resumeName: z.string().max(255).nullable(),
   autopilot: autopilotSchema,
+  // Where the job was fetched from (e.g. "Greenhouse") and its id there, so Apply can use the ATS's API.
+  source: z.string(),
+  externalId: z.string(),
+  // Null when the company has no board, or more than one, on that source.
+  boardToken: z.string().nullable(),
 });
 export type ApplyTarget = z.infer<typeof applyTargetSchema>;
 
