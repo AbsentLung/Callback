@@ -48,7 +48,7 @@ describe('API schemas', () => {
   });
 
   it('allows a draft with no answer (needs you) and no source', () => {
-    const draft = { id: 1, question: 'On-call one week a month?', saveToBank: true };
+    const draft = { id: 1, question: 'On-call one week a month?', saveToBank: true, required: false };
     expect(applicationDraftSchema.safeParse({ ...draft, answer: null, source: null, confidence: null }).success).toBe(true);
     expect(applicationDraftSchema.safeParse({ ...draft, answer: 'Yes', source: 'answerBank', confidence: 'high' }).success).toBe(true);
     expect(applicationDraftSchema.safeParse({ ...draft, answer: 'Yes', source: 'guess', confidence: null }).success).toBe(false);
