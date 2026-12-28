@@ -182,6 +182,16 @@ export const handlers = [
     return HttpResponse.json(toMatch(m));
   }),
 
+  // Like Core: the job is skipped in every profile, but applied matches keep their state.
+  http.post(`${API_URL}/matches/:id/not-interested`, ({ params }) => {
+    const m = findMatch(params.id);
+    if (!m) return notFound();
+    for (const other of db.matches) {
+      if (other.job.id === m.job.id && other.state !== 'applied') other.state = 'skipped';
+    }
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.post(`${API_URL}/matches/:id/apply`, async ({ params, request }) => {
     const m = findMatch(params.id);
     if (!m) return notFound();
