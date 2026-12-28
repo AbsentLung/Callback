@@ -26,7 +26,8 @@ export function useFakeAts() {
   /** Opens a page on the given step, with the earlier steps already completed over HTTP. */
   async function openStep(variant: Exclude<Variant, 'login'>, step: number): Promise<Page> {
     const html = await (await fetch(h.ats.applyUrl(variant))).text();
-    const session = /name="session" value="([^"]+)"/.exec(html)?.[1] ?? '';
+    // noForm keeps the session on its container rather than in a hidden input.
+    const session = /(?:name="session" value|data-session)="([^"]+)"/.exec(html)?.[1] ?? '';
     const earlier = [
       { ...contactAnswers, resume: new File(['%PDF'], 'resume.pdf') },
       { ...questionAnswers, startDate: 'Immediately' },

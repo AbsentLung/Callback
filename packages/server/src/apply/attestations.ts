@@ -3,9 +3,9 @@ import type { FormQuestion } from './formReader.js';
 
 const attestationLabel = /\b(agree|certify|attest|acknowledge|consent|confirm|declare|affirm|authori[sz]e|understand|have read)\b/i;
 
-/** A checkbox that makes the user promise or certify something. */
+/** A checkbox, or a Yes/No button group, that makes the user promise or certify something. */
 export function isAttestation(q: FormQuestion): boolean {
-  return q.kind === 'checkbox' && attestationLabel.test(q.label);
+  return (q.kind === 'checkbox' || q.kind === 'choice') && attestationLabel.test(q.label);
 }
 
 /**

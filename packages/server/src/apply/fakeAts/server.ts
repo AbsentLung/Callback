@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { type Field, type Variant, isVariant, stepsFor } from './forms.js';
+import { type Field, type Variant, isVariant, stepsFor, widgetKinds } from './forms.js';
 import {
   postingKinds, renderCaptchaWidget, renderDone, renderLogin, renderPosting, renderStep, type PostingKind,
 } from './render.js';
+import { postedName } from './widgets.js';
 
 export type FakeSubmission = {
   variant: Variant;
@@ -93,12 +94,13 @@ export function buildFakeAts(submissions: FakeSubmission[]): FastifyInstance {
     const steps = stepsFor(s.variant);
     const fields = steps[step]?.fields ?? [];
     for (const f of fields) {
-      const entry = form.get(f.name);
+      const entry = form.get(widgetKinds.includes(f.kind) ? postedName(f) : f.name);
       if (entry instanceof File) {
         if (entry.size > 0) s.values.set(f.name, entry.name);
       } else s.values.set(f.name, (entry ?? '').trim());
     }
-    const errors = fields.map((f) => fieldError(f, form.get(f.name))).filter((e) => e !== null);
+    const errors = fields.map((f) => fieldError(f, form.get(widgetKinds.includes(f.kind) ? postedName(f) : f.name)))
+      .filter((e) => e !== null);
     const isLast = step === steps.length - 1;
     if (isLast && s.variant === 'captcha' && form.get('captchaToken') !== 'human') {
       errors.push('Please complete the CAPTCHA');
