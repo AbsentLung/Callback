@@ -37,6 +37,12 @@ async function fillOne(page: Page, q: FormQuestion, answer: string, resumePath: 
       if (option) await field.and(page.locator(`[value="${option.replace(/["\\]/g, '\\$&')}"]`)).check();
       return option !== null;
     }
+    case 'checkboxes': {
+      // Core drafts one answer per question, so one box gets ticked.
+      const option = matchOption(q.options, answer);
+      if (option) await field.and(page.locator(`[value="${option.replace(/["\\]/g, '\\$&')}"]`)).check();
+      return option !== null;
+    }
     case 'checkbox': {
       const state = checkboxState(answer);
       if (state !== null) await field.setChecked(state);

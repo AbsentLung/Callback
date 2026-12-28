@@ -1,7 +1,9 @@
 import type { Page } from 'playwright';
+import { withLeverQuestions } from './ats/lever.js';
 
-// combobox: a custom dropdown or autocomplete (options read by opening it); choice: a group of toggle buttons (Yes/No).
-export type QuestionKind = 'text' | 'textarea' | 'select' | 'radio' | 'checkbox' | 'file' | 'combobox' | 'choice';
+// combobox: a custom dropdown or autocomplete (options read by opening it); choice: a group of toggle buttons (Yes/No);
+// checkboxes: a pick-several group sharing one name (Lever's multiple-select).
+export type QuestionKind = 'text' | 'textarea' | 'select' | 'radio' | 'checkbox' | 'file' | 'combobox' | 'choice' | 'checkboxes';
 
 export type FormQuestion = {
   name: string;
@@ -149,7 +151,7 @@ function readInPage(): Omit<Screen, 'fingerprint'> & { heading: string } {
 const readInPageScript = `(() => { const __name = (f) => f; return (${readInPage.toString()})(); })()`;
 
 export async function readScreen(page: Page): Promise<Screen> {
-  const { heading, ...screen } = await page.evaluate<ReturnType<typeof readInPage>>(readInPageScript);
-  const names = screen.questions.map((q) => q.name).join(',');
-  return { ...screen, fingerprint: `${heading}|${names}` };
+  const { heading, questions, ...screen } = await page.evaluate<ReturnType<typeof readInPage>>(readInPageScript);
+  const names = questions.map((q) => q.name).join(',');
+  return { ...screen, questions: await withLeverQuestions(page, questions), fingerprint: `${heading}|${names}` };
 }

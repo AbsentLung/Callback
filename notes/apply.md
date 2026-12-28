@@ -64,6 +64,9 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - Draft-answers timeout is 270 s (Joey): Core can make two LLM calls of up to 120 s each; other Core calls keep 30 s.
 - Every drafted question carries `required` as the form marks it (#77); alternative: send it only when true; an explicit false tells Core the form really marks it optional.
 - Dry run guards writes on Greenhouse, Lever and Ashby (Joey): any request that goes to an ATS host, or that an ATS page or frame sends (so uploads to storage hosts count), is aborted unless it's GET/HEAD/OPTIONS or an Ashby GraphQL `query`. That covers Ashby's autosave, resume uploads that start on pick, and Submit. The worker installs it before the job page loads; runApply installs it too (once per context) for any other caller. Other sites, including the local fake ATS, are untouched; alternative: guard every non-local site; Joey scoped it to the three ATSs.
+- Lever reader (Q35): read from the page, no extra request. Each hidden `cards[<id>][baseTemplate]` card (checked with Zod) gives its fields' label, kind, required and options, mapped to `cards[<id>][field<i>]` in order; `.application-label` (without ✱) names the standard fields. The page still decides which questions exist; a card that doesn't parse falls back to the page's read. Applied wherever the form area has templates, so it doesn't need Core's `source`.
+- Lever's multiple-select becomes a `checkboxes` question; one box is ticked, since Core drafts one answer per question; alternative: several answers in one string; would need a new contract with Core.
+- Attestations also cover choices (radio, select, dropdown, Yes/No, checkbox group) whose question or options promise or consent (Lever's "Yes, I consent" to AI notetakers): answered only from a saved answer.
 
 ## Stubs and limitations
 - Dry run only guards Greenhouse, Lever and Ashby pages; a company's own application site can still autosave or upload during a dry run.
@@ -72,8 +75,8 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - docker-compose still doesn't run the Apply Service; mode B needs a visible browser on the Mac anyway.
 - The first Ashby recording blocked `ApiOrganizationFromHostedJobsPageName` (an over-strict filter, since fixed), so that HAR lacks it; the page rendered the form anyway.
 - Lever's location field suggests places as you type; the suggestions never loaded in the offline replay, so only its plain required text input is known.
-- On Lever the DOM labels are poor: card questions read with empty labels, labels pick up help text, and a multi-select card reads as one checkbox. The Lever reader (from its card templates) is meant to fix this.
 - Ashby's consent radios (SMS/WhatsApp) read without a label; their labels sit outside the inputs.
 - Ashby's DOM doesn't say which custom fields are required (only a CSS class), so its location and Yes/No questions read as optional until the Ashby reader uses its form data.
 - Multi-select dropdowns (react-select with several picks) aren't handled: one pick only.
 - A form split across several `<form>` tags on one screen reads only the largest one. A newsletter form on the confirmation page would make it look like a form, so Apply reports "Unexpected screen after Submit" (failed) rather than submitted; the fake ATS has site chrome on its steps but not on its confirmation page.
+- Lever multi-select questions get one ticked option even when several apply.
