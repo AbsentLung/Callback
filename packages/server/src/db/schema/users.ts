@@ -87,10 +87,12 @@ export const userAnswers = pgTable(
     answer: text().notNull(),
     approved: boolean().notNull().default(false),
     firstUsedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index().on(t.userId),
     index('user_answers_question_trgm_idx').using('gin', sql`${t.question} gin_trgm_ops`),
+    index('user_answers_answer_trgm_idx').using('gin', sql`${t.answer} gin_trgm_ops`),
   ],
 );
 

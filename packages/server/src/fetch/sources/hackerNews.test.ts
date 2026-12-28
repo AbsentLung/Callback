@@ -133,9 +133,17 @@ describe('hackerNews.fetchFeed', () => {
     const feed = await hackerNews.fetchFeed(fakeHttpByUrl(fixture), { seenItemIds: new Set(), llm });
     expect(prompts).toHaveLength(5);
     expect(feed.postings.find((p) => p.companyName === 'Zoo')).toMatchObject({ externalId: '50748231:0', title: 'all roles' });
-    // The moderator note is handled (no job); the timed-out and unreadable ones are retried next run.
-    expect(feed.itemsSeen).toEqual(expect.arrayContaining(['50748231', '50733378']));
+    // The moderator note and the unusable replies are handled; only the timed-out call is retried.
+    expect(feed.itemsSeen).toEqual(expect.arrayContaining(['50748231', '50733378', '50717496', '50734057']));
     expect(feed.itemsSeen).not.toContain('50717623');
-    expect(feed.unparsed).toBe(3);
+    expect(feed).toMatchObject({ unparsed: 1, llmFailed: 1, llmUnusable: 2 });
+  });
+
+  it('stops asking the LLM after 3 failed calls in a row, leaving those comments for next run', async () => {
+    let calls = 0;
+    const llm = { async generate() { calls++; throw new Error('Ollama timeout'); } };
+    const feed = await hackerNews.fetchFeed(fakeHttpByUrl(fixture), { seenItemIds: new Set(), llm });
+    expect(calls).toBe(3);
+    expect(feed).toMatchObject({ unparsed: 5, llmFailed: 3 });
   });
 });

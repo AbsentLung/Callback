@@ -21,6 +21,7 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 | PUT | /me/resume | Upload resume (multipart) → Blob Storage, sets resumeKey, resumeName and resumeUploadedAt; returns the same body as GET /me |
 | GET | /me/resume | Download resume |
 | POST | /me/resume/parse | LLM reads the uploaded resume and returns proposed Basics, skills, experience, education for the user to confirm |
+| POST | /me/linkedin-import | Upload LinkedIn's data-export ZIP (multipart, 25 MB max; each CSV read is capped at 2 MB unzipped) → the same proposals as resume parse, plus `homeLocation` { id, name } when Profile.csv's place matches exactly one location (else null). Reads Profile, Email Addresses, PhoneNumbers, Positions, Education and Skills; nothing else is opened and the ZIP isn't stored. A month or year alone becomes its first day; unreadable rows count in `dropped`. Nothing is saved. 400 if it isn't a ZIP or has no Profile.csv, 413 if too large |
 | GET / POST | /me/skills | List / add user_skills (skillId or new name, years); posting a skill you already have updates its years |
 | DELETE | /me/skills/:skillId | Remove a skill |
 | GET / POST | /me/work-history | List / add user_work_history |
@@ -86,12 +87,20 @@ Fetch pulls jobs only from companies a user watches that have at least one board
 | POST | /applications/:id/resolve | `{ submitted }` settles an unclear attempt. true: appliedAt = endedAt, handoff cleared, match marked applied. false: handoff cleared, endedAt kept, error set to "You said this didn't go through", so retry works again. 200 with the list item; 409 if the attempt isn't unclear |
 | GET | /applications/:id/resume | Download the resume this attempt used, under its uploaded name (Content-Disposition with an ASCII fallback and the UTF-8 name). 404 if the file is gone |
 
+Core also sweeps at start and every 5 minutes for running attempts with no live apply job (Apply crashed). It ends each one as unclear if Submit may have been clicked (step submitting, or mode B at waitingForYou), otherwise as failed. Mode A attempts waiting for review are left alone.
+
 ## Answers (your answer bank, user_answers)
 | Method | Path | What it does |
 |---|---|---|
-| GET | /answers?q= | Search saved answers (trigram on question) |
-| POST | /answers | Save an approved answer |
-| PATCH / DELETE | /answers/:id | Edit / remove |
+| GET | /answers?q=&cursor=&limit= | `{ items, nextCursor }` of saved answers, each with `createdAt`. Newest first; with `q`, matches questions and answers (trigram plus substring) ordered by relevance. Unapproved answers are listed too (`approved: false`) |
+| POST | /answers | Save an approved answer; returns it with `createdAt` |
+| PATCH / DELETE | /answers/:id | Edit / remove; `PATCH { approved: true }` approves one. PATCH returns the answer with `createdAt` |
+
+## Activity (what the workers did and why)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /activity?kind=&cursor=&limit= | Newest first (`activityPageSchema`). Each item: `kind` (fetchRun, rescore, dailyPick, skipped, applyStep, applyEnded), `message` (the why, for display), `count` (jobs in that run, or null), `step`, `handoff`, the ids it points at (applicationId, searchProfileId, jobId, sourceId) and their display names (jobTitle, companyName, searchProfileName, sourceName). `skipped` is one row per search profile per run, with a count. Rows come from user_activity, written through `recordActivity`: Core writes applyStep for each progress report and applyEnded with the reason for each way an attempt ends (result, cancel, dismiss, failed queue send); Fetch writes its own runs; a failed write is logged and never fails the work |
 
 ## Internal (Apply Service → Core, service token, not public)
 Every /internal/* request carries `Authorization: Bearer <CORE_SERVICE_TOKEN>`. Core compares it in constant time (`crypto.timingSafeEqual`) and refuses any /internal/* request without the right token (401), and refuses to serve /internal/* at all if the token isn't configured.

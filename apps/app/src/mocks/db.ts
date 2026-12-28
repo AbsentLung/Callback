@@ -61,12 +61,10 @@ export function application(
   mode: MockApplication['mode'],
   handoff: MockApplication['handoff'],
   appliedAt: string | null,
-  job: Partial<Pick<MockApplication, 'matchId' | 'url' | 'workSetup' | 'salaryMin' | 'salaryMax' | 'location' | 'summary' | 'answers'>> = {},
+  job: Partial<Pick<MockApplication, 'matchId' | 'url' | 'workSetup' | 'salaryMin' | 'salaryMax' | 'location' | 'summary' | 'answers' | 'status' | 'error'>> = {},
 ): MockApplication {
   return {
     id, companyName, title, mode, handoff, appliedAt,
-    // The fixtures are either ended or mode A waiting for review.
-    status: handoff || appliedAt ? 'stopped' : 'waitingForReview', error: null,
     matchId: id + 500,
     url: `https://jobs.example.com/${companyName.toLowerCase()}/${id}`,
     workSetup: 'hybrid', salaryMin: 190_000, salaryMax: 240_000, location: 'Manhattan',
@@ -75,6 +73,9 @@ export function application(
     resumeName: 'Joey_Resume_2026.pdf',
     dismissedAt: null,
     answers: [],
+    // Seeded attempts have all ended; newQuestions is waiting on drafts.
+    status: handoff === 'newQuestions' ? 'waitingForReview' : 'stopped',
+    error: null,
     ...job,
   };
 }

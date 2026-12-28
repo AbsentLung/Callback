@@ -9,6 +9,8 @@ export type ApplyContext = {
   page: Page;
   core: CoreClient;
   resumePath: string;
+  // This attempt's cover letter, if the user attached one.
+  coverLetterPath?: string | null;
   dryRun: boolean;
   // Mode B: how long to wait for the user to act in the browser before giving up.
   humanWaitMs: number;

@@ -1,3 +1,4 @@
+import { basename } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contactAnswers, questionAnswers, useFakeAts } from './fakeAts/testHarness.js';
 import { fillScreen, matchOption } from './formFiller.js';
@@ -17,7 +18,8 @@ describe('fillScreen', () => {
     const page = await openStep('standard', 0);
     const first = await readScreen(page);
     const unfilled = await fillScreen(page, first.questions, new Map(Object.entries(contactAnswers)), h.resumePath);
-    expect(unfilled.map((q) => q.name)).toEqual(['phone']);
+    // No cover letter for this attempt, so its optional field stays empty.
+    expect(unfilled.map((q) => q.name)).toEqual(['phone', 'coverLetter']);
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('heading', { name: 'A few questions' }).waitFor();
 
@@ -25,6 +27,17 @@ describe('fillScreen', () => {
     await fillScreen(page, second.questions, new Map(Object.entries(questionAnswers)), h.resumePath);
     expect(await page.getByLabel('Years of professional experience').inputValue()).toBe('6-9');
     expect(await page.getByRole('radio', { name: 'Yes' }).isChecked()).toBe(true);
+    await page.close();
+  });
+
+  it('uploads the cover letter to its own field and never the resume there', async () => {
+    const page = await openStep('standard', 0);
+    const { questions } = await readScreen(page);
+    const files = (await fillScreen(page, questions, new Map(), h.resumePath, h.coverLetterPath)).filter((q) => q.kind === 'file');
+    expect(files).toEqual([]);
+    const picked = (name: string) => page.locator(`input[name="${name}"]`).evaluate((el) => (el as HTMLInputElement).files?.[0]?.name);
+    expect(await picked('resume')).toBe(basename(h.resumePath));
+    expect(await picked('coverLetter')).toBe(basename(h.coverLetterPath));
     await page.close();
   });
 

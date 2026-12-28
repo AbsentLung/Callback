@@ -11,12 +11,14 @@ export const questionAnswers = { whyUs: 'I like the product.', years: '6-9', aut
 
 /** Starts the fake ATS and a headless browser for one test file. */
 export function useFakeAts() {
-  const h = {} as { ats: FakeAts; browser: Browser; resumePath: string };
+  const h = {} as { ats: FakeAts; browser: Browser; resumePath: string; coverLetterPath: string };
   beforeAll(async () => {
     h.ats = await startFakeAts();
     h.browser = await chromium.launch();
     h.resumePath = join(tmpdir(), `callback-test-resume-${process.pid}.pdf`);
     await writeFile(h.resumePath, '%PDF-1.4 test resume');
+    h.coverLetterPath = join(tmpdir(), `callback-test-cover-letter-${process.pid}.pdf`);
+    await writeFile(h.coverLetterPath, '%PDF-1.4 test cover letter');
   });
   afterEach(() => { h.ats.afterSubmit = 'confirmation'; });
   afterAll(async () => {

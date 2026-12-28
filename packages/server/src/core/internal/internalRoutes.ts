@@ -10,7 +10,7 @@ import {
 } from '../../db/schema/index.js';
 import { HttpError, notFound } from '../errors.js';
 import type { LlmProvider } from '../../llm/llm.js';
-import type { AttemptEvents } from '../applications/attemptEvents.js';
+import { type AttemptEvents, type EndedWhy, endedBecause } from '../applications/attemptEvents.js';
 import { draftAnswers } from './draftAnswers.js';
 import { requireServiceToken } from './serviceToken.js';
 
@@ -65,6 +65,17 @@ function resultFields(result: ApplyResult, now: Date) {
   }
 }
 
+function whyEnded(result: ApplyResult): EndedWhy {
+  switch (result.outcome) {
+    case 'submitted': return endedBecause.submitted;
+    case 'dryRun': return endedBecause.dryRun;
+    case 'failed': return endedBecause.failed(result.error);
+    case 'handoff': return endedBecause.handoff(result.handoff);
+    case 'unclear': return endedBecause.unclear(result.reason);
+    case 'awaitingApproval': throw new Error('awaitingApproval does not end an attempt');
+  }
+}
+
 async function recordResult(db: Db, events: AttemptEvents, id: number, matchId: number, result: ApplyResult) {
   const fields = resultFields(result, new Date());
   await db.transaction(async (tx) => {
@@ -80,8 +91,8 @@ async function recordResult(db: Db, events: AttemptEvents, id: number, matchId: 
       await tx.update(matches).set({ state: 'applied' }).where(eq(matches.id, matchId));
     }
   });
-  if ('endedAt' in fields) events.ended(id, fields.endedAt);
-  else events.progress(id, { step: fields.step, message: fields.stepMessage, at: fields.stepAt.toISOString() });
+  if ('endedAt' in fields) await events.ended(id, whyEnded(result), fields.endedAt);
+  else await events.progress(id, { step: fields.step, message: fields.stepMessage, at: fields.stepAt.toISOString() });
 }
 
 export async function internalRoutes(api: FastifyInstance, { db, llm, serviceToken, events }: Deps): Promise<void> {
@@ -131,7 +142,7 @@ export async function internalRoutes(api: FastifyInstance, { db, llm, serviceTok
       await loadTarget(db, id);
       throw new HttpError(409, 'This application has already ended');
     }
-    events.progress(id, event);
+    await events.progress(id, event);
     return reply.status(204).send();
   });
 

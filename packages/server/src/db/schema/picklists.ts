@@ -42,6 +42,8 @@ export const locations = pgTable(
     name: text().notNull(),
     kind: locationKindEnum().notNull(),
     parentId: integer().references((): AnyPgColumn => locations.id),
+    // GeoNames id; null for hand-made places (regions, metros, most neighborhoods).
+    geonameId: integer().unique(),
   },
   (t) => [index().on(t.parentId)],
 );

@@ -72,6 +72,9 @@ export type FeedResult = {
   unparsed?: number;
   // Items whose request failed; skipped this run and tried again next run.
   failed?: number;
+  // LLM calls that failed (retried next run) and replies it couldn't use (marked handled).
+  llmFailed?: number;
+  llmUnusable?: number;
   // Ids of invalid postings that could still be read: those jobs are still listed, so they
   // don't block closing the rest (Joey, 2026-12-28). Only an unreadable id blocks it.
   invalidIds?: string[];
@@ -82,8 +85,9 @@ export type FeedContext = { seenItemIds: ReadonlySet<string>; llm?: LlmProvider 
 
 export interface BoardSource {
   name: BoardName;
-  // Skip the call when the last one was this recent, counting manual refreshes too.
-  minIntervalHours?: number;
+  // At most one call per window of this many hours, aligned to midnight in SCHEDULE_TZ like the
+  // fetch schedule (6: the 00:00, 06:00, 12:00 and 18:00 windows). Manual refreshes count too.
+  oncePerWindowHours?: number;
   fetchFeed(http: JsonGetter, ctx: FeedContext): Promise<FeedResult>;
 }
 
