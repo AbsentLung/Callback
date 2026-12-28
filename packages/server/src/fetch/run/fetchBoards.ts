@@ -19,7 +19,7 @@ export async function fetchBoards(deps: FetchDeps, resolve: ResolveLocation): Pr
     const seen = await deps.db.select({ itemId: sourceItems.itemId }).from(sourceItems).where(eq(sourceItems.sourceId, row.id));
     let feed;
     try {
-      feed = await source.fetchFeed(deps.http, { seenItemIds: new Set(seen.map((s) => s.itemId)) });
+      feed = await source.fetchFeed(deps.http, { seenItemIds: new Set(seen.map((s) => s.itemId)), llm: deps.llm });
     } catch (err) {
       deps.log('fetch.feedFailed', { source: row.name, error: String(err) });
       continue;

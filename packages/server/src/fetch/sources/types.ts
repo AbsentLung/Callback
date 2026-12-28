@@ -1,3 +1,4 @@
+import type { LlmProvider } from '../../llm/llm.js';
 import type { employmentTypes, workSetups } from '@callback/shared';
 import type { JsonGetter } from './http.js';
 
@@ -73,7 +74,8 @@ export type FeedResult = {
   failed?: number;
 };
 
-export type FeedContext = { seenItemIds: ReadonlySet<string> };
+// llm: for sources whose items need reading (Hacker News comments the rules can't parse).
+export type FeedContext = { seenItemIds: ReadonlySet<string>; llm?: LlmProvider };
 
 export interface BoardSource {
   name: BoardName;
