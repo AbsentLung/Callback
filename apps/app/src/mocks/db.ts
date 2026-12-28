@@ -1,11 +1,14 @@
 import type {
-  ApplicationDetail, ApplicationDraft, Education, Location, Match, MeView, SearchProfileView, UserQuestions, UserSkill, WatchedCompany, WorkHistory,
+  ApplicationDetail, ApplicationDraft, ApplicationStatus, Education, Location, Match, MeView, SearchProfileView, UserQuestions, UserSkill, WatchedCompany, WorkHistory,
 } from '@callback/shared';
 import { manhattan, nyc, us, williamsburg } from './picklists';
 
 // Stored fields only; handlers derive unansweredDrafts and capUsed like Core would.
-export type MockApplication = Omit<ApplicationDetail, 'drafts' | 'unansweredDrafts' | 'capUsed'> & {
+// status and error are always set here, as Core will return them.
+export type MockApplication = Omit<ApplicationDetail, 'drafts' | 'unansweredDrafts' | 'capUsed' | 'status' | 'error'> & {
   dismissedAt: string | null;
+  status: ApplicationStatus;
+  error: string | null;
 };
 export type MockDraft = ApplicationDraft & { applicationId: number };
 
@@ -61,7 +64,7 @@ export function application(
   mode: MockApplication['mode'],
   handoff: MockApplication['handoff'],
   appliedAt: string | null,
-  job: Partial<Pick<MockApplication, 'matchId' | 'url' | 'workSetup' | 'salaryMin' | 'salaryMax' | 'location' | 'summary' | 'answers'>> = {},
+  job: Partial<Pick<MockApplication, 'matchId' | 'url' | 'workSetup' | 'salaryMin' | 'salaryMax' | 'location' | 'summary' | 'answers' | 'status' | 'error'>> = {},
 ): MockApplication {
   return {
     id, companyName, title, mode, handoff, appliedAt,
@@ -73,6 +76,9 @@ export function application(
     resumeName: 'Joey_Resume_2026.pdf',
     dismissedAt: null,
     answers: [],
+    // Seeded attempts have all ended; newQuestions is waiting on drafts.
+    status: handoff === 'newQuestions' ? 'waitingForReview' : 'stopped',
+    error: null,
     ...job,
   };
 }

@@ -115,7 +115,7 @@ export function useResolve() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, submitted }: { id: number; submitted: boolean }) =>
-      api(`/applications/${id}/resolve`, z.unknown(), { method: 'POST', body: JSON.stringify({ submitted }) }),
+      api(`/applications/${id}/resolve`, applicationListItemSchema, { method: 'POST', body: JSON.stringify({ submitted }) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['applications'] }),
   });
 }

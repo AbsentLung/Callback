@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from 'expo-router/testing-library';
 import { application, db } from '../mocks/db';
-import { needsYouReason } from '../components/NeedsYouRow';
+import { needsYou } from '../components/NeedsYouRow';
 import { renderApp } from './renderApp';
 import { appRoutes } from './routes';
 
@@ -47,11 +47,40 @@ it('Dismiss removes the attempt from Needs you and updates the counts', async ()
   expect(db.applications.find((a) => a.id === 6)?.dismissedAt).not.toBeNull();
 });
 
-it('labels every handoff', () => {
-  const base = { id: 1, title: 'T', companyName: 'C', mode: 'A' as const, appliedAt: null, location: null, salaryMin: null, salaryMax: null };
-  expect(needsYouReason({ ...base, handoff: 'unsupported', unansweredDrafts: 0 })).toBe('Form not supported');
-  expect(needsYouReason({ ...base, handoff: null, unansweredDrafts: 0 })).toBe('Ready for review');
-  expect(needsYouReason({ ...base, handoff: null, unansweredDrafts: 2 })).toBe('New questions (2)');
+it('picks the reason and action in order: handoff first, then status', () => {
+  const base = { id: 1, title: 'T', companyName: 'C', mode: 'A' as const, appliedAt: null, location: null, salaryMin: null, salaryMax: null, unansweredDrafts: 0 };
+  expect(needsYou({ ...base, handoff: 'unclear', status: 'stopped' }).action).toBe('resolve');
+  expect(needsYou({ ...base, handoff: 'newQuestions', unansweredDrafts: 2 })).toEqual({ reason: 'New questions (2)', action: 'review' });
+  expect(needsYou({ ...base, handoff: 'unsupported', status: 'stopped' })).toEqual({ reason: 'Form not supported', action: 'retry' });
+  expect(needsYou({ ...base, handoff: null, status: 'waitingForReview' })).toEqual({ reason: 'Ready for review', action: 'review' });
+  expect(needsYou({ ...base, handoff: null, status: 'running' })).toEqual({ reason: 'In progress', action: 'open' });
+  expect(needsYou({ ...base, handoff: null, status: 'stopped', error: null })).toEqual({ reason: 'Stopped before submitting', action: 'retry' });
+  expect(needsYou({ ...base, handoff: null, status: 'stopped', error: 'The form timed out' }).reason).toBe('The form timed out');
+  // Before Core sends status, no handoff still reads as ready for review.
+  expect(needsYou({ ...base, handoff: null }).action).toBe('review');
+});
+
+// Both used to read "Ready for review", and Resume opened a review with nothing to approve.
+it('a failed attempt shows its error, and Resume retries it', async () => {
+  db.applications.push(application(41, 'Contoso', 'Backend Engineer', 'B', null, null, { status: 'stopped', error: 'The form timed out' }));
+  await openNeedsYou();
+  expect(screen.getByText('The form timed out · Mode B')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Resume Contoso' }));
+  await waitFor(() => expect(db.applications.find((a) => a.id === 41)?.dismissedAt).not.toBeNull());
+  const retried = db.applications.at(-1);
+  expect(retried).toMatchObject({ companyName: 'Contoso', status: 'running' });
+  await waitFor(() => expect(screen).toHavePathname(`/apply/${retried?.id}`));
+});
+
+it('a running attempt says In progress, and Open shows it without retrying', async () => {
+  db.applications.push(application(42, 'Contoso', 'Platform Engineer', 'C', null, null, { status: 'running' }));
+  const count = db.applications.length;
+  await openNeedsYou();
+  expect(screen.getByText('In progress · Mode C')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Resume Contoso' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Open Contoso' }));
+  expect(screen).toHavePathname('/apply/42');
+  expect(db.applications).toHaveLength(count);
 });
 
 describe('an unclear attempt', () => {
@@ -77,8 +106,9 @@ describe('an unclear attempt', () => {
   it('"It didn\'t" settles it, then Resume and Dismiss come back', async () => {
     await renderApp(appRoutes, '/applications?tab=needsYou');
     await fireEvent.press(await screen.findByRole('button', { name: 'Northwind Labs: it didn’t go through' }));
-    await screen.findByRole('button', { name: 'Resume Northwind Labs' });
+    await screen.findByText('You checked and it didn’t go through. · Mode C');
+    expect(screen.getByRole('button', { name: 'Resume Northwind Labs' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Dismiss Northwind Labs' })).toBeTruthy();
-    expect(db.applications.find((a) => a.id === 40)?.appliedAt).toBeNull();
+    expect(db.applications.find((a) => a.id === 40)).toMatchObject({ handoff: null, status: 'stopped', appliedAt: null });
   });
 });

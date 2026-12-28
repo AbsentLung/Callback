@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { cursorQuerySchema, idSchema, pageSchema, timestampSchema } from './common.js';
 import {
+  applicationStatusSchema,
   applyModeSchema,
   applyStepSchema,
   autopilotSchema,
@@ -25,6 +26,9 @@ export const applicationListItemSchema = z.object({
   // Drafts with no answer: "New questions (n)" on a Needs you row.
   // Blank required drafts only; a blank optional one doesn't block approve.
   unansweredDrafts: z.number().int().nonnegative(),
+  // Optional until Core returns them. error: why an ended attempt stopped, e.g. "It didn't" on an unclear one.
+  status: applicationStatusSchema.optional(),
+  error: z.string().nullable().optional(),
 });
 export type ApplicationListItem = z.infer<typeof applicationListItemSchema>;
 

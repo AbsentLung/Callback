@@ -6,7 +6,7 @@ import { useApplicationList, useDismiss, useResolve, useRetry } from '../api/app
 import { ApplicationDetailPane } from '../components/ApplicationDetailPane';
 import { ApplicationRow } from '../components/ApplicationRow';
 import { Button } from '../components/Button';
-import { NeedsYouRow } from '../components/NeedsYouRow';
+import { type NeedsYouAction, NeedsYouRow } from '../components/NeedsYouRow';
 import { Tabs } from '../components/Tabs';
 import { colors } from '../theme';
 
@@ -29,9 +29,8 @@ export default function ApplicationsScreen() {
   const resolve = useResolve();
   const actionError = retry.error ?? dismiss.error ?? resolve.error;
 
-  // Drafts waiting means the stuck spot is review; otherwise Apply has to run again.
-  const resume = (a: ApplicationListItem) => {
-    if (a.handoff === null || a.handoff === 'newQuestions') return router.push(`/apply/${a.id}`);
+  const act = (a: ApplicationListItem, action: NeedsYouAction) => {
+    if (action !== 'retry') return router.push(`/apply/${a.id}`);
     // Retry starts a new attempt with its own id; open that one.
     retry.mutate(a.id, { onSuccess: (next) => router.push(`/apply/${next.id}`) });
   };
@@ -80,7 +79,7 @@ export default function ApplicationsScreen() {
                 selected={wide && item.id === selected?.id}
                 busy={retry.isPending || dismiss.isPending || resolve.isPending}
                 onSelect={() => setChosenId(item.id)}
-                onResume={() => resume(item)}
+                onAction={(action) => act(item, action)}
                 onDismiss={() => dismiss.mutate(item.id)}
                 onResolve={(submitted) => resolve.mutate({ id: item.id, submitted })}
               />

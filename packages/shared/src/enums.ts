@@ -26,6 +26,8 @@ export const matchStates = ['new', 'saved', 'skipped', 'applied'] as const;
 // login also covers CAPTCHAs: both mean a person has to finish this in the browser. unclear: Submit was
 // clicked but Apply can't tell whether it went through, so the user settles it before any retry.
 export const handoffs = ['login', 'newQuestions', 'unsupported', 'unclear'] as const;
+// Worked out by Core from the attempt, not stored: still going, drafts waiting for the user, or ended.
+export const applicationStatuses = ['running', 'waitingForReview', 'stopped'] as const;
 export const draftSources = ['answerBank', 'llm'] as const;
 export const confidences = ['high', 'medium', 'low'] as const;
 // Apply reports these, in order, as SSE progress steps.
@@ -46,11 +48,13 @@ export const employmentTypeSchema = z.enum(employmentTypes);
 export const matchStateSchema = z.enum(matchStates);
 export const sourceKindSchema = z.enum(sourceKinds);
 export const handoffSchema = z.enum(handoffs);
+export const applicationStatusSchema = z.enum(applicationStatuses);
 export const draftSourceSchema = z.enum(draftSources);
 export const confidenceSchema = z.enum(confidences);
 export const applyStepSchema = z.enum(applySteps);
 
 export type ApplyMode = z.infer<typeof applyModeSchema>;
 export type Handoff = z.infer<typeof handoffSchema>;
+export type ApplicationStatus = z.infer<typeof applicationStatusSchema>;
 export type Autopilot = z.infer<typeof autopilotSchema>;
 export type ApplyStep = z.infer<typeof applyStepSchema>;
