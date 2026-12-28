@@ -8,6 +8,7 @@ import {
 } from '../../db/schema/index.js';
 import { testDatabaseUrl } from '../../db/testDb.js';
 import { rescoreProfile } from './rescore.js';
+import { companyRow } from '../../db/companies.js';
 
 const { db, pool } = createDb(testDatabaseUrl);
 const now = new Date('2026-12-27T12:00:00Z');
@@ -39,8 +40,8 @@ describe('rescoreProfile', () => {
     ids.source = await idOf(sources, 'Greenhouse');
     ids.brooklyn = await idOf(locations, 'Brooklyn');
     ids.london = await idOf(locations, 'London');
-    ids.acme = (await db.insert(companies).values({ name: 'Acme' }).returning())[0]!.id;
-    ids.other = (await db.insert(companies).values({ name: 'Other' }).returning())[0]!.id;
+    ids.acme = (await db.insert(companies).values(companyRow('Acme')).returning())[0]!.id;
+    ids.other = (await db.insert(companies).values(companyRow('Other')).returning())[0]!.id;
     await db.insert(userWatchCompanies).values({ userId: ids.user, companyId: ids.acme });
     const [ts] = await db.select().from(skills).where(eq(skills.name, 'TypeScript'));
     await db.insert(userSkills).values({ userId: ids.user, skillId: ts!.id, years: 5 });

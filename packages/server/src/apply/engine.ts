@@ -2,6 +2,7 @@ import type { ApplyContext, ApplyOutcome, Ctx } from './context.js';
 import { walkA } from './modeA.js';
 import { walkB } from './modeB.js';
 import { walkC } from './modeC.js';
+import { guardWrites } from './ats/writeGuard.js';
 import { openForm } from './openForm.js';
 
 export type { ApplyContext, ApplyOutcome } from './context.js';
@@ -16,6 +17,8 @@ function walk(ctx: Ctx): Promise<ApplyOutcome> {
 
 /** Walks an application form in the given page and reports the outcome to Core. */
 export async function runApply(input: ApplyContext): Promise<ApplyOutcome> {
+  // On a real ATS a dry run must not send what it fills in (the worker installs this before the page loads).
+  if (input.dryRun) await guardWrites(input.page.context());
   const ctx: Ctx = { ...input, report: (step, message) => input.core.progress(input.applicationId, step, message) };
   let outcome: ApplyOutcome;
   try {

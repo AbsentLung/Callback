@@ -22,7 +22,7 @@ export default function WatchedCompaniesScreen() {
     <ScrollView contentContainerStyle={styles.screen}>
       <Text style={styles.title} accessibilityRole="header">Companies to watch</Text>
       <Text style={styles.muted}>
-        Callback fetches jobs only from these companies, and only from the job boards you add for each.
+        Callback checks each company’s own job board (Greenhouse, Lever or Ashby) for new openings. Add a board for every company you watch.
       </Text>
       <SearchDropdown
         label="Watch a company"

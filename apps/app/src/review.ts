@@ -38,8 +38,8 @@ export function useReviewAnswers(drafts: ApplicationDraft[]) {
     values,
     setAnswer: (id: number, answer: string) => update(id, (v) => ({ ...v, answer })),
     toggleSave: (id: number) => update(id, (v) => ({ ...v, saveToBank: !v.saveToBank })),
-    // Submit unlocks once every question has an answer.
-    unanswered: drafts.filter((d) => !values[d.id]?.answer.trim()).length,
+    // Only blank required questions hold back Approve; Core refuses those too.
+    blankRequired: drafts.filter((d) => d.required && !values[d.id]?.answer.trim()).length,
   };
 }
 

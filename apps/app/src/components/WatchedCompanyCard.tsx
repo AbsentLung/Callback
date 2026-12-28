@@ -20,7 +20,7 @@ export function WatchedCompanyCard({ company }: { company: WatchedCompany }) {
         <Button label="Stop watching" accessibilityLabel={`Stop watching ${company.name}`} onPress={() => unwatch.mutate(company.id)} />
       </View>
       {company.boards.length === 0 && (
-        <Text style={styles.warning}>No job board yet, so nothing is fetched for {company.name}.</Text>
+        <Text style={styles.warning}>No board yet, so Callback can’t check {company.name}’s openings.</Text>
       )}
       <View style={styles.boards}>
         {company.boards.map((b) => (

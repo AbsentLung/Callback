@@ -47,32 +47,57 @@ function readInPage(): Omit<Screen, 'fingerprint'> & { heading: string } {
     return null;
   }
 
+  const fieldSelector = 'input:not([type=hidden]), select, textarea';
+  const actionText = (b: Element) => clean(b instanceof HTMLInputElement ? b.value : b.textContent);
+
+  // The form area: <form> tags, else [role=form], else the nearest container of fields and the Submit/Next button.
+  function formRoots(): Element[] {
+    const forms = [...document.querySelectorAll('form')].filter((f) => f.querySelector(fieldSelector));
+    if (forms.length) return forms;
+    const roles = [...document.querySelectorAll('[role=form]')].filter((f) => f.querySelector(fieldSelector));
+    if (roles.length) return roles;
+    const action = [...document.querySelectorAll('button, input[type=submit], [role=button]')]
+      .filter(visible).find((b) => /submit|next|continue/i.test(actionText(b)));
+    let root = action?.parentElement ?? null;
+    while (root && !root.querySelector(fieldSelector)) root = root.parentElement;
+    return root ? [root] : [];
+  }
+
+  // Custom widgets (comboboxes, Yes/No button groups) can't be filled as native fields yet.
+  const customSelector = '[role=combobox], [role=listbox], [role=group]:has(> [aria-pressed])';
+  const roots = formRoots();
+  // Marked so the filler finds fields in the same area, even with no <form> tag.
+  for (const r of roots) r.setAttribute('data-callback-form', '');
+  const required = (el: Element) => (el as HTMLInputElement).required || el.getAttribute('aria-required') === 'true';
+
   const byName = new Map<string, FormQuestion>();
-  for (const el of document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
-    'form input, form select, form textarea',
-  )) {
+  for (const el of roots.flatMap((r) => [...r.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+    'input, select, textarea',
+  )])) {
     const kind = kindOf(el);
-    if (!kind || !el.name || (kind !== 'file' && !visible(el))) continue;
-    const existing = byName.get(el.name);
+    // Greenhouse's inputs have an id but no name.
+    const key = el.name || el.id;
+    if (!kind || !key || (kind !== 'file' && !visible(el)) || el.closest(customSelector)) continue;
+    const existing = byName.get(key);
     if (existing) {
       if (kind === 'radio') existing.options.push(el.value);
-      existing.required ||= el.required;
+      existing.required ||= required(el);
       continue;
     }
     const options = el instanceof HTMLSelectElement
       ? [...el.options].filter((o) => o.value !== '').map((o) => clean(o.textContent))
       : kind === 'radio' ? [el.value] : [];
-    byName.set(el.name, { name: el.name, label: labelFor(el), kind, required: el.required, options });
+    byName.set(key, { name: key, label: labelFor(el), kind, required: required(el), options });
   }
 
   const captcha = [...document.querySelectorAll('iframe')]
     .some((f) => /captcha|turnstile/i.test(`${f.title} ${f.src}`));
   const login = [...document.querySelectorAll('input[type=password]')].some(visible);
-  const custom = [...document.querySelectorAll('[aria-required="true"]:not(input, select, textarea)')]
-    .some(visible);
-  const buttons = [...document.querySelectorAll('form button, form input[type=submit]')]
+  const custom = roots.some((r) => [...r.querySelectorAll(`[aria-required="true"]:not(input, select, textarea), ${customSelector}`)]
+    .some(visible));
+  const buttons = roots.flatMap((r) => [...r.querySelectorAll('button, input[type=submit], [role=button]')])
     .filter(visible)
-    .map((b) => clean(b instanceof HTMLInputElement ? b.value : b.textContent));
+    .map(actionText);
 
   return {
     questions: [...byName.values()],

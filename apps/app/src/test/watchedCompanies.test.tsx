@@ -11,7 +11,7 @@ async function openScreen() {
 it('lists watched companies by name with their boards, and warns when one has none', async () => {
   const ramp = await openScreen();
   expect(ramp.getByText('Ashby · ramp')).toBeTruthy();
-  expect(screen.getByText('No job board yet, so nothing is fetched for Hex.')).toBeTruthy();
+  expect(screen.getByText('No board yet, so Callback can’t check Hex’s openings.')).toBeTruthy();
 });
 
 it('watches a known company, or names a new one', async () => {
@@ -33,7 +33,7 @@ it('adds a board on the chosen ATS and removes one', async () => {
   await fireEvent.press(hex.getByRole('button', { name: 'Add board for Hex' }));
   await within(await screen.findByLabelText('Hex')).findByText('Greenhouse · hex');
   await fireEvent.press(ramp.getByLabelText('Remove Ashby · ramp'));
-  await within(await screen.findByLabelText('Ramp')).findByText('No job board yet, so nothing is fetched for Ramp.');
+  await within(await screen.findByLabelText('Ramp')).findByText('No board yet, so Callback can’t check Ramp’s openings.');
 });
 
 it('shows why a board was refused, and stops watching', async () => {

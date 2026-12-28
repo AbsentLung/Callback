@@ -54,11 +54,20 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - Option lists in fixtures are cut to 40 (countries, universities); alternative: full lists; the Lever fixture alone was 1.2 MB.
 - The recorder aborts every non-GET request except Ashby GraphQL whose query starts with `query`; alternative: an allowlist of operation names; the query/mutation check is exact and doesn't need updating when Ashby adds operations.
 - The HAR replay test is optional and local: it skips when recordings/ is missing (as in CI) and otherwise checks the committed fixture still has the recording's field names.
+- The form area is the page's `<form>` tags, else `[role=form]`, else the nearest container of fields and the visible Submit/Next/Continue button (Ashby has no `<form>`). The reader marks it `data-callback-form` so the filler and button clicks stay inside it; alternative: whole-page lookups; a footer newsletter field named `email` would be filled.
+- Fields are keyed by `name`, else `id` (Greenhouse's inputs have no name); `aria-required="true"` counts as required. The resume input is matched by label, name or id (Greenhouse labels it "Attach").
+- Comboboxes, listboxes and Yes/No button groups (`[role=group]` of `aria-pressed` buttons) are reported as `unsupported` and their inner inputs skipped, until the custom-dropdown support lands; alternative: read them as text; typing into a react-select only filters it.
+- Draft-answers timeout is 270 s (Joey): Core can make two LLM calls of up to 120 s each; other Core calls keep 30 s.
+- Every drafted question carries `required` as the form marks it (#77); alternative: send it only when true; an explicit false tells Core the form really marks it optional.
+- Dry run guards writes on Greenhouse, Lever and Ashby (Joey): any request that goes to an ATS host, or that an ATS page or frame sends (so uploads to storage hosts count), is aborted unless it's GET/HEAD/OPTIONS or an Ashby GraphQL `query`. That covers Ashby's autosave, resume uploads that start on pick, and Submit. The worker installs it before the job page loads; runApply installs it too (once per context) for any other caller. Other sites, including the local fake ATS, are untouched; alternative: guard every non-local site; Joey scoped it to the three ATSs.
 
 ## Stubs and limitations
+- Dry run only guards Greenhouse, Lever and Ashby pages; a company's own application site can still autosave or upload during a dry run.
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
 - Core's internal routes (GET /internal/applications/:id and /answers, draft-answers, progress, result) and the token check are documented but not built yet (core-api); until then `npm run dev:apply` starts but every job fails at its first Core call. The worker is tested only against MemoryCoreClient and a stub Core server.
 - docker-compose still doesn't run the Apply Service; mode B needs a visible browser on the Mac anyway.
-- Ashby autosaves while you fill: typing into its form sends `ApiSetFormValue` mutations to Ashby before any Submit, so a dry run on a real Ashby page still sends the filled values. The recorder blocks them; the Apply engine doesn't yet.
 - The first Ashby recording blocked `ApiOrganizationFromHostedJobsPageName` (an over-strict filter, since fixed), so that HAR lacks it; the page rendered the form anyway.
 - Lever's location field suggests places as you type; the suggestions never loaded in the offline replay, so only its plain required text input is known.
+- On Lever the DOM labels are poor: card questions read with empty labels, labels pick up help text, and a multi-select card reads as one checkbox. The Lever reader (from its card templates) is meant to fix this.
+- Ashby's consent radios (SMS/WhatsApp) read without a label; their labels sit outside the inputs.
+- With no `<form>` tag, a page whose only Submit button belongs to something else (say a newsletter box) would be taken for the application form.
