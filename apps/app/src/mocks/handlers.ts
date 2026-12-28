@@ -14,7 +14,7 @@ import {
 import { http, HttpResponse } from 'msw/http';
 import { API_URL } from '../api/client';
 import { application, db, draftsFor, type MockApplication, type MockDraft } from './db';
-import { pushStep } from './progress';
+import { pushEnded, pushStep } from './progress';
 import { profileHandlers } from './profileHandlers';
 import { searchProfileHandlers } from './searchProfileHandlers';
 
@@ -135,6 +135,7 @@ export const handlers = [
     const app = db.applications.find((a) => a.id === Number(params.id));
     if (!app) return notFound();
     app.dismissedAt = new Date().toISOString();
+    pushEnded(app.id);
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -144,6 +145,7 @@ export const handlers = [
     if (!app) return notFound();
     db.applications = db.applications.filter((a) => a.id !== id);
     db.drafts = db.drafts.filter((d) => d.applicationId !== id);
+    pushEnded(id);
     const m = findMatch(String(app.matchId));
     if (m) m.state = 'new';
     return new HttpResponse(null, { status: 204 });

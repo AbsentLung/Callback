@@ -3,6 +3,7 @@
 Decision log for the app (apps/app) and its shared contracts. One line each: decision; alternative; trade-off. Moved here from the root NOTES.md on 2026-12-27; add new entries here, not to NOTES.md.
 
 ## Decisions
+- Live progress listens for Core's named SSE events (`progress`, `ended`); on `ended` the app closes the EventSource (else the browser reconnects) and refetches applications. The mock sends the same named events, replays the latest step on connect, and sends `ended` on cancel and dismiss.
 - Drafts carry `required` (Joey); review marks required questions and only blank required ones block Approve. `required` is optional in the schema until Core's detail selects the column; missing reads as not required, so until then nothing blocks Approve and Core's 400 is the backstop.
 - Approve returns the list item (Joey); the app opens its id when it differs from the one on screen, else shows Submitting.
 - Profile Save is one mutation that sends `PATCH /me`, then `PUT /me/questions`, and throws a `SaveError` naming `basics` or `questions`; alternative: two independent saves; Basics saved first stays saved and the screen can say only Questions failed.
