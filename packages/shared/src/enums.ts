@@ -23,8 +23,9 @@ export const employmentTypes = ['fullTime', 'partTime', 'contract', 'intern', 'u
 // careerPage: one company's own ATS board; board: a job board listing many companies.
 export const sourceKinds = ['careerPage', 'board'] as const;
 export const matchStates = ['new', 'saved', 'skipped', 'applied'] as const;
-// login also covers CAPTCHAs: both mean a person has to finish this in the browser.
-export const handoffs = ['login', 'newQuestions', 'unsupported'] as const;
+// login also covers CAPTCHAs: both mean a person has to finish this in the browser. unclear: Submit was
+// clicked but Apply can't tell whether it went through, so the user settles it before any retry.
+export const handoffs = ['login', 'newQuestions', 'unsupported', 'unclear'] as const;
 export const draftSources = ['answerBank', 'llm'] as const;
 export const confidences = ['high', 'medium', 'low'] as const;
 // Apply reports these, in order, as SSE progress steps.

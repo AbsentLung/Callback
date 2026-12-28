@@ -92,6 +92,10 @@ export const approveApplicationSchema = z.object({
   ),
 });
 
+// POST /applications/:id/resolve: the user says whether an unclear attempt was actually submitted.
+export const resolveApplicationSchema = z.object({ submitted: z.boolean() });
+export type ResolveApplication = z.infer<typeof resolveApplicationSchema>;
+
 // GET /internal/applications/:id: what the Apply worker needs to start an attempt.
 export const applyTargetSchema = z.object({
   mode: applyModeSchema,
@@ -160,6 +164,8 @@ export const applyResultSchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('submitted'), appliedAt: timestampSchema }),
   z.object({ outcome: z.literal('failed'), error: z.string().max(2000) }),
   z.object({ outcome: z.literal('handoff'), handoff: handoffSchema }),
+  // Submit was clicked, but no confirmation showed: it may have gone through. Stored as the unclear handoff.
+  z.object({ outcome: z.literal('unclear'), reason: z.string().max(2000) }),
   // Mode A: drafts are recorded and the user reviews them in the app.
   z.object({ outcome: z.literal('awaitingApproval') }),
   // Stopped before the final Submit (dev dry-run flag): ends the attempt so it doesn't block the company.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   meViewSchema, namedExclusionsSchema, putSearchProfileSchema,
-  addUserSkillSchema, applicationsPageSchema, applicationsQuerySchema, applyResultSchema, approveApplicationSchema,
+  addUserSkillSchema, applicationsPageSchema, applicationsQuerySchema, applyResultSchema, approveApplicationSchema, handoffSchema, resolveApplicationSchema,
   applicationDraftSchema, patchApplicationDraftSchema, cursorQuerySchema, exclusionsSchema, matchesPageSchema, progressEventSchema, patchMatchSchema, patchMeSchema, userQuestionsSchema,
 } from './index.js';
 
@@ -98,6 +98,19 @@ describe('API schemas', () => {
   it('requires a handoff reason when Apply hands off', () => {
     expect(applyResultSchema.safeParse({ outcome: 'handoff', handoff: 'login' }).success).toBe(true);
     expect(applyResultSchema.safeParse({ outcome: 'handoff' }).success).toBe(false);
+  });
+
+  it('takes an unclear result with a reason, stored as the unclear handoff', () => {
+    expect(applyResultSchema.safeParse({ outcome: 'unclear', reason: "The page didn't change after Submit" }).success).toBe(true);
+    expect(applyResultSchema.safeParse({ outcome: 'unclear' }).success).toBe(false);
+    expect(applyResultSchema.safeParse({ outcome: 'unclear', reason: 'x'.repeat(2001) }).success).toBe(false);
+    expect(handoffSchema.safeParse('unclear').success).toBe(true);
+  });
+
+  it('settles an unclear attempt with a yes or no', () => {
+    expect(resolveApplicationSchema.parse({ submitted: false })).toEqual({ submitted: false });
+    expect(resolveApplicationSchema.safeParse({ submitted: 'yes' }).success).toBe(false);
+    expect(resolveApplicationSchema.safeParse({}).success).toBe(false);
   });
 
   it('coerces and caps the page limit', () => {
