@@ -20,6 +20,8 @@ export const jobLevels = [
   'intern', 'junior', 'mid', 'senior', 'staff', 'principal', 'manager', 'director', 'executive', 'unknown',
 ] as const;
 export const employmentTypes = ['fullTime', 'partTime', 'contract', 'intern', 'unknown'] as const;
+// careerPage: one company's own ATS board; board: a job board listing many companies.
+export const sourceKinds = ['careerPage', 'board'] as const;
 export const matchStates = ['new', 'saved', 'skipped', 'applied'] as const;
 // login also covers CAPTCHAs: both mean a person has to finish this in the browser.
 export const handoffs = ['login', 'newQuestions', 'unsupported'] as const;
@@ -41,6 +43,7 @@ export const locationKindSchema = z.enum(locationKinds);
 export const jobLevelSchema = z.enum(jobLevels);
 export const employmentTypeSchema = z.enum(employmentTypes);
 export const matchStateSchema = z.enum(matchStates);
+export const sourceKindSchema = z.enum(sourceKinds);
 export const handoffSchema = z.enum(handoffs);
 export const draftSourceSchema = z.enum(draftSources);
 export const confidenceSchema = z.enum(confidences);
