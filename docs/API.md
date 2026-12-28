@@ -81,8 +81,8 @@ Fetch pulls jobs only from companies a user watches that have at least one board
 | PATCH | /applications/:id/drafts/:draftId | Save for later: { answer?, saveToBank? } updates one application_drafts row (a blank answer is stored as null, i.e. needs you); returns the updated draft. 409 once appliedAt is set |
 | POST | /applications/:id/approve | Review mode: approve drafted answers (each with saveToBank), let Apply submit |
 | POST | /applications/:id/cancel | Stop a queued or running apply: sets cancelledAt and endedAt, cancels the pg-boss job → 204; 409 if it already ended |
-| POST | /applications/:id/retry | Needs you → Resume: re-sends apply with the same applicationId in its mode. Re-checks the company cap (409 if at cap) and 409 if an attempt is already running. 202 with the list item |
-| POST | /applications/:id/dismiss | Sets dismissedAt, so it leaves Needs you; a running attempt is cancelled first. 204 |
+| POST | /applications/:id/retry | Needs you → Resume: creates a new application row (same match, mode, resume, cover letter and job snapshot), copies its drafts, sets the old row's dismissedAt (it stays as history) and sends apply for the new id. 409 if the old attempt is still running or was submitted, if another attempt at that company is running, or at the company cap. 202 with the new list item |
+| POST | /applications/:id/dismiss | Sets dismissedAt, so it leaves Needs you; a running attempt is cancelled first (cancelledAt, endedAt, pg-boss cancel). 204; repeat dismisses are no-ops; 409 once submitted |
 | GET | /applications/:id/resume | Download the resume that was sent |
 
 ## Answers (your answer bank, user_answers)

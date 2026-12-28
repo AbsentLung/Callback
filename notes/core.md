@@ -59,6 +59,10 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Apply target (Joey): GET /internal/applications/:id adds source (sources.name), externalId and boardToken; boardToken is null with no board or more than one on the job's source, since boards aren't linked to jobs.
 
 - Draft `required` (Joey): optional on the draft-answers request, stored on application_drafts (not null, default false), so a question Apply doesn't flag counts as optional. Alternative: nullable "unknown"; rejected, approve would then have to guess.
+- Retry (Joey): a new applications row copying the old one's match, mode, resumeKey/resumeName, coverLetterKey and job snapshot, plus its drafts (answer, source, confidence, saveToBank); same cap and running checks as apply, under the same advisory lock. Retry keeps the old resume rather than the user's current one, since it resumes that attempt.
+- Retry (Joey): sets dismissedAt on the old row in the same transaction that creates the new one, so only the new attempt shows in Needs you; the old row stays as history. Alternative: list only the latest attempt per match.
+- Retry doesn't need the user's current resume (it reuses the attempt's); a closed job is still a 409.
+- PATCH drafts edits only answer and saveToBank; source and confidence stay as drafted. Dismiss is a 409 once submitted.
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
