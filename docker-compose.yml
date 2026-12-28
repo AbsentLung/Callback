@@ -16,5 +16,46 @@ services:
       timeout: 3s
       retries: 15
 
+  # Applies migrations and the base seed (safe to repeat), then exits; Core and Fetch wait for it.
+  migrate:
+    build: .
+    env_file: [{ path: .env, required: false }]
+    environment: &inContainer
+      # Fixed here so host addresses and paths from .env never leak in.
+      DATABASE_URL: postgres://callback:callback@db:5432/callback
+      OLLAMA_URL: http://host.docker.internal:11434
+      STORAGE_DIR: /app/data/blobs
+      CORE_PORT: "4000"
+      CORE_HOST: 0.0.0.0
+    command: ["sh", "-c", "/app/node_modules/.bin/tsx src/db/migrateCli.ts && /app/node_modules/.bin/tsx src/db/seedCli.ts"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  core:
+    build: .
+    env_file: [{ path: .env, required: false }]
+    environment: *inContainer
+    command: ["sh", "/app/docker/start.sh", "src/core/main.ts"]
+    ports:
+      # Localhost only (v1 has no auth). CORE_PORT changes only the host side.
+      - "127.0.0.1:${CORE_PORT:-4000}:4000"
+    volumes:
+      # Resumes and cover letters, shared with Apply on the host. Not data/browser-profile.
+      - ./data/blobs:/app/data/blobs
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  fetch:
+    build: .
+    env_file: [{ path: .env, required: false }]
+    environment: *inContainer
+    command: ["sh", "/app/docker/start.sh", "src/fetch/main.ts"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
 volumes:
   pgdata:
