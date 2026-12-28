@@ -109,47 +109,45 @@ export async function startApply(
   return id;
 }
 
-// Retry = a new attempt with the old one's snapshot and drafts; the old row stays as history.
-async function createRetry(db: Db, userId: number, oldId: number): Promise<number> {
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(${userId})`);
-    const [old] = await tx
-      .select({ attempt: applications })
-      .from(applications)
-      .innerJoin(matches, eq(matches.id, applications.matchId))
-      .innerJoin(searchProfiles, eq(searchProfiles.id, matches.searchProfileId))
-      .where(and(eq(applications.id, oldId), eq(searchProfiles.userId, userId)))
-      .for('update', { of: applications });
-    if (!old) throw notFound('Application');
-    const prev = old.attempt;
-    if (prev.appliedAt) throw new HttpError(409, 'This application was already submitted');
-    if (!prev.endedAt) throw new HttpError(409, 'This application is still running');
-    const job = await loadMatchToApply(tx, userId, prev.matchId);
-    if (job.closedAt) throw new HttpError(409, 'This job has been taken down');
-    const [user] = await tx.select().from(users).where(eq(users.id, userId));
-    await assertWithinCap(tx, userId, job.companyId, job.companyName, user!);
+// A new attempt with the old one's snapshot and drafts; the old row stays as history. Retry keeps the mode.
+export async function copyAttempt(tx: Tx, userId: number, oldId: number, mode?: ApplyMode): Promise<number> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(${userId})`);
+  const [old] = await tx
+    .select({ attempt: applications })
+    .from(applications)
+    .innerJoin(matches, eq(matches.id, applications.matchId))
+    .innerJoin(searchProfiles, eq(searchProfiles.id, matches.searchProfileId))
+    .where(and(eq(applications.id, oldId), eq(searchProfiles.userId, userId)))
+    .for('update', { of: applications });
+  if (!old) throw notFound('Application');
+  const prev = old.attempt;
+  if (prev.appliedAt) throw new HttpError(409, 'This application was already submitted');
+  if (!prev.endedAt) throw new HttpError(409, 'This application is still running');
+  const job = await loadMatchToApply(tx, userId, prev.matchId);
+  if (job.closedAt) throw new HttpError(409, 'This job has been taken down');
+  const [user] = await tx.select().from(users).where(eq(users.id, userId));
+  await assertWithinCap(tx, userId, job.companyId, job.companyName, user!);
 
-    const [row] = await tx.insert(applications).values({
-      matchId: prev.matchId, mode: prev.mode, resumeKey: prev.resumeKey, resumeName: prev.resumeName,
-      coverLetterKey: prev.coverLetterKey, title: prev.title, companyName: prev.companyName, url: prev.url,
-      workSetup: prev.workSetup, salaryMin: prev.salaryMin, salaryMax: prev.salaryMax, location: prev.location,
-      summary: prev.summary,
-    }).returning({ id: applications.id });
-    const drafts = await tx.select().from(applicationDrafts).where(eq(applicationDrafts.applicationId, oldId));
-    if (drafts.length) {
-      await tx.insert(applicationDrafts).values(drafts.map((d) => ({
-        applicationId: row!.id, question: d.question, answer: d.answer, source: d.source,
-        confidence: d.confidence, saveToBank: d.saveToBank,
-      })));
-    }
-    // Only the new attempt stays in Needs you.
-    await tx.update(applications).set({ dismissedAt: new Date() }).where(eq(applications.id, oldId));
-    return row!.id;
-  });
+  const [row] = await tx.insert(applications).values({
+    matchId: prev.matchId, mode: mode ?? prev.mode, resumeKey: prev.resumeKey, resumeName: prev.resumeName,
+    coverLetterKey: prev.coverLetterKey, title: prev.title, companyName: prev.companyName, url: prev.url,
+    workSetup: prev.workSetup, salaryMin: prev.salaryMin, salaryMax: prev.salaryMax, location: prev.location,
+    summary: prev.summary,
+  }).returning({ id: applications.id });
+  const drafts = await tx.select().from(applicationDrafts).where(eq(applicationDrafts.applicationId, oldId));
+  if (drafts.length) {
+    await tx.insert(applicationDrafts).values(drafts.map((d) => ({
+      applicationId: row!.id, question: d.question, answer: d.answer, source: d.source,
+      confidence: d.confidence, saveToBank: d.saveToBank,
+    })));
+  }
+  // Only the new attempt stays in Needs you.
+  await tx.update(applications).set({ dismissedAt: new Date() }).where(eq(applications.id, oldId));
+  return row!.id;
 }
 
 export async function retryApply(db: Db, queue: JobQueue, userId: number, oldId: number): Promise<number> {
-  const id = await createRetry(db, userId, oldId);
+  const id = await db.transaction((tx) => copyAttempt(tx, userId, oldId));
   await queueAttempt(db, queue, id);
   return id;
 }
