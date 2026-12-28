@@ -18,7 +18,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - /internal/* is registered only when CORE_SERVICE_TOKEN is set (else 404, per API.md); an onRequest hook compares SHA-256 digests of the bearer token with `timingSafeEqual`, so length isn't leaked; 401 otherwise.
 - Internal routes look attempts up by id, not by the auth-stub user: Apply is a service acting for the attempt's owner.
 - Result handling (only while endedAt is null, else 409, row locked FOR UPDATE): submitted → appliedAt + endedAt and match.state = applied; failed → error + endedAt; handoff → handoff + endedAt; awaitingApproval → no change, so the attempt stays running and the company stays blocked during review.
-- POST /matches/:id/apply returns 201 `{ id }` (no shape in shared yet); mode falls back to users.defaultMode; needs a resume (409) and an open job (409 if closedAt is set).
+- POST /matches/:id/apply returns 201 with the application list item (Joey; the app parses it with applicationListItemSchema); mode falls back to users.defaultMode; needs a resume (409) and an open job (409 if closedAt is set).
 - Company cap check runs in a transaction holding `pg_advisory_xact_lock(userId)`, so two quick applies can't both pass; a running attempt (endedAt null) at the same company is a 409, and only submitted attempts (appliedAt within companyCapDays) count toward companyCapMax.
 - If queueing the apply fails, the attempt is ended with `error` set, so it doesn't look running and block the company.
 - `applications.location` snapshots one place name (the job's first location by name), not a joined list, per the no-lists rule; alternative: an application_locations child table; the job row keeps the full set.
@@ -46,6 +46,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Contact questions (Joey): name, first/last name, email, phone, LinkedIn, GitHub, postal code and location are filled from users (location = home location plus its nearest state, else country, via location_ancestors), else an exact saved answer, else Needs you; never the LLM. Matched by anchored label shapes ("Email", "What is your email address"), so "Which email clients have you supported?" is an ordinary question.
 - Assumption (unconfirmed): first name = first word of fullName, last name = the rest; a one-word fullName leaves last name as Needs you. Alternative: separate firstName/lastName columns on users.
 - Preferred name is never filled from fullName: exact saved answer or Needs you.
+- CORS is a ~20-line onRequest hook (core/cors.ts) instead of @fastify/cors, to avoid a new dependency; allowed origins are the two Expo web dev URLs, hardcoded. Writes and preflights from any other Origin (including "null") get 403, so a web page can't drive the localhost API; requests without Origin pass.
 - Watched companies (Joey asked for list/add/remove; shape mine, in shared): POST takes `{ companyId }` or `{ name }`, since a company only exists once jobs are fetched and jobs need a board; a name matches an existing company case-insensitively. Alternative: a separate POST /companies; rejected as one more call for the same step.
 - Boards are limited to Greenhouse, Lever and Ashby (Fetch's adapters, `boardSourceNames` in shared). Adding a board doesn't queue a fetch; the 6-hourly schedule picks it up.
 

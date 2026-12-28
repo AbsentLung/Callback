@@ -1,6 +1,6 @@
 import { PgBoss } from 'pg-boss';
 import {
-  type JobControl, type JobQueue, queueNames, queuePayloads, type QueueName, type QueuePayload, schedules, sendOptions,
+  type JobControl, type JobQueue, queueNames, queueOptions, queuePayloads, type QueueName, type QueuePayload, schedules, sendOptions,
 } from './jobQueue.js';
 
 export type PgBossQueue = JobQueue & { boss: PgBoss };
@@ -12,7 +12,12 @@ export async function createPgBossQueue(
   const boss = new PgBoss(databaseUrl);
   boss.on('error', (err) => console.error('pg-boss error', err));
   await boss.start();
-  for (const name of queueNames) await boss.createQueue(name);
+  for (const name of queueNames) {
+    const options = queueOptions[name];
+    await boss.createQueue(name, options);
+    // createQueue leaves an existing queue as it was.
+    if (options) await boss.updateQueue(name, options);
+  }
   // Upserts, so every process can call this safely.
   for (const s of schedules) await boss.schedule(s.name, s.cron, {}, { tz: timeZone });
 

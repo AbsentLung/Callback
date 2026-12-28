@@ -2,6 +2,8 @@
 
 Core Service is the only HTTP API. Fetch and Apply are queue workers with no endpoints. All routes are JSON under `/api/v1` and only ever touch the caller's own rows. In v1 there is no sign-in: Core listens on localhost only, one user is seeded, and an auth middleware stub sets that userId on every request. Real auth arrives in v3 by replacing the stub.
 
+CORS: only the Expo web dev origin (`http://localhost:8081` or `http://127.0.0.1:8081`) gets CORS headers. A write (POST, PUT, PATCH, DELETE) or preflight carrying any other `Origin` gets 403; requests with no `Origin` (the native app, Apply, curl) are unaffected.
+
 Table prefixes: `user_` = belongs to a user, `sp_` = belongs to a search profile, `sp_exc_` = a search profile's dealbreaker (exclusion).
 
 ## Me
@@ -71,7 +73,7 @@ Fetch pulls jobs only from companies a user watches that have at least one board
 ## Applications
 | Method | Path | What it does |
 |---|---|---|
-| POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C, default users.defaultMode) → 201 `{ id }`. 409 if: no resume, job closed, an attempt at that company is running, or the company cap is reached (submitted attempts only) |
+| POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C, default users.defaultMode) → 201 with the application list item (`applicationListItemSchema`). 409 if: no resume, job closed, an attempt at that company is running, or the company cap is reached (submitted attempts only) |
 | GET | /applications?tab=needsYou\|applied&q=&cursor= | List: title, company, mode, handoff, appliedAt, location, salaryMin/Max, unansweredDrafts. `needsYou` = not yet submitted (appliedAt null) and not dismissed; `applied` (default) = submitted, newest first. `q` matches title or company name, case-insensitive. Response has `counts` { needsYou, applied } across all tabs, ignoring `q` |
 | GET | /applications/:id | Detail: job as applied, answers sent, `resumeName` (original filename), `capUsed` (submitted applications to the same company, by companyId through match → job, within the user's cap window). While `appliedAt` is null it also returns `drafts` from application_drafts: { id, question, answer (null = needs you), source (answerBank \| llm \| null), confidence (high \| medium \| low \| null), saveToBank } |
 | GET | /applications/:id/events | SSE: live progress from Apply. Each event is { step, message, at }; `step` is one of opening, reading, drafting, waitingForYou, submitting |

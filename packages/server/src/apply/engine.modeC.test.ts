@@ -107,7 +107,9 @@ describe('mode C', () => {
 
   it('stops before Submit in dry run', async () => {
     const before = h.ats.submissions.length;
-    expect(await run('standard', core(bank('Known.')), { dryRun: true })).toEqual({ outcome: 'dryRun' });
+    const c = core(bank('Known.'));
+    expect(await run('standard', c, { dryRun: true })).toEqual({ outcome: 'dryRun' });
+    expect(c.results).toEqual([{ outcome: 'dryRun' }]);
     expect(h.ats.submissions.length).toBe(before);
   });
 
