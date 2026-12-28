@@ -1,5 +1,5 @@
 import {
-  createEducationSchema, createWorkHistorySchema, type Degree, type ResumeParseResult,
+  createEducationSchema, createWorkHistorySchema, type degreeSchema, type ResumeParseResult,
 } from '@callback/shared';
 import JSZip from 'jszip';
 import { z } from 'zod';
@@ -18,21 +18,19 @@ export type ResolvePlace = (raw: string) => { id: number; name: string } | null;
 
 function readCapped(file: JSZip.JSZipObject): Promise<string> {
   return new Promise((resolve, reject) => {
-    const chunks: Uint8Array[] = [];
+    const chunks: Buffer[] = [];
     let size = 0;
-    const stream = file.internalStream('uint8array');
-    stream.on('data', (chunk) => {
+    const stream = file.nodeStream('nodebuffer');
+    stream.on('data', (chunk: Buffer) => {
       size += chunk.length;
-      if (size > maxEntryBytes) {
-        stream.pause();
-        reject(new HttpError(413, `${file.name} in the export is too large`));
-      } else {
-        chunks.push(chunk);
-      }
+      if (size <= maxEntryBytes) return void chunks.push(chunk);
+      // Stop inflating: the size is only known as it unzips.
+      stream.pause();
+      stream.removeAllListeners('data');
+      reject(new HttpError(413, `${file.name} in the export is too large`));
     });
-    stream.on('error', (err) => reject(new HttpError(400, 'The export ZIP is damaged', { cause: err })));
+    stream.on('error', (err: Error) => reject(new HttpError(400, 'The export ZIP is damaged', { cause: err })));
     stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    stream.resume();
   });
 }
 
@@ -53,6 +51,8 @@ export async function readExport(bytes: Uint8Array): Promise<ExportFiles> {
   if (!files.has('Profile.csv')) throw new HttpError(400, 'This ZIP has no Profile.csv; is it a LinkedIn data export?');
   return files;
 }
+
+type Degree = z.infer<typeof degreeSchema>;
 
 const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 

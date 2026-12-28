@@ -80,6 +80,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 
 - /me view (Joey, app-ui #80's contract): users.resumeUploadedAt is set on each upload; GET/PATCH /me and PUT /me/resume return meViewSchema (homeLocation { id, name, kind, path }, resumeName, resumeUploadedAt). Merging meSchema into meViewSchema is left to app-ui, as #80's comment says.
 
+- LinkedIn import (Joey): POST /me/linkedin-import parses the export ZIP with jszip (now a direct dependency, the version mammoth already brought in) and a hand-written CSV reader; no model. Proposals only, like resume parse, plus homeLocation via Fetch's location resolver (null unless exactly one match). Headline skipped (nowhere to store it); linkedinUrl/githubUrl stay null (the export has no profile URL column we trust); fieldOfStudy null (LinkedIn has no such column). Degree names map by keyword, else "other". The ZIP is never stored, since the full export also holds messages.
+
 ## Stubs and limitations
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
 - docs/diagrams/2-data-model.png is not re-rendered (same tooling gap as in NOTES.md); d2.mjs is current.
@@ -93,3 +95,4 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - company_boards and companies are shared by all users, so any user can add or remove a board; fine for one user in v1, needs an admin role or per-user ownership in v3.
 - The anti-slop rules and thresholds are a first cut, untested against real qwen3:4b output; a rewrite adds a second LLM call inside Apply's 180 s draft budget.
 - Apply's engine.modeB "never ticks an attestation" test timed out once in a full run (897 s, 2026-12-28) and passed alone (13 s) and on the next full run: likely flaky under load, not investigated.
+- LinkedIn import keeps skills without years (the export has none) and drops a position with no readable start date, since work history needs one.
