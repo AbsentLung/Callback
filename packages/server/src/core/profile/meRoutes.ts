@@ -1,5 +1,5 @@
 import { type MeView, patchMeSchema, type UserQuestions, userQuestionsSchema } from '@callback/shared';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../../db/client.js';
 import { locations, userQuestions, users } from '../../db/schema/index.js';
@@ -21,9 +21,10 @@ const homeLocation = async (db: Db, id: number | null): Promise<MeView['homeLoca
 export async function loadMe(db: Db, userId: number): Promise<MeView> {
   const [row] = await db.select().from(users).where(eq(users.id, userId));
   if (!row) throw notFound('User');
-  const { resumeKey, resumeUploadedAt, ...rest } = row;
+  const { resumeKey, resumeUploadedAt, onboardedAt, ...rest } = row;
   return {
     ...rest, hasResume: resumeKey !== null, resumeUploadedAt: resumeUploadedAt?.toISOString() ?? null,
+    onboardedAt: onboardedAt?.toISOString() ?? null,
     homeLocation: await homeLocation(db, row.homeLocationId),
   };
 }
@@ -37,9 +38,11 @@ export async function meRoutes(api: FastifyInstance, { db }: { db: Db }): Promis
   api.get('/me', async (req) => loadMe(db, req.userId));
 
   api.patch('/me', async (req) => {
-    const patch = patchMeSchema.parse(req.body);
+    const { onboarded, ...patch } = patchMeSchema.parse(req.body);
     if (patch.homeLocationId) await assertLocationExists(db, patch.homeLocationId);
-    await db.update(users).set(patch).where(eq(users.id, req.userId));
+    await db.update(users)
+      .set({ ...patch, ...(onboarded ? { onboardedAt: sql`coalesce(${users.onboardedAt}, now())` } : {}) })
+      .where(eq(users.id, req.userId));
     return loadMe(db, req.userId);
   });
 

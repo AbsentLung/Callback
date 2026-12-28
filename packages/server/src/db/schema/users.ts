@@ -21,6 +21,8 @@ export const users = pgTable('users', {
   // The filename the user uploaded, for display and downloads.
   resumeName: text(),
   resumeUploadedAt: timestamp({ withTimezone: true }),
+  // Set once, when onboarding is finished; null means show onboarding.
+  onboardedAt: timestamp({ withTimezone: true }),
   plan: planEnum().notNull().default('free'),
   companyCapMax: integer().notNull().default(3),
   companyCapDays: integer().notNull().default(90),

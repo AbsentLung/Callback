@@ -135,6 +135,7 @@ function seed() {
       linkedinUrl: null, githubUrl: null, companyCapMax: 3, companyCapDays: 90, defaultMode: 'A',
       autopilot: 'answeredOnly', skipCoverLetter: false, plan: 'owner', hasResume: true,
       homeLocation: williamsburg, resumeName: 'resume.pdf', resumeUploadedAt: '2026-11-03T15:00:00Z',
+      onboardedAt: null as string | null,
     } satisfies MeView,
     searchProfiles: searchProfiles(),
     matches: [

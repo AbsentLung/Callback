@@ -75,10 +75,11 @@ export const profileHandlers = [
   http.patch(`${API_URL}/me`, async ({ request }) => {
     const body = patchMeSchema.safeParse(await request.json());
     if (!body.success) return invalid(body.error.issues);
-    const { homeLocationId } = body.data;
+    const { homeLocationId, onboarded, ...fields } = body.data;
     const homeLocation = homeLocationId ? picklists.locations.find((l) => l.id === homeLocationId) : null;
     if (homeLocation === undefined) return HttpResponse.json({ error: 'Unknown location' }, { status: 400 });
-    Object.assign(db.me, body.data, homeLocationId === undefined ? {} : { homeLocation });
+    Object.assign(db.me, fields, homeLocationId === undefined ? {} : { homeLocationId, homeLocation });
+    if (onboarded) db.me.onboardedAt ??= new Date().toISOString();
     return HttpResponse.json(db.me);
   }),
 

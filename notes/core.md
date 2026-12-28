@@ -91,6 +91,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 
 - Compose (Joey): db, migrate (migrations + base seed, then exits), core and fetch from one Dockerfile (node:22-slim, tsx, no build step, Expo app not installed). Apply stays on the host for mode B's visible browser (alternative: a headed browser in the container through VNC). Container values for DATABASE_URL, OLLAMA_URL, STORAGE_DIR and CORE_PORT are fixed in the Compose file; CORE_PORT only changes the published port. New CORE_HOST (default 127.0.0.1); only the container sets 0.0.0.0, and the port is published on 127.0.0.1. SCHEDULE_TZ is checked by docker/start.sh when Core or Fetch starts, not by Compose interpolation, so `docker compose up -d db` works without it. Only data/blobs is mounted.
 - LinkedIn import's homeLocation is now the full location ({ id, name, kind, path }) via a shared locationView (also used by GET /me), so app-ui can drop its lookup. The resolver became async for the path query. Based on app-ui's #130, which has the mock.
+- users.onboardedAt (Joey): nullable, no backfill, so existing users see onboarding once. PATCH /me `onboarded: true` sets it with coalesce(onboardedAt, now()) in the UPDATE itself, so a second call can't move it; only `true` is accepted. Migration 0017 is built on Fetch's #128 (0016).
 
 ## Stubs and limitations
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
