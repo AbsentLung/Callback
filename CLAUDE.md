@@ -16,7 +16,7 @@ Job search and auto-apply app. v1 is local and single-user (Joey). Read these be
 - Postgres + Drizzle (schema and migrations). pg-boss for queues. No Redis.
 - LLM behind one interface: Ollama locally (small ~4B model, 8GB Mac), Claude later. Never call a provider SDK outside that interface.
 - File storage behind one interface: local disk in v1 (resumes and cover letters only), R2 then S3 later.
-- `docker compose up` runs Postgres and all three services.
+- `docker compose up` runs Postgres, Core and Fetch. Apply runs on the host (`npm run dev:apply`), because mode B needs a browser window you can see.
 
 ## Data rules (non-negotiable)
 - Normalize. No arrays or JSON for relational data, no two values in one column, no comma-separated lists, no key/value text columns that need parsing. Use typed columns (int, bool, enum, date) and child or join tables. Only `jobs.raw` (untouched source payload, never read by app logic) is jsonb.
@@ -47,6 +47,7 @@ Job search and auto-apply app. v1 is local and single-user (Joey). Read these be
 - `docker compose up -d db` (Postgres on host port 5433; override with `DB_PORT`)
 - `npm run db:migrate` / `npm run db:seed` (`npm run db:generate` after schema changes); `npm run db:seed-geo` loads GeoNames places (downloads once into data/geonames, needs `unzip`)
 - `npm run dev` (Expo web + Core on 127.0.0.1:4000), `npm run dev:fetch`, `npm run dev:apply`
+- Or everything but Apply and the web app in Docker: `docker compose up -d` (needs `SCHEDULE_TZ` in .env), then `npm run dev:apply` and `npm run web:real -w @callback/app` on the host. Don't also run `npm run dev` or `dev:real`: both start Core on port 4000.
 - `npm run lint`, `npm run typecheck`, `npm test` (tests need the db container; they use a throwaway `callback_test` database)
 - Config comes from `.env` (see .env.example): Ollama URL, model and timeout, blob dir, and `SCHEDULE_TZ` for the 6-hourly fetch and 5 AM pick (defaults to the machine's time zone).
 - Add app packages with `npx expo install <pkg>` from apps/app, so versions match the Expo SDK.

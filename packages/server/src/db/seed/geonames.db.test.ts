@@ -28,8 +28,11 @@ describe('importGeoNames', () => {
   afterAll(() => pool.end());
 
   it('adds only places the hand-made tree does not already have', async () => {
-    // Canada; England, Ontario, Berlin state, Île-de-France; London (Ontario), Toronto, Albany.
-    expect(await importGeoNames(db, files)).toEqual({ countries: 1, states: 4, cities: 3 });
+    // Canada, the Philippines; England, Ontario, Berlin state, Île-de-France, Central Luzon, Oregon,
+    // Maine; London (Ontario), Toronto, Albany, San Francisco (PH), Portland (OR), Portland (ME).
+    expect(await importGeoNames(db, files)).toEqual({ countries: 2, states: 7, cities: 6 });
+    // Hand-made rows tied to GeoNames get its population too.
+    expect((await byGeo(5391959))?.population).toBe(827526);
   });
 
   it('keeps the hand-made New York tree, tied to GeoNames ids', async () => {
@@ -52,10 +55,18 @@ describe('importGeoNames', () => {
     expect((await db.select({ n: count() }).from(locations))[0]!.n).toBe(before);
   });
 
-  it('leaves a city name shared by two places unresolved without its state or country', async () => {
+  it('reads a bare city name as the one with 10x the population of the next, else leaves it unresolved', async () => {
     const resolve = await loadLocationResolver(db);
     const london = (await db.select().from(locations).where(and(eq(locations.name, 'London'), eq(locations.geonameId, 2643743))))[0]!;
-    expect(resolve('London').locationId).toBeNull();
+    const sf = (await byGeo(5391959))!.id;
+    // London, England (9.0M) vs Ontario (422k); San Francisco, CA (828k) vs the Philippines (80k).
+    expect(resolve('London').locationId).toBe(london.id);
+    expect(resolve('San Francisco').locationId).toBe(sf);
+    expect(resolve('SF').locationId).toBe(sf);
+    // Portland, OR (653k) is only 9.8x Portland, ME (67k).
+    expect(resolve('Portland').locationId).toBeNull();
+    expect(resolve('Portland, OR').locationId).toBe((await byGeo(5746545))!.id);
+    expect(resolve('Portland, ME').locationId).toBe((await byGeo(4975802))!.id);
     expect(resolve('London, UK').locationId).toBe(london.id);
     expect(resolve('London, Ontario').locationId).toBe((await byGeo(6058560))!.id);
     expect(resolve('Albany, NY').locationId).toBe((await byGeo(5106834))!.id);
