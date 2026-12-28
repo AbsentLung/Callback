@@ -1,5 +1,5 @@
 import type {
-  ApplicationDetail, ApplicationDraft, Education, Location, Match, MeView, SearchProfileView, UserQuestions, UserSkill, WorkHistory,
+  ApplicationDetail, ApplicationDraft, Education, Location, Match, MeView, SearchProfileView, UserQuestions, UserSkill, WatchedCompany, WorkHistory,
 } from '@callback/shared';
 import { manhattan, nyc, us, williamsburg } from './picklists';
 
@@ -99,6 +99,14 @@ function searchProfiles(): SearchProfileView[] {
   ];
 }
 
+// Typed return, so handlers can add boards and companies.
+function watched(): WatchedCompany[] {
+  return [
+    { id: 3, name: 'Hex', boards: [] },
+    { id: 2, name: 'Ramp', boards: [{ sourceId: 1, sourceName: 'Ashby', boardToken: 'ramp' }] },
+  ];
+}
+
 // Typed return, so the seed is checked but handlers can still change it.
 function aboutYou(): { questions: UserQuestions; skills: UserSkill[]; workHistory: WorkHistory[]; education: Education[] } {
   return {
@@ -162,6 +170,7 @@ function seed() {
     ...aboutYou(),
     // Companies already at the cap (3 per 90 days), so apply is refused.
     cappedCompanies: ['Plaid'],
+    watchedCompanies: watched(),
   };
 }
 
