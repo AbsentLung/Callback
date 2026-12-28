@@ -2,6 +2,7 @@ import { eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import { companyBoards, searchProfiles, userWatchCompanies } from '../../db/schema/index.js';
 import type { JobQueue, QueuePayload } from '../../queue/jobQueue.js';
+import { fillCompanyDetails } from '../companies/fillDetails.js';
 import { fetchBoards } from './fetchBoards.js';
 import { type FetchDeps, fetchCompany, loadLocationResolver } from './fetchCompany.js';
 
@@ -56,6 +57,14 @@ export async function runFetch(
     await fetchBoards(deps, resolve);
   } catch (err) {
     deps.log('fetch.boardsFailed', { error: String(err) });
+  }
+  // Before the rescores below, so they apply any markets or size just found.
+  if (deps.llm) {
+    try {
+      await fillCompanyDetails(deps.db, deps.llm, deps.log, new Date());
+    } catch (err) {
+      deps.log('fetch.companyDetailsFailed', { error: String(err) });
+    }
   }
   const profiles = await profilesToRescore(deps.db, userIds, payload.searchProfileId);
   for (const searchProfileId of profiles) await queue.send('rescore', { searchProfileId });

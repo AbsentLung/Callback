@@ -25,7 +25,8 @@ const T = {
   job_locations: ['jobId (FK, PK)', 'locationId (FK, PK)', 'remote (bool)'],
   locations: ['id (PK)', 'name', 'kind (enum: country,', 'state, city, hood...)', 'parentId (FK, nullable)', 'geonameId (unique, nullable)', 'population (nullable)'],
   location_ancestors: ['ancestorId (FK, PK)', 'descendantId (FK, PK)', 'depth (int)'],
-  companies: ['id (PK)', 'name', 'nameKey  (unique, companyNameKey)', 'companySizeId (FK)', 'summary  (v5)'],
+  companies: ['id (PK)', 'name', 'nameKey  (unique, companyNameKey)', 'companySizeId (FK)', 'summary  (v5)', 'detailsCheckedAt (timestamp, nullable)'],
+  company_markets: ['companyId (FK, PK)', 'marketId (FK, PK)'],
   company_boards: ['companyId (FK)', 'sourceId (FK, PK)', 'boardToken (PK)'],
   user_watch_companies: ['userId (FK, PK)', 'companyId (FK, PK)'],
   source_items: ['sourceId (FK, PK)', 'itemId (PK, e.g. HN comment id)', 'seenAt'],
@@ -41,7 +42,7 @@ const rows = [
   ['sp_exc_keywords', 'sp_exc_sources', 'sp_exc_markets', 'matches', 'sp_exc_companies', 'sp_exc_skills', 'sp_exc_company_sizes'],
   [null, 'sources', 'markets', 'applications', 'jobs', 'companies', 'company_sizes'],
   [null, 'source_items', 'application_drafts', 'application_answers', null, 'company_boards', 'locations'],
-  [null, null, null, null, null, 'job_locations', 'location_ancestors'],
+  [null, null, 'company_markets', null, null, 'job_locations', 'location_ancestors'],
 ];
 const gaps = [110, 200, 90, 90, 90, 90];
 const body = (k) => {
@@ -78,7 +79,7 @@ L('matches', 'applications'); L('matches', 'jobs'); L('companies', 'jobs'); L('l
 { const a = S.locations, b = S.sp_locations, rx = a.x + a.width + 50, ay = a.y + 40, by = b.y + b.height / 2;
   d.arrow([[a.x + a.width + 8, ay], [rx, ay], [rx, by], [b.x + b.width + 8, by]], { sharp: true }); }
 L('applications', 'application_answers'); L('applications', 'application_drafts');
-L('users', 'user_watch_companies'); L('companies', 'user_watch_companies'); L('companies', 'company_boards'); L('sources', 'company_boards'); L('sources', 'source_items');
+L('users', 'user_watch_companies'); L('companies', 'user_watch_companies'); L('companies', 'company_boards'); L('companies', 'company_markets'); L('markets', 'company_markets'); L('sources', 'company_boards'); L('sources', 'source_items');
 over('users', 'user_answers', 18, 260);
 L('users', 'user_activity');
 const ix = 40, iy = S.application_answers.y;
@@ -95,7 +96,7 @@ d.text(ix, iy + 32, [
   'locations: (parentId); location_ancestors: (descendantId)',
   
   'companies: unique (name)',
-  'company_boards: (companyId); user_watch_companies: (companyId)',
+  'company_boards: (companyId); user_watch_companies: (companyId); company_markets: (marketId)',
   'sources, skills: unique (name)',
 ].join('\n'), { size: 15 });
 d.write('out');

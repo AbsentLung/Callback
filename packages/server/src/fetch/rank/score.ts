@@ -18,6 +18,7 @@ export type ProfileContext = {
   excludedCompanyIds: Set<number>;
   excludedSourceIds: Set<number>;
   excludedCompanySizeIds: Set<number>;
+  excludedMarketIds: Set<number>;
   excludedKeywords: string[];
   excludedSkills: string[];
   userSkills: Set<string>;
@@ -33,6 +34,8 @@ export type JobForScoring = {
   companyId: number;
   sourceId: number;
   companySizeId: number | null;
+  // The company's markets; empty until known, and an unknown market never excludes a job.
+  marketIds: number[];
   title: string;
   titleKey: string;
   summary: string;
@@ -78,6 +81,7 @@ export function dealbreaker(job: JobForScoring, ctx: ProfileContext): string | n
   if (ctx.excludedCompanyIds.has(job.companyId)) return 'company';
   if (ctx.excludedSourceIds.has(job.sourceId)) return 'source';
   if (job.companySizeId !== null && ctx.excludedCompanySizeIds.has(job.companySizeId)) return 'companySize';
+  if (job.marketIds.some((m) => ctx.excludedMarketIds.has(m))) return 'market';
   if (job.workSetup !== 'unknown' && !ctx.setupOk[job.workSetup]) return 'workSetup';
   // Most postings never say; full-time is the default (review).
   const employment = job.employmentType === 'unknown' ? 'fullTime' : job.employmentType;
