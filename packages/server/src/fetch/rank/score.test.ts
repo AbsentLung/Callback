@@ -20,11 +20,13 @@ function ctx(extra: Partial<ProfileContext> = {}): ProfileContext {
     titleKeys: ['senior software engineer'],
     levels: new Set(['senior']),
     locationIds: new Set([loc('New York City')]),
+    homeLocationId: null,
     excludedCompanyIds: new Set(), excludedSourceIds: new Set(), excludedCompanySizeIds: new Set(),
     excludedKeywords: [], excludedSkills: [],
     userSkills: new Set(['typescript', 'postgresql']),
     userYears: 8,
     ancestorsOf,
+    kindOf: (id) => rows.find((r) => r.id === id)?.kind,
     skillsIn: createSkillMatcher(['TypeScript', 'PostgreSQL', 'Java']),
     now,
     ...extra,
@@ -124,5 +126,43 @@ describe('score', () => {
     expect(scored(job({ postedAt: daysAgo(2) })).parts.recency).toBe(1);
     expect(scored(job({ postedAt: daysAgo(16.5) })).parts.recency).toBeCloseTo(0.5);
     expect(scored(job({ postedAt: null, firstSeen: daysAgo(40) })).parts.recency).toBe(0);
+  });
+});
+
+describe('location score for vague places', () => {
+  const at = (name: string, remote = false) => ({ locationId: loc(name), remote });
+  const part = (locations: JobForScoring['locations'], extra: Partial<ProfileContext> = {}) => {
+    const r = scoreJob(job({ locations }), ctx(extra));
+    if (r.kind !== 'scored') throw new Error(`excluded: ${r.reason}`);
+    return r.parts.location;
+  };
+
+  it('gives full marks to a place inside or equal to a profile place', () => {
+    expect(part([at('Brooklyn')])).toBe(1);
+    expect(part([at('New York City')])).toBe(1);
+  });
+
+  it('gives less the wider the job place is than the profile place', () => {
+    const williamsburg = { locationIds: new Set([loc('Williamsburg')]) };
+    expect(part([at('Brooklyn')], williamsburg)).toBe(0.8);
+    expect(part([at('New York City')], williamsburg)).toBe(0.6);
+    expect(part([at('New York City Area')])).toBe(0.4);
+    expect(part([at('New York')])).toBe(0.2);
+    expect(part([at('United States')])).toBe(0);
+    expect(part([at('North America')])).toBe(0);
+  });
+
+  it('takes the best of several places', () => {
+    expect(part([at('United States'), at('Brooklyn')])).toBe(1);
+  });
+
+  it('exempts remote work across an area that includes where the user lives', () => {
+    expect(part([at('United States', true)], { homeLocationId: loc('Brooklyn') })).toBe(1);
+    expect(part([at('New York', true)], { homeLocationId: loc('San Francisco') })).toBe(0.2);
+    expect(part([at('United States', true)], { homeLocationId: loc('London') })).toBe(0);
+    // No home set: the profile's places stand in for it.
+    expect(part([at('United States', true)])).toBe(1);
+    // Not remote: the user's home being inside doesn't help an on-site job somewhere in the state.
+    expect(part([at('New York')], { homeLocationId: loc('Brooklyn') })).toBe(0.2);
   });
 });
