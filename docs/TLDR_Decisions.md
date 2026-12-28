@@ -20,7 +20,7 @@ Already decided:
 - ✅ Q12: Drizzle ORM.
 - ✅ Q13: Keep full job history with raw payloads.
 - ✅ Q14: Local disk behind a storage interface; R2 later.
-- ✅ Q15: Free ATS APIs + LinkedIn/Indeed + HiringCafe scraping (logged-out, rate-limited); sources selectable per user, Joey's default is HiringCafe.
+- ✅ Q15: Free ATS APIs + Remotive API + Hacker News; sources selectable per user. HiringCafe (Joey's default), LinkedIn and Indeed skipped until there's an API or permission (2026-12-28).
 - ✅ Q16: Manual company watch list only, no auto-discovery.
 - ✅ Q17: Include HN Who is Hiring as a toggleable source.
 - ✅ Q18: Fetch every 6h per source (configurable) + refresh-now.
@@ -146,6 +146,7 @@ Already decided:
 - Alternatives: (B) Add a paid aggregator API (e.g. TheirStack, Coresignal, or SerpAPI's Google Jobs) for much wider coverage at a monthly cost. (C) Also scrape LinkedIn/Indeed (not recommended: against their terms, account bans).
 - Decision: **C. Free APIs (Greenhouse, Lever, Ashby, Remotive, then Workable/SmartRecruiters/Recruitee) plus LinkedIn/Indeed scraping.** Guardrails: scrape public logged-out listing pages only (never Joey's own account), gentle rate limits, each scraper is a pluggable source that can be switched off on its own. Risk accepted: this is against those sites' terms and they actively block scrapers, so expect breakage and IP blocks. (2026-12-15)
   - Addendum: **HiringCafe** added as a scraped source (it aggregates company career pages, not LinkedIn/Indeed, so it complements rather than replaces them). **Sources are user-selectable** per user: choose which sources to fetch from. Joey's default source is HiringCafe.
+  - Update (2026-12-28): **HiringCafe, LinkedIn and Indeed skipped for now.** On 2026-12-27 HiringCafe's and Indeed's public pages returned 403 with a bot check, and LinkedIn's robots.txt and notice forbid automated access. We stop rather than work around a block, so each is a switched-off slot in packages/server/src/fetch/sources/ (hiringCafe.ts, linkedIn.ts, indeed.ts) with the steps to turn it on once there's an API or permission. Remotive's public API (at most 4 calls a day, credited) and Hacker News are built instead; Joey is choosing what replaces the skipped three.
 
 **16. How do we discover which companies to watch?** ✅
 - **Recommend:** Start from a curated list you edit, plus a "discover" job that finds new company boards from the job links that show up in aggregators (Remotive, Hacker News "Who's Hiring") and suggests them to you for one-click adding.

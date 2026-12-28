@@ -40,6 +40,10 @@ export type SourceName =
   | 'Ashby'
   | 'Hacker News'
   | 'Remotive';
+// Off until there's an API or permission; see each file in this folder for how to turn it on.
+// | 'HiringCafe'
+// | 'LinkedIn'
+// | 'Indeed'
 
 // One company's own ATS board, fetched per board token (sources.kind = careerPage).
 export type CareerPageName = Extract<SourceName, 'Greenhouse' | 'Lever' | 'Ashby'>;

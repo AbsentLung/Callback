@@ -69,7 +69,7 @@ describe('POST /search-profiles/:id/exclusions/parse', () => {
       skills: ['php', 'Go'],
       markets: ['crypto', 'Pharma'],
       companySizes: ['Enterprise'],
-      sources: ['LinkedIn', 'Monster'],
+      sources: ['Remotive', 'Monster'],
     });
 
     const res = await parse('No crypto, no on-call, never Acme Corp or Coinbase, no PHP, no Go...');
@@ -80,7 +80,7 @@ describe('POST /search-profiles/:id/exclusions/parse', () => {
       skills: [{ id: await idByName(skills, 'Go'), name: 'Go' }],
       markets: [{ id: await idByName(markets, 'Crypto'), name: 'Crypto' }],
       companySizes: [{ id: enterprise!.id, name: 'Enterprise' }],
-      sources: [{ id: await idByName(sources, 'LinkedIn'), name: 'LinkedIn' }],
+      sources: [{ id: await idByName(sources, 'Remotive'), name: 'Remotive' }],
     });
 
     const prompt = llm.requests[0]!;
