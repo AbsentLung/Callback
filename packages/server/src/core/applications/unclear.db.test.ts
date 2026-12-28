@@ -110,6 +110,22 @@ describe('while an attempt is unclear', () => {
   });
 });
 
+describe('list item status', () => {
+  it('is worked out from endedAt, mode and step', async () => {
+    const cases = [
+      [{ mode: 'A', step: 'waitingForYou' }, 'waitingForReview'],
+      [{ mode: 'B', step: 'waitingForYou' }, 'running'],
+      [{ mode: 'C', step: 'reading' }, 'running'],
+      [{ mode: 'A', step: 'waitingForYou', endedAt: daysAgo(1), error: 'Timed out' }, 'stopped'],
+    ] as const;
+    for (const [fields, status] of cases) {
+      const id = await addAttempt(fields);
+      const res = await t.app.inject({ method: 'GET', url: `/api/v1/applications/${id}` });
+      expect(res.json(), JSON.stringify(fields)).toMatchObject({ status, error: 'error' in fields ? fields.error : null });
+    }
+  });
+});
+
 describe('POST /applications/:id/resolve', () => {
   it('submitted: applied as of endedAt, handoff cleared, match applied', async () => {
     const endedAt = daysAgo(2);
@@ -124,8 +140,12 @@ describe('POST /applications/:id/resolve', () => {
 
   it('not submitted: handoff cleared, so retry works again', async () => {
     const id = await unclear();
+    const before = await attempt(id);
     const res = await post(`/applications/${id}/resolve`, { submitted: false });
-    expect(res.json()).toMatchObject({ id, handoff: null, appliedAt: null });
+    expect(res.json()).toMatchObject({
+      id, status: 'stopped', handoff: null, appliedAt: null, error: "You said this didn't go through",
+    });
+    expect((await attempt(id)).endedAt).toEqual(before.endedAt);
     expect((await post(`/applications/${id}/retry`)).statusCode).toBe(202);
   });
 

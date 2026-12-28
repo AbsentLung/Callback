@@ -78,7 +78,8 @@ it('opens the attempt approve returns when its id is new', async () => {
   server.use(
     http.post(`${API_URL}/applications/5/approve`, () =>
       HttpResponse.json({
-        id: 7, title: 'Software Engineer III', companyName: 'Acme', mode: 'A', handoff: null, appliedAt: null,
+        id: 7, title: 'Software Engineer III', companyName: 'Acme', mode: 'A', status: 'running', handoff: null,
+        error: null, appliedAt: null,
         location: null, salaryMin: null, salaryMax: null, unansweredDrafts: 0,
       }, { status: 202 })),
   );
