@@ -53,6 +53,7 @@ Callback searches the job boards I care about, ranks what it finds against my pr
 - Ranking: a cheap rules score on everything (skills, level, experience, remote, recency, salary), dealbreakers removed outright, jobs with no listed salary pushed to the bottom. The LLM checks the top ~50 new jobs and writes one line on why each fits or doesn't.
 
 ## Docs
+- [Handoff](docs/HANDOFF.md): what is built, what is left, and how to carry on
 - [Design](docs/DESIGN.md)
 - [API](docs/API.md)
 - [Decision log](docs/TLDR_Decisions.md)
