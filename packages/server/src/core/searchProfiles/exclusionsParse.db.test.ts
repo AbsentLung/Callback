@@ -4,6 +4,7 @@ import { companies, companySizes, markets, skills, sources } from '../../db/sche
 import type { LlmRequest } from '../../llm/llm.js';
 import { createTestApp, resetDb, type TestApp } from '../testApp.js';
 import { parseNamesReply } from './exclusionsParse.js';
+import { companyRow } from '../../db/companies.js';
 
 // Fake model: returns whatever the test sets and records each request.
 const llm = {
@@ -60,7 +61,7 @@ describe('parseNamesReply', () => {
 
 describe('POST /search-profiles/:id/exclusions/parse', () => {
   it('maps names to ids, turns unknown companies and skills into keywords, and saves nothing', async () => {
-    const [acme] = await t.db.insert(companies).values({ name: 'Acme Corp' }).returning();
+    const [acme] = await t.db.insert(companies).values(companyRow('Acme Corp')).returning();
     const [enterprise] = await t.db.select().from(companySizes).where(eq(companySizes.label, 'Enterprise'));
     llm.reply = JSON.stringify({
       keywords: ['on-call'],
@@ -68,7 +69,7 @@ describe('POST /search-profiles/:id/exclusions/parse', () => {
       skills: ['php', 'Go'],
       markets: ['crypto', 'Pharma'],
       companySizes: ['Enterprise'],
-      sources: ['LinkedIn', 'Monster'],
+      sources: ['Remotive', 'Monster'],
     });
 
     const res = await parse('No crypto, no on-call, never Acme Corp or Coinbase, no PHP, no Go...');
@@ -79,7 +80,7 @@ describe('POST /search-profiles/:id/exclusions/parse', () => {
       skills: [{ id: await idByName(skills, 'Go'), name: 'Go' }],
       markets: [{ id: await idByName(markets, 'Crypto'), name: 'Crypto' }],
       companySizes: [{ id: enterprise!.id, name: 'Enterprise' }],
-      sources: [{ id: await idByName(sources, 'LinkedIn'), name: 'LinkedIn' }],
+      sources: [{ id: await idByName(sources, 'Remotive'), name: 'Remotive' }],
     });
 
     const prompt = llm.requests[0]!;

@@ -6,6 +6,7 @@ import { companies, jobLocations, jobs, locations, sources } from '../../db/sche
 import { testDatabaseUrl } from '../../db/testDb.js';
 import type { NormalizedJob } from '../normalize/normalize.js';
 import { saveJobs } from './saveJobs.js';
+import { companyRow } from '../../db/companies.js';
 
 const { db, pool } = createDb(testDatabaseUrl);
 const ids = { company: 0, greenhouse: 0, lever: 0, london: 0, nyc: 0 };
@@ -29,7 +30,7 @@ const jobsBySource = async (sourceId: number) =>
 describe('saveJobs', () => {
   beforeAll(async () => {
     await resetDb(db);
-    ids.company = (await db.insert(companies).values({ name: 'Acme' }).returning())[0]!.id;
+    ids.company = (await db.insert(companies).values(companyRow('Acme')).returning())[0]!.id;
     ids.greenhouse = await idOf(sources, 'Greenhouse');
     ids.lever = await idOf(sources, 'Lever');
     ids.london = await idOf(locations, 'London');
