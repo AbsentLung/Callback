@@ -11,6 +11,8 @@ export type FakeSubmission = {
   variant: Variant;
   answers: Record<string, string>;
   resumeFileName: string;
+  // '' when none was attached.
+  coverLetterFileName: string;
 };
 
 type Session = { variant: Variant; nextStep: number; values: Map<string, string> };
@@ -109,8 +111,8 @@ export function buildFakeAts(submissions: FakeSubmission[]): FastifyInstance {
 
     s.nextStep += 1;
     if (!isLast) return reply.redirect(`/jobs/${variant}/apply/${s.nextStep}?session=${id}`, 303);
-    const { resume = '', ...answers } = Object.fromEntries(s.values);
-    submissions.push({ variant: s.variant, answers, resumeFileName: resume });
+    const { resume = '', coverLetter = '', ...answers } = Object.fromEntries(s.values);
+    submissions.push({ variant: s.variant, answers, resumeFileName: resume, coverLetterFileName: coverLetter });
     sessions.delete(id);
     return reply.redirect('/done', 303);
   });

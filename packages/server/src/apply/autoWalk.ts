@@ -39,7 +39,7 @@ async function stepAuto(ctx: Ctx, screen: Screen, opts: AutoWalkOptions): Promis
   await ctx.report('reading', `Reading ${screen.questions.length} fields`);
   const result = await opts.answer(screen);
   if ('stop' in result) return result.stop;
-  const unfilled = await fillScreen(ctx.page, screen.questions, result.answers, ctx.resumePath);
+  const unfilled = await fillScreen(ctx.page, screen.questions, result.answers, ctx.resumePath, ctx.coverLetterPath);
   await ctx.report('drafting', `Filled ${screen.questions.length - unfilled.length} of ${screen.questions.length} fields`);
   if (result.needsYou.length > 0) return opts.needsYou(result.needsYou);
   const missing = unfilled.filter((q) => q.required);

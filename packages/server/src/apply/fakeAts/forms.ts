@@ -28,6 +28,7 @@ const contact: Step = {
     { name: 'email', label: 'Email', kind: 'email', required: true },
     { name: 'phone', label: 'Phone', kind: 'tel', required: false },
     { name: 'resume', label: 'Resume', kind: 'file', required: true },
+    { name: 'coverLetter', label: 'Cover letter', kind: 'file', required: false },
   ],
 };
 
