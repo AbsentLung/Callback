@@ -53,7 +53,7 @@ describe('mode B', () => {
       'reading', 'drafting', 'reading', 'drafting', 'reading', 'drafting', 'submitting',
     ]);
     expect(c.events.at(-1)?.message).toBe('Dry run: stopped before Submit');
-    expect(c.drafted[1]).toContainEqual({ question: 'Years of professional experience', options: ['0-2', '3-5', '6-9', '10+'] });
+    expect(c.drafted[1]).toContainEqual({ question: 'Years of professional experience', required: true, options: ['0-2', '3-5', '6-9', '10+'] });
     await closeAll(page);
   });
 

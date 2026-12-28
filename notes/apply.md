@@ -55,6 +55,7 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - The recorder aborts every non-GET request except Ashby GraphQL whose query starts with `query`; alternative: an allowlist of operation names; the query/mutation check is exact and doesn't need updating when Ashby adds operations.
 - The HAR replay test is optional and local: it skips when recordings/ is missing (as in CI) and otherwise checks the committed fixture still has the recording's field names.
 - Draft-answers timeout is 270 s (Joey): Core can make two LLM calls of up to 120 s each; other Core calls keep 30 s.
+- Every drafted question carries `required` as the form marks it (#77); alternative: send it only when true; an explicit false tells Core the form really marks it optional.
 
 ## Stubs and limitations
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
