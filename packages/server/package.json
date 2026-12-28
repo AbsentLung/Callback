@@ -11,6 +11,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrateCli.ts",
     "db:seed": "tsx --env-file-if-exists=../../.env src/db/seedCli.ts",
+    "db:seed-geo": "tsx --env-file-if-exists=../../.env src/db/seedGeoCli.ts",
     "ats:record": "tsx src/apply/ats/recordCli.ts"
   },
   "dependencies": {
