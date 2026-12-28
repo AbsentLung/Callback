@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  applicationDrafts, applications, companies, jobs, matches, searchProfiles, sources, userAnswers,
-  userQuestions, userWorkHistory,
+  applicationDrafts, applications, companies, jobs, locations, matches, searchProfiles, sources, userAnswers,
+  userQuestions, users, userWorkHistory,
 } from '../../db/schema/index.js';
 import type { LlmRequest } from '../../llm/llm.js';
 import { normalizeQuestion } from '../answers/normalize.js';
@@ -66,10 +66,10 @@ describe('normalizeQuestion', () => {
 
 describe('POST /internal/applications/:id/draft-answers', () => {
   it('reuses a saved answer word for word on a normalized exact match, without the model', async () => {
-    const [saved] = await bank('Are you authorized to work in the U.S.?', 'Yes, I am a US citizen.');
-    const res = await draft([{ question: 'are you authorized to work in the US' }]);
+    const [saved] = await bank('What is your GitHub username?', 'joey-b');
+    const res = await draft([{ question: 'what is your  GitHub username' }]);
     expect(res.json().answers).toEqual([{
-      question: 'are you authorized to work in the US', answer: 'Yes, I am a US citizen.',
+      question: 'what is your  GitHub username', answer: 'joey-b',
       source: 'answerBank', confidence: 'high',
     }]);
     expect(llm.requests).toHaveLength(0);
@@ -79,13 +79,13 @@ describe('POST /internal/applications/:id/draft-answers', () => {
   });
 
   it('sends similar saved answers to the model as examples, never reusing them as-is', async () => {
-    await bank('Are you authorized to work in the US?', 'Yes, I am a US citizen.');
-    await bank('Unapproved question about Canada work?', 'Draft only', false);
-    llmSays([{ index: 0, answer: 'No, I would need a permit.', confidence: 'medium' }]);
-    const res = await draft([{ question: 'Are you authorized to work in Canada?' }]);
+    await bank('Why do you want to work at a startup?', 'I like small teams that ship weekly.');
+    await bank('Why do you want to work at Acme startup?', 'Draft only', false);
+    llmSays([{ index: 0, answer: 'Your API is the one I use most.', confidence: 'medium' }]);
+    const res = await draft([{ question: 'Why do you want to work at Acme?' }]);
 
-    expect(res.json().answers[0]).toMatchObject({ answer: 'No, I would need a permit.', source: 'llm', confidence: 'medium' });
-    expect(llm.requests[0]!.prompt).toContain('Example A: Yes, I am a US citizen.');
+    expect(res.json().answers[0]).toMatchObject({ answer: 'Your API is the one I use most.', source: 'llm', confidence: 'medium' });
+    expect(llm.requests[0]!.prompt).toContain('Example A: I like small teams that ship weekly.');
     expect(llm.requests[0]!.prompt).not.toContain('Draft only');
     expect((await stored())[0]).toMatchObject({ source: 'llm', saveToBank: true });
   });
@@ -100,18 +100,18 @@ describe('POST /internal/applications/:id/draft-answers', () => {
   });
 
   it('keeps select answers to the options and marks the rest Needs you', async () => {
-    await bank('Do you need sponsorship?', 'no');
+    await bank('Are you comfortable being on call?', 'yes');
     llmSays([
       { index: 0, answer: 'Maybe later', confidence: 'medium' },
       { index: 1, answer: null, confidence: 'low' },
     ]);
     const res = await draft([
-      { question: 'Do you need sponsorship?', options: ['Yes', 'No'] },
+      { question: 'Are you comfortable being on call?', options: ['Yes', 'No'] },
       { question: 'Pick a shift', options: ['Day', 'Night'] },
       { question: 'Favorite color?' },
     ]);
     expect(res.json().answers).toEqual([
-      { question: 'Do you need sponsorship?', answer: 'No', source: 'answerBank', confidence: 'high' },
+      { question: 'Are you comfortable being on call?', answer: 'Yes', source: 'answerBank', confidence: 'high' },
       { question: 'Pick a shift', answer: null, source: null, confidence: 'low' },
       { question: 'Favorite color?', answer: null, source: null, confidence: 'low' },
     ]);
@@ -131,9 +131,9 @@ describe('POST /internal/applications/:id/draft-answers', () => {
     expect(await stored()).toHaveLength(1);
 
     await bank('Why us?', 'A saved answer that came later');
-    llmSays([{ index: 0, answer: 'Two weeks', confidence: 'medium' }]);
-    const res = await draft([{ question: 'Why us?' }, { question: 'Notice period?' }]);
-    expect(res.json().answers.map((a: { answer: string }) => a.answer)).toEqual(['First draft', 'Two weeks']);
+    llmSays([{ index: 0, answer: 'Platform', confidence: 'medium' }]);
+    const res = await draft([{ question: 'Why us?' }, { question: 'Preferred team?' }]);
+    expect(res.json().answers.map((a: { answer: string }) => a.answer)).toEqual(['First draft', 'Platform']);
     expect(await stored()).toHaveLength(2);
     expect(llm.requests.at(-1)!.prompt).not.toContain('0. Why us?');
   });
@@ -141,5 +141,85 @@ describe('POST /internal/applications/:id/draft-answers', () => {
   it('refuses an attempt that already ended', async () => {
     await t.db.update(applications).set({ endedAt: new Date(), error: 'x' }).where(eq(applications.id, appId));
     expect((await draft([{ question: 'Q?' }])).statusCode).toBe(409);
+  });
+
+  it('answers personal facts only from saved facts, never the model or a similar saved answer', async () => {
+    await t.db.insert(userQuestions).values({ userId: t.userId, desiredSalary: 185000, workAuthorized: true, gender: 'female' });
+    await bank('What are your salary expectations?', 'Whatever is fair');
+    llmSays([{ index: 0, answer: 'I led the payments rewrite.', confidence: 'medium' }]);
+    const res = await draft([
+      { question: 'What are your salary expectations?' },
+      { question: 'Are you legally authorized to work in the US?', options: ['Yes', 'No'] },
+      { question: 'Will you require visa sponsorship?' },
+      { question: 'Veteran status', options: ['I am a protected veteran', 'I am not a protected veteran'] },
+      { question: 'Gender', options: ['Male', 'Female'] },
+      { question: 'Describe a project you led' },
+    ]);
+    expect(res.json().answers).toEqual([
+      { question: 'What are your salary expectations?', answer: '185000', source: 'answerBank', confidence: 'high' },
+      { question: 'Are you legally authorized to work in the US?', answer: 'Yes', source: 'answerBank', confidence: 'high' },
+      { question: 'Will you require visa sponsorship?', answer: null, source: null, confidence: 'low' },
+      { question: 'Veteran status', answer: null, source: null, confidence: 'low' },
+      { question: 'Gender', answer: 'Female', source: 'answerBank', confidence: 'high' },
+      { question: 'Describe a project you led', answer: 'I led the payments rewrite.', source: 'llm', confidence: 'medium' },
+    ]);
+    const prompt = llm.requests[0]!.prompt;
+    expect(llm.requests).toHaveLength(1);
+    expect(prompt).toContain('0. Describe a project you led');
+    for (const fact of ['salary', 'sponsorship', 'Veteran', 'Gender', 'authorized']) expect(prompt).not.toContain(fact);
+    expect(llm.requests[0]!.system).toMatch(/Never guess a personal fact/);
+    const [saved] = await t.db.select().from(userAnswers);
+    expect(saved!.firstUsedAt).toBeNull();
+    expect((await stored()).filter((d) => d.saveToBank).map((d) => d.question)).toEqual(['Describe a project you led']);
+  });
+
+  it('leaves EEO questions with no saved answer blank, without asking the model', async () => {
+    const res = await draft([{ question: 'Disability status' }, { question: 'Race/Ethnicity' }]);
+    expect(res.json().answers.map((a: { answer: string | null }) => a.answer)).toEqual([null, null]);
+    expect(llm.requests).toHaveLength(0);
+  });
+
+  it('uses an exact saved answer for an unset fact, but never a similar one or the model', async () => {
+    await t.db.insert(userQuestions).values({ userId: t.userId, desiredSalary: 185000, gender: 'female' });
+    await bank('What is your notice period?', 'Two weeks');
+    await bank('What is your earliest possible start date?', 'March 1');
+    const res = await draft([
+      { question: 'What is your notice period?' },
+      { question: 'When can you start?' },
+      { question: 'What is your current salary?' },
+      { question: 'What are your pronouns?' },
+      { question: 'Are you authorized to work in Canada?', options: ['Yes', 'No'] },
+    ]);
+    expect(res.json().answers.map((a: { answer: string | null }) => a.answer)).toEqual(['Two weeks', null, null, null, null]);
+    expect(llm.requests).toHaveLength(0);
+  });
+
+  it('sends look-alike technical questions to the model as ordinary questions', async () => {
+    llmSays([{ index: 0, answer: 'A lock ordering bug in our job queue.', confidence: 'medium' }]);
+    const res = await draft([{ question: 'Describe a race condition you fixed' }]);
+    expect(res.json().answers[0].source).toBe('llm');
+  });
+
+  it('fills contact details from the user, never the model; unset ones are Needs you', async () => {
+    const [brooklyn] = await t.db.select().from(locations).where(eq(locations.name, 'Brooklyn'));
+    await t.db.update(users).set({
+      fullName: 'Sam Rivera', phone: '555-0100', linkedinUrl: 'https://linkedin.com/in/sam', homeLocationId: brooklyn!.id,
+      githubUrl: null,
+    }).where(eq(users.id, t.userId));
+    const res = await draft([
+      { question: 'First name' }, { question: 'Last name' }, { question: 'Email' }, { question: 'Phone' },
+      { question: 'LinkedIn Profile' }, { question: 'GitHub URL' }, { question: 'Location (City)' },
+    ]);
+    const [u] = await t.db.select().from(users).where(eq(users.id, t.userId));
+    expect(res.json().answers.map((a: { answer: string | null }) => a.answer)).toEqual([
+      'Sam', 'Rivera', u!.email, '555-0100', 'https://linkedin.com/in/sam', null, 'Brooklyn, New York',
+    ]);
+    expect(res.json().answers[0]).toMatchObject({ source: 'answerBank', confidence: 'high' });
+    expect(llm.requests).toHaveLength(0);
+  });
+
+  it('uses an exact saved answer for an unset contact field', async () => {
+    await bank('GitHub URL', 'https://github.com/sam');
+    expect((await draft([{ question: 'GitHub URL' }])).json().answers[0].answer).toBe('https://github.com/sam');
   });
 });
