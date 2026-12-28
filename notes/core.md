@@ -56,6 +56,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Screen 8 (app-ui #53): profile detail and exclusions/parse return exclusions as { id, name } lists (sorted by name; company sizes by label) via one `nameExclusions` helper; list items carry `locations`; `searchProfileDetailSchema` (ids) is removed from shared now that Core returns `searchProfileViewSchema`.
 - PUT /search-profiles/:id validates every id first (400 before any write), then updates fields, titles, locations and exclusions in one transaction and queues one rescore. The per-part PUTs share the same check/write helpers and stay for now.
 
+- Apply target (Joey): GET /internal/applications/:id adds source (sources.name), externalId and boardToken; boardToken is null with no board or more than one on the job's source, since boards aren't linked to jobs.
+
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
