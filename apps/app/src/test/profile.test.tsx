@@ -1,8 +1,10 @@
+import { createEducationSchema } from '@callback/shared';
 import * as DocumentPicker from 'expo-document-picker';
 import { fireEvent, screen, waitFor } from 'expo-router/testing-library';
 import { http, HttpResponse } from 'msw/http';
 import { API_URL } from '../api/client';
 import { db } from '../mocks/db';
+import { parsedResume } from '../mocks/profileHandlers';
 import { server } from '../mocks/server';
 import { renderApp } from './renderApp';
 import { appRoutes } from './routes';
@@ -81,4 +83,26 @@ it('the first upload prefills blank Basics and offers what to add', async () => 
   await waitFor(() => expect(screen.queryByText('From your resume')).toBeNull());
   expect(db.skills.map((s) => s.name)).toContain('Redis');
   expect(db.me.phone).toBeNull();
+});
+
+it('retrying Add selected after a failure does not add a school twice', async () => {
+  Object.assign(db.me, { hasResume: false, resumeName: null, resumeUploadedAt: null });
+  const school = (name: string) => ({ school: name, degree: 'bachelor' as const, fieldOfStudy: null, startDate: null, endDate: null, gpa: null });
+  server.use(
+    http.post(`${API_URL}/me/resume/parse`, () =>
+      HttpResponse.json({ ...parsedResume, skills: [], workHistory: [], education: [school('First University'), school('Second University')], dropped: 0 })),
+    // Returning nothing passes the request on to the normal mock.
+    http.post(`${API_URL}/me/education`, async ({ request }) =>
+      createEducationSchema.parse(await request.clone().json()).school === 'Second University' ? HttpResponse.json({ error: 'Core is down' }, { status: 500 }) : undefined),
+  );
+  const file = new File(['%PDF'], 'resume.pdf', { type: 'application/pdf' });
+  getDocument.mockResolvedValueOnce({ canceled: false, assets: [{ name: file.name, uri: 'blob:x', mimeType: file.type, size: file.size, lastModified: 0, file }] });
+  await openProfile();
+  await fireEvent.press(screen.getByRole('button', { name: 'Upload resume' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Add selected' }));
+  await screen.findByText('Some weren’t added: Core is down');
+  await waitFor(() => expect(screen.getAllByRole('checkbox').map((c) => c.props.accessibilityLabel)).toEqual(['Education: Second University']));
+  await fireEvent.press(screen.getByRole('button', { name: 'Add selected' }));
+  await screen.findByText('Some weren’t added: Core is down');
+  expect(db.education.filter((e) => e.school === 'First University')).toHaveLength(1);
 });
