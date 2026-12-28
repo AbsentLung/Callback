@@ -3,6 +3,8 @@
 Decision log for the app (apps/app) and its shared contracts. One line each: decision; alternative; trade-off. Moved here from the root NOTES.md on 2026-12-27; add new entries here, not to NOTES.md.
 
 ## Decisions
+- Drafts carry `required` (Joey); review marks required questions and only blank required ones block Approve. `required` is optional in the schema until Core's detail selects the column; missing reads as not required, so until then nothing blocks Approve and Core's 400 is the backstop.
+- Approve returns the list item (Joey); the app opens its id when it differs from the one on screen, else shows Submitting.
 - Profile Save is one mutation that sends `PATCH /me`, then `PUT /me/questions`, and throws a `SaveError` naming `basics` or `questions`; alternative: two independent saves; Basics saved first stays saved and the screen can say only Questions failed.
 - Screen 9 contract: `GET /me` (and `PATCH /me`, `PUT /me/resume`) add `homeLocation`, `resumeName` and `resumeUploadedAt` as `meViewSchema` (Joey); alternative: change `meSchema`; a separate schema keeps Core on main typechecking until it switches.
 - Screen 9 Save covers Basics and Questions (`PATCH /me`, then `PUT /me/questions`) and says which part didn't save; skills, experience and education save as they change (Joey). Skill years are edited in place by re-posting the skill (Joey: POST updates the years).

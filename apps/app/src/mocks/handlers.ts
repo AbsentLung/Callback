@@ -40,8 +40,8 @@ function capUsed(a: MockApplication): number {
   ).length;
 }
 
-function toDraft(d: MockDraft): ApplicationDraft {
-  return { id: d.id, question: d.question, answer: d.answer, source: d.source, confidence: d.confidence, saveToBank: d.saveToBank };
+function toDraft({ applicationId: _a, ...draft }: MockDraft): ApplicationDraft {
+  return draft;
 }
 
 const notFound = () => HttpResponse.json({ error: 'Not found' }, { status: 404 });
@@ -107,10 +107,13 @@ export const handlers = [
     if (!app) return notFound();
     const body = approveApplicationSchema.safeParse(await request.json());
     if (!body.success) return HttpResponse.json({ error: 'Invalid request', issues: body.error.issues }, { status: 400 });
+    // Like Core: a blank required answer is refused.
+    const blank = db.drafts.filter((d) => d.applicationId === app.id).filter((d, i) => d.required && !body.data.answers[i]?.answer);
+    if (blank.length > 0) return HttpResponse.json({ error: `Answer the required questions: ${blank.map((d) => d.question).join(', ')}` }, { status: 400 });
     app.answers = body.data.answers.map((a, i) => ({ id: i + 1, question: a.question, answer: a.answer }));
     app.handoff = null;
     pushStep(app.id, 'submitting', 'Submitting your application');
-    return new HttpResponse(null, { status: 202 });
+    return HttpResponse.json(toListItem(app), { status: 202 });
   }),
 
   // The mock has no running state, so only the cap can refuse a retry.
