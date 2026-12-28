@@ -18,8 +18,8 @@ export type ApplyContext = {
   autopilot?: Autopilot;
 };
 
-// dryRun and alreadySubmitted stay inside Apply: neither changes the application in Core.
-export type ApplyOutcome = { outcome: 'dryRun' } | { outcome: 'alreadySubmitted' } | ApplyResult;
+// alreadySubmitted stays inside Apply: a duplicate job must not change a submitted application.
+export type ApplyOutcome = { outcome: 'alreadySubmitted' } | ApplyResult;
 
 export type Ctx = ApplyContext & { report(step: ApplyStep, message: string): Promise<void> };
 

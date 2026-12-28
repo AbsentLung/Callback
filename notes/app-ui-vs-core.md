@@ -30,6 +30,6 @@ Every call the app makes, checked against Core on main (`df172a1`, 2026-12-27) b
 - Retry opens the new attempt's id from the response.
 - With Core unreachable, the matches and search-profile screens showed an empty page; they now say the profiles failed to load.
 
-## Open questions
-- **Skip vs Not interested**: the feed's Skip sends `PATCH /matches/:id { state: 'skipped' }` (this profile only). Core also has `POST /matches/:id/not-interested` (all profiles), which the app never calls. Should Skip use it?
-- **After a retry**, does the old attempt leave Needs you? The mock assumes it does (it marks the old one dismissed).
+## Answered (Joey)
+- Skip calls `POST /matches/:id/not-interested`, which skips the job in every profile.
+- After a retry the old attempt leaves Needs you; Core sets its `dismissedAt`, as the mock does.
