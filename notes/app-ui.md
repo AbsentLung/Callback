@@ -3,6 +3,7 @@
 Decision log for the app (apps/app) and its shared contracts. One line each: decision; alternative; trade-off. Moved here from the root NOTES.md on 2026-12-27; add new entries here, not to NOTES.md.
 
 ## Decisions
+- Profile lists: skills are chips with search to add (a typed name that isn't known becomes "new skill"), added with no years; tapping a chip edits its years in place by re-posting it. Experience and education are rows with Edit that open an inline form (Save, Remove, Cancel), each saving on its own; Save for Basics and Questions sits above them with a hint saying what it covers.
 - Profile screen (`/profile`, top-bar link): a section list on wide screens scrolls to each section; Yes/No and the optional demographics are tap-to-choose (tap again to clear back to unanswered); start date is typed as YYYY-MM-DD; alternative: a date picker; no new dependency. Resume upload saves straight away and isn't part of Save.
 - The repo is public, so mock people data is made up (Joey): employers are Northwind Labs and Contoso, the school Lakeview State University, and salaries, dates and file names are invented.
 - Drafts carry `required` (Joey); review marks required questions and only blank required ones block Approve. `required` is optional in the schema until Core's detail selects the column; missing reads as not required, so until then nothing blocks Approve and Core's 400 is the backstop.

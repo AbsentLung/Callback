@@ -12,7 +12,7 @@ import { Choice, yesNo } from './Choice';
 import { LocationPicker, placeLabel } from './LocationPicker';
 import { ResumeRow } from './ResumeRow';
 
-export type SectionName = 'Basics' | 'Resume' | 'Questions';
+export type SectionName = 'Basics' | 'Resume' | 'Questions' | 'Skills' | 'Experience' | 'Education';
 type Props = { me: MeView; questions: UserQuestions; onSectionLayout: (name: SectionName, y: number) => void };
 
 const options = <T extends string>(values: readonly T[], labels: Record<T, string>) =>
@@ -97,6 +97,9 @@ export function AboutYouForm({ me, questions, onSectionLayout }: Props) {
       ))}
 
       <View style={styles.footer}>
+        {!problem && !save.error && !save.isSuccess && (
+          <Text style={styles.muted}>Save covers Basics and Questions; the sections below save as you change them.</Text>
+        )}
         {problem && <Text style={styles.muted}>{problem}</Text>}
         {save.error && <Text style={styles.error}>{saveMessage(save.error)}</Text>}
         {save.isSuccess && !save.error && <Text style={styles.muted}>Saved.</Text>}
