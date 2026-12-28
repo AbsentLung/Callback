@@ -101,7 +101,7 @@ describe('GET /applications/:id', () => {
   it('returns drafts while unsent, answers sent, resume name and cover letter flag', async () => {
     const id = await addAttempt({ coverLetterKey: 'covers/1/x.pdf', summary: 'Build things' });
     await t.db.insert(applicationDrafts).values({
-      applicationId: id, question: 'Why us?', answer: null, source: null, confidence: null, saveToBank: true,
+      applicationId: id, question: 'Why us?', answer: null, source: null, confidence: null, saveToBank: true, required: true,
     });
     await t.db.insert(applicationAnswers).values({ applicationId: id, question: 'Name', answer: 'Joey' });
     const detail = (await t.app.inject({ method: 'GET', url: `/api/v1/applications/${id}` })).json();
@@ -109,7 +109,7 @@ describe('GET /applications/:id', () => {
       id, url: 'https://example.com/j', workSetup: 'remote', summary: 'Build things', hasCoverLetter: true,
       resumeName: 'CV.pdf', capUsed: 0, unansweredDrafts: 1,
       answers: [{ question: 'Name', answer: 'Joey' }],
-      drafts: [{ question: 'Why us?', answer: null, source: null, confidence: null, saveToBank: true, required: false }],
+      drafts: [{ question: 'Why us?', answer: null, source: null, confidence: null, saveToBank: true, required: true }],
     });
   });
 
