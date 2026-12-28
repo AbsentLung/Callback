@@ -58,6 +58,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 
 - Apply target (Joey): GET /internal/applications/:id adds source (sources.name), externalId and boardToken; boardToken is null with no board or more than one on the job's source, since boards aren't linked to jobs.
 
+- Draft `required` (Joey): optional on the draft-answers request, stored on application_drafts (not null, default false), so a question Apply doesn't flag counts as optional. Alternative: nullable "unknown"; rejected, approve would then have to guess.
+
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
@@ -68,7 +70,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - draft-answers is tested with a fake LLM only; drafting quality and the 180 s budget with qwen3:4b are unverified.
 - The matches list doesn't hide duplicate jobs (`duplicateOf`) or closed ones; assumption: Fetch only matches canonical jobs.
 - pgBossQueue "aborts a running apply when it is cancelled" failed once in a full run (163 s, 2026-12-27) and passed alone and on the next full run: likely flaky under load, not investigated yet.
-- Core can't tell an optional EEO question from a required one (the request has no `required` flag), so an unanswered EEO draft returns null and shows in review as Needs you; Apply leaves optional ones blank.
+- An unanswered optional EEO draft still returns null and shows in review as Needs you; Apply leaves optional ones blank, and approve sends '' for it.
 - Fact detection matches known question shapes; an oddly worded fact question can still reach the model, which is told to return null for personal facts.
 - company_boards and companies are shared by all users, so any user can add or remove a board; fine for one user in v1, needs an admin role or per-user ownership in v3.
 - The anti-slop rules and thresholds are a first cut, untested against real qwen3:4b output; a rewrite adds a second LLM call inside Apply's 180 s draft budget.

@@ -1,0 +1,1 @@
+ALTER TABLE "application_drafts" ADD COLUMN "required" boolean DEFAULT false NOT NULL;
