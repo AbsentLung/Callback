@@ -21,6 +21,10 @@ const siteSearch = '<header><form role="search" action="/search"><input type="se
 const newsletter = '<footer><form action="/newsletter" method="post"><label for="nl-email">Get job alerts</label>'
   + '<input type="email" id="nl-email" name="newsletterEmail"><button type="submit">Submit</button></form></footer>';
 
+// Wording a real posting has that also reads like a confirmation: it's there before Submit, so it proves nothing.
+const jobDescription = '<section class="about"><p>Thank you for your interest in Acme.</p>'
+  + '<p>Your application is complete when you click Submit.</p></section>';
+
 export function page(title: string, body: string, chrome = false): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title></head>`
     + `<body>${chrome ? siteSearch : ''}<main>${body}</main>${chrome ? newsletter : ''}</body></html>`;
@@ -109,12 +113,12 @@ export function renderStep(v: StepView): string {
   if (v.variant === 'noForm') {
     return page(v.step.title, `<h1>${esc(v.step.title)}</h1>${errors}`
       + `<div class="application" data-session="${esc(v.sessionId)}">${fields}`
-      + `<button type="button" id="go">${button}</button></div>${noFormScript(action)}`, true);
+      + `<button type="button" id="go">${button}</button></div>${noFormScript(action)}${jobDescription}`, true);
   }
   return page(v.step.title, `<h1>${esc(v.step.title)}</h1>${errors}`
     + `<form method="post" action="/jobs/${v.variant}/apply/${v.stepIndex}" enctype="multipart/form-data">`
     + `<input type="hidden" name="session" value="${esc(v.sessionId)}">`
-    + `${fields}${captcha}<button type="submit">${button}</button></form>${decoy}`, true);
+    + `${fields}${captcha}<button type="submit">${button}</button></form>${decoy}${jobDescription}`, true);
 }
 
 export function renderCaptchaWidget(): string {
@@ -150,6 +154,11 @@ export function renderPosting(kind: PostingKind): string {
 // With the site's newsletter form, like a real careers page: Apply must not mistake it for the application.
 export function renderDone(): string {
   return page('Application submitted', '<h1>Thanks! Your application was submitted.</h1>', true);
+}
+
+// The form is gone but the description, with its thank-you wording, stays: as an app-like careers page shows it.
+export function renderErrorWithDescription(): string {
+  return page('Error', `<h1>Something went wrong</h1>${jobDescription}`, true);
 }
 
 // Proves nothing: the application may or may not have been taken.

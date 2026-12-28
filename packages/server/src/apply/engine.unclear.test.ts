@@ -1,6 +1,6 @@
 import type { ApplyStep, ApplyResult, Id } from '@callback/shared';
 import { describe, expect, it } from 'vitest';
-import { showsConfirmation } from './afterSubmit.js';
+import { type PageBefore, readPageBefore, showsConfirmation } from './afterSubmit.js';
 import { MemoryCoreClient } from './coreClient.js';
 import { type ApplyContext, runApply } from './engine.js';
 import { type AfterSubmit } from './fakeAts/server.js';
@@ -43,6 +43,8 @@ describe('after Submit, anything short of a confirmation is unclear (mode C)', {
     ['blank', 'No confirmation showed after Submit'],
     ['serverError', 'No confirmation showed after Submit'],
     ['somethingWrong', 'No confirmation showed after Submit'],
+    // The job description says "Thank you for your interest" and "Your application is complete": not new, so not proof.
+    ['errorWithDescription', 'No confirmation showed after Submit'],
     // Whether a read lands before the navigation starts is down to timing.
     ['stall', /^The page didn't (change|load) after Submit$/],
   ];
@@ -99,6 +101,15 @@ describe('after Submit in mode B', { timeout: 20_000 }, () => {
     await page.close();
   });
 
+  it('reports unclear when the user submits and only the description\'s thank-you wording is left', async () => {
+    h.ats.afterSubmit = 'errorWithDescription';
+    const { page, run, core } = await apply('B');
+    await expect.poll(() => core.events.at(-1)?.message, { timeout: 10_000 }).toContain('click Submit');
+    await page.getByRole('button', { name: 'Submit application' }).click();
+    expect(await run).toEqual({ outcome: 'unclear', reason: 'No confirmation showed after Submit' });
+    await page.close();
+  });
+
   it('reports unclear when the window is closed on the Submit screen', async () => {
     const { page, run, core } = await apply('B');
     await expect.poll(() => core.events.at(-1)?.message, { timeout: 10_000 }).toContain('click Submit');
@@ -108,11 +119,14 @@ describe('after Submit in mode B', { timeout: 20_000 }, () => {
 });
 
 describe('showsConfirmation', () => {
+  const nothingBefore: PageBefore = { url: 'about:blank', phrases: new Map() };
+
   it("takes thank-you wording outside forms, or an ATS's confirmation URL; not a newsletter's thanks", async () => {
     const page = await h.browser.newPage();
-    const shows = async (html: string) => { await page.setContent(html); return showsConfirmation(page); };
+    const shows = async (html: string) => { await page.setContent(html); return showsConfirmation(page, nothingBefore); };
     expect(await shows('<h1>Thank you for applying to Acme!</h1>')).toBe(true);
     expect(await shows('<p>We have received your application.</p>')).toBe(true);
+    expect(await shows('<p>We\u2019ve received your application.</p>')).toBe(true);
     expect(await shows('<h1>Application submitted</h1>')).toBe(true);
     expect(await shows('<h1>Something went wrong</h1>')).toBe(false);
     expect(await shows('')).toBe(false);
@@ -121,12 +135,35 @@ describe('showsConfirmation', () => {
     await page.route('https://job-boards.greenhouse.io/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>Done</p>' }));
     await page.route('https://jobs.lever.co/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>Done</p>' }));
     await page.goto('https://job-boards.greenhouse.io/acme/jobs/123/confirmation');
-    expect(await showsConfirmation(page)).toBe(true);
+    expect(await showsConfirmation(page, nothingBefore)).toBe(true);
     await page.goto('https://jobs.lever.co/acme/abc-123/thanks');
-    expect(await showsConfirmation(page)).toBe(true);
+    expect(await showsConfirmation(page, nothingBefore)).toBe(true);
     await page.goto('https://jobs.lever.co/acme/abc-123/apply');
-    expect(await showsConfirmation(page)).toBe(false);
+    expect(await showsConfirmation(page, nothingBefore)).toBe(false);
+    await page.close();
+  });
+
+  it('counts only wording that is new since before Submit, including wording that was inside the form', async () => {
+    const page = await h.browser.newPage();
+    await page.setContent('<p>Thank you for your interest in Acme.</p><form><p>Your application is complete when you click Submit.</p>'
+      + '<input name="a"><button>Submit</button></form>');
+    const before = await readPageBefore(page);
+    // The form is replaced, and the same wording now stands outside it.
+    await page.setContent('<p>Thank you for your interest in Acme.</p><p>Your application is complete when you click Submit.</p>');
+    expect(await showsConfirmation(page, before)).toBe(false);
+    await page.setContent('<p>Thank you for your interest in Acme.</p><h1>We\u2019ve received your application</h1>');
+    expect(await showsConfirmation(page, before)).toBe(true);
+    // The same phrase once more than before is new.
+    await page.setContent('<p>Thank you for your interest in Acme.</p><h1>Thank you for your interest in Acme!</h1>');
+    expect(await showsConfirmation(page, before)).toBe(true);
+    await page.close();
+  });
+
+  it("doesn't count a confirmation URL the page was already on", async () => {
+    const page = await h.browser.newPage();
+    await page.route('https://jobs.lever.co/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>Apply</p>' }));
+    await page.goto('https://jobs.lever.co/acme/abc-123/thanks');
+    expect(await showsConfirmation(page, await readPageBefore(page))).toBe(false);
     await page.close();
   });
 });
-
