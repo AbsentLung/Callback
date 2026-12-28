@@ -80,7 +80,7 @@ describe('while an attempt is unclear', () => {
     for (const [path, body] of [['retry', undefined], ['approve', { answers: [] }], ['dismiss', undefined]] as const) {
       const res = await post(`/applications/${id}/${path}`, body);
       expect(res.statusCode, path).toBe(409);
-      expect(res.json().message).toMatch(/may have been submitted/);
+      expect(res.json().error).toMatch(/may have been submitted/);
     }
     expect(await t.db.select().from(applications)).toHaveLength(1);
   });
@@ -94,7 +94,7 @@ describe('while an attempt is unclear', () => {
     await unclear();
     const res = await post(`/matches/${await addMatch()}/apply`);
     expect(res.statusCode).toBe(409);
-    expect(res.json().message).toMatch(/limit is 1/);
+    expect(res.json().error).toMatch(/limit is 1/);
   });
 
   it('refuses a new attempt at the same job from any search profile', async () => {
@@ -102,9 +102,9 @@ describe('while an attempt is unclear', () => {
     const [other] = await t.db.insert(searchProfiles).values({ userId: t.userId, name: 'Other', salaryFloor: 1 }).returning();
     const otherMatch = await addMatch(jobId, other!.id);
     const id = await unclear({}, await addMatch(jobId));
-    expect((await post(`/matches/${otherMatch}/apply`)).json().message).toMatch(/may have been submitted/);
+    expect((await post(`/matches/${otherMatch}/apply`)).json().error).toMatch(/may have been submitted/);
     await t.db.update(applications).set({ handoff: null, appliedAt: daysAgo(1) }).where(eq(applications.id, id));
-    expect((await post(`/matches/${otherMatch}/apply`)).json().message).toBe('You already applied to this job');
+    expect((await post(`/matches/${otherMatch}/apply`)).json().error).toBe('You already applied to this job');
     await t.db.update(applications).set({ appliedAt: null, error: 'Timed out' }).where(eq(applications.id, id));
     expect((await post(`/matches/${otherMatch}/apply`)).statusCode).toBe(201);
   });
