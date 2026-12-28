@@ -1,0 +1,257 @@
+{
+ "https://hacker-news.firebaseio.com/v0/user/whoishiring.json": {
+  "id": "whoishiring",
+  "submitted": [
+   50716606,
+   50716605,
+   50338728,
+   50338726
+  ]
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50716606.json": {
+  "by": "whoishiring",
+  "descendants": 397,
+  "id": 50716606,
+  "kids": [
+   50717623,
+   50733378,
+   50743008,
+   50718487,
+   50738834,
+   50911461,
+   50907543,
+   50903989,
+   50916734,
+   50905278,
+   50883901,
+   50919474,
+   50904562,
+   50732431,
+   50899456,
+   50865310,
+   50804501,
+   50737149,
+   50880351,
+   50922007,
+   50728350,
+   50748231,
+   50717496,
+   50717119,
+   50734057
+  ],
+  "score": 246,
+  "text": "Please state the location and include REMOTE for remote work, REMOTE (US)\nor similar if the country is restricted, and ONSITE when remote work is <i>not</i> an option.<p>Please only post if you personally are part of the hiring company—no\nrecruiting firms or job boards. One post per company. If it isn&#x27;t a household name,\nexplain what your company does.<p>Please only post if you are actively filling a position and are committed\nto replying to applicants.<p>Commenters: please don&#x27;t reply to job posts to complain about\nsomething. It&#x27;s off topic here.<p>Readers: please only email if you are personally interested in the job.<p>Searchers: try <a href=\"https:&#x2F;&#x2F;gethnjobs.com&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;gethnjobs.com&#x2F;</a>, <a href=\"https:&#x2F;&#x2F;hnwork.app\" rel=\"nofollow\">https:&#x2F;&#x2F;hnwork.app</a>,\n<a href=\"https:&#x2F;&#x2F;dheerajck.github.io&#x2F;hnwhoishiring&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;dheerajck.github.io&#x2F;hnwhoishiring&#x2F;</a>, <a href=\"http:&#x2F;&#x2F;nchelluri.github.io&#x2F;hnjobs&#x2F;\" rel=\"nofollow\">http:&#x2F;&#x2F;nchelluri.github.io&#x2F;hnjobs&#x2F;</a>,\n<a href=\"https:&#x2F;&#x2F;hnjobs.emilburzo.com\" rel=\"nofollow\">https:&#x2F;&#x2F;hnjobs.emilburzo.com</a>.<p>Don&#x27;t miss this other fine thread: <i>Who wants to be hired?</i> <a href=\"https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50716605\">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50716605</a>",
+  "time": 1796140900,
+  "title": "Ask HN: Who is hiring? (December 2026)",
+  "type": "story"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50716605.json": {
+  "by": "whoishiring",
+  "descendants": 919,
+  "id": 50716605,
+  "kids": [
+   50737780,
+   50749372,
+   50752284
+  ],
+  "score": 126,
+  "text": "Share your information if you are looking for work. Please use this format:<p><pre><code>  Location:\n  Remote:\n  Willing to relocate:\n  Technologies:\n  Résumé&#x2F;CV:\n  Email:\n</code></pre>\nPlease only post if you are personally looking for work. Agencies, recruiters, job boards,\nand so on, are off topic here.<p>Readers: please only email these addresses to discuss work opportunities.<p>Searchers: try <a href=\"https:&#x2F;&#x2F;www.wantstobehired.com\" rel=\"nofollow\">https:&#x2F;&#x2F;www.wantstobehired.com</a>.",
+  "time": 1796140900,
+  "title": "Ask HN: Who wants to be hired? (December 2026)",
+  "type": "story"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50717119.json": {
+  "by": "RitaSand",
+  "id": 50717119,
+  "parent": 50716606,
+  "text": "Mastra YC&#x27;25| AI Engineer | REMOTE (AMER or EMEA time zones) | Full-time Mastra is the open-source TypeScript framework for building AI agents (agents, workflows, memory, evals, tracing). From the team behind Gatsby, YC-backed, <a href=\"https:&#x2F;&#x2F;github.com&#x2F;mastra-ai&#x2F;mastra\" rel=\"nofollow\">https:&#x2F;&#x2F;github.com&#x2F;mastra-ai&#x2F;mastra</a><p>Why: We’re starting to build more and more agentic features into Mastra: Trace intelligence, and we’re working on various Agent Learning features to automatically self-improve agents (Autoevals + Suggestions, Rollouts). In addition, we’ve been increasingly running Mastra primitives like memory on industry-standard benchmarks and using the results to fine-tune configuration.<p>Ideal fit: a product engineer with devtools background who spent the last few years working on an AI product.<p>Apply: {<a href=\"https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;mastra&#x2F;531a3fe8-556f-4b83-bee7-20374f67f980\" rel=\"nofollow\">https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;mastra&#x2F;531a3fe8-556f-4b83-bee7-2037...</a>} We review all applications and get back to everyone.",
+  "time": 1796142907,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50717496.json": {
+  "by": "klarainc",
+  "id": 50717496,
+  "parent": 50716606,
+  "text": "Technical Sales Manager<p>Klara Systems | <a href=\"https:&#x2F;&#x2F;klarasystems.com\" rel=\"nofollow\">https:&#x2F;&#x2F;klarasystems.com</a>  | Remote (EST) | Full-time<p>Klara does engineering and support for FreeBSD and OpenZFS. Our customers are storage vendors, appliance makers, defence suppliers and infrastructure operators in North America and Europe. Our engineers are long-time contributors to both projects, and much of the work customers fund ends up upstream.<p>We&#x27;re looking for a Technical Sales Manager to own our growing sales pipeline. Our buyers are storage architects, kernel engineers, and CTOs who expect technical credibility from the first exchange. You will qualify technical requirements, run discovery calls, work with our solutions architects to scope projects, negotiate and close deals, and grow recurring support contracts. You will work directly with Klara&#x27;s leadership team.<p>You should have:<p>- Several years of hands-on experience as a sysadmin, storage or support engineer, SRE, or solutions engineer.<p>- Commercial experience selling technical services or support to customers across North America and Europe.<p>- A working understanding of Unix-like systems, storage, open source development, and the commercial case for paid open source support.<p>- Clear written communication, disciplined follow-up, and the ability to work independently in a small, remote team.<p>- Hands-on experience with FreeBSD or ZFS and involvement in open source projects are a plus.<p>Apply: <a href=\"https:&#x2F;&#x2F;klarasystems.com&#x2F;careers&#x2F;technical-sales-manager&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;klarasystems.com&#x2F;careers&#x2F;technical-sales-manager&#x2F;</a>",
+  "time": 1796144371,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50717623.json": {
+  "by": "futohq",
+  "id": 50717623,
+  "parent": 50716606,
+  "text": "FUTO | <a href=\"https:&#x2F;&#x2F;futo.tech&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;futo.tech&#x2F;</a> | Austin, TX | REMOTE(Worldwide) or ONSITE | Full Time<p>FUTO is an organization dedicated to developing, both through internal engineering and investment, technologies that frustrate centralization and industry consolidation. Our work consists of a combination of in-house engineering projects, targeted investments, generous grants, and multi-media public education efforts.<p>Harbor is an open-source, distributed social network built on the Polycentric protocol. Users own their identity and data, publish to multiple independent servers, and stay resilient even if individual servers go offline. We are now building the next major capability: large-file media (videos, music, and other owned content) distributed peer-to-peer as torrents so it remains available without depending on any single host.<p>Roles currently available:<p>Senior P2P Developer - Harbor: <a href=\"https:&#x2F;&#x2F;careers.futo.tech&#x2F;jobs&#x2F;harbor&#x2F;senior-p2p-media-developer-harbor&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;careers.futo.tech&#x2F;jobs&#x2F;harbor&#x2F;senior-p2p-media-devel...</a><p>Mobile Developer - Immich: <a href=\"https:&#x2F;&#x2F;careers.futo.tech&#x2F;jobs&#x2F;immich&#x2F;mobile-developer-immich&#x2F;f5b9b595-a3f6-4151-96db-0b88fb511d6d\" rel=\"nofollow\">https:&#x2F;&#x2F;careers.futo.tech&#x2F;jobs&#x2F;immich&#x2F;mobile-developer-immic...</a><p>More listings here: <a href=\"https:&#x2F;&#x2F;careers.futo.tech&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;careers.futo.tech&#x2F;</a><p>We have now hired seven employees from these HN postings. We highly encourage people to mention that you came from here in your application.",
+  "time": 1796144823,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50718487.json": {
+  "by": "lulitether",
+  "id": 50718487,
+  "parent": 50716606,
+  "text": "Tether &#x2F; Holepunch – Senior Node.js Software Engineer – 100% Remote Worldwide<p>Tether is looking for a Senior Node.js Software Engineer to join the Holepunch team and help build and maintain its P2P technology stack.<p>What you&#x27;ll do:<p>Develop and maintain core P2P infrastructure.\nContribute to an ecosystem of 1,500+ public npm modules.\nBuild scalable, modular Node.js applications.\nOptimize distributed systems and network performance.\nRequirements:<p>Strong production experience with Node.js.\nExperience with modular architectures and npm packages.\nSolid testing and debugging skills.\nKnowledge or interest in P2P and distributed systems.\nNice to have: C&#x2F;C++, networking protocols, and open-source contributions.<p>Apply: <a href=\"https:&#x2F;&#x2F;careers.tether.io&#x2F;o&#x2F;senior-nodejs-software-engineer-holepunch-100-remote-worldwide\" rel=\"nofollow\">https:&#x2F;&#x2F;careers.tether.io&#x2F;o&#x2F;senior-nodejs-software-engineer-...</a>",
+  "time": 1796147904,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50728350.json": {
+  "by": "commonprefix",
+  "id": 50728350,
+  "parent": 50716606,
+  "text": "Common Prefix | Senior Software Engineer | Athens, Greece &#x2F; REMOTE | Full-time | $80k to $160k + equity + bonus<p>We&#x27;re hiring Senior Software Engineers!<p>Please apply through the form linked below. We only review applications submitted through the form, not by email. No recruiting agencies.<p>We&#x27;re a mix of scientists (professors, PhDs, and postdocs from Stanford, Imperial, ETH Zürich, and Edinburgh) and engineers with decades in hedge funds, TradFi, and Web3. We lead Axelar, the network that moves assets and messages between blockchains, and work with teams like Ripple, Mysten Labs, Flashbots, and Celestia.<p>We’re looking for engineers with 5+ years of experience and a strong track record of shipping software to production. You’ve owned core parts of what you built, not just the edges, and you like working from first principles. No blockchain experience needed. We mostly use Rust, Go, and TypeScript.<p>You can work remotely or from our office in Athens. On top of that, you get unlimited time off, a budget for your laptop and home office, a yearly offsite somewhere cool, and 2 to 3 conferences a year. Most of what we build is open source: <a href=\"https:&#x2F;&#x2F;github.com&#x2F;commonprefix\" rel=\"nofollow\">https:&#x2F;&#x2F;github.com&#x2F;commonprefix</a><p>Role: <a href=\"https:&#x2F;&#x2F;commonprefix.notion.site&#x2F;swe-folk-bedrock\" rel=\"nofollow\">https:&#x2F;&#x2F;commonprefix.notion.site&#x2F;swe-folk-bedrock</a><p>Apply (we only review applications sent through this form; NO recruiters): <a href=\"https:&#x2F;&#x2F;commonprefix.notion.site&#x2F;2b7bf672de828051b53cdd37811f0d0a\" rel=\"nofollow\">https:&#x2F;&#x2F;commonprefix.notion.site&#x2F;2b7bf672de828051b53cdd37811...</a>",
+  "time": 1796215441,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50732431.json": {
+  "by": "cpeterson42",
+  "id": 50732431,
+  "parent": 50716606,
+  "text": "Thunder Compute (YC S24) | C++ Systems Engineer | San Francisco (Onsite) | Full-time | Visa sponsorship | <a href=\"https:&#x2F;&#x2F;www.thundercompute.com\">https:&#x2F;&#x2F;www.thundercompute.com</a><p>We run a GPU cloud on systems software we built from scratch in C++. It gets far more out of every GPU than anyone else&#x27;s cloud.<p>The work: removing microseconds from latency-critical paths that cross process and machine boundaries, high-performance networking, keeping low-level runtime code correct under fork&#x2F;signals&#x2F;threads&#x2F;dynamic linking, and debugging production failures that span the OS, the network and the GPU.<p>You&#x27;d report to Brian, our CTO (ex-Citadel Securities quant dev). Team is from Citadel Securities, Aquatic, Old Mission and AWS. Series A, $17.5M+ from Matrix and YC.<p>Comp: $250–325K base, 0.1–0.3% equity, profit-sharing bonus pool (founders excluded). Profit sharing: a bonus pool paid out twice a year that grows with gross profit, plus $3.3M in near-term bonuses unlocked at gross-profit milestones, split by performance.<p>Apply: <a href=\"https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;thundercompute&#x2F;2efae53b-817c-43e7-9da3-72694813f608\" rel=\"nofollow\">https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;thundercompute&#x2F;2efae53b-817c-43e7-9...</a><p>If you&#x27;re cracked at systems software and want to do something more meaningful than creating liquidity, reach out.<p>More at <a href=\"https:&#x2F;&#x2F;www.thundercompute.com&#x2F;careers\">https:&#x2F;&#x2F;www.thundercompute.com&#x2F;careers</a>. Mention HN when you apply.",
+  "time": 1796232691,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50733378.json": {
+  "by": "dang",
+  "id": 50733378,
+  "parent": 50716606,
+  "text": "Hi all: sorry this didn&#x27;t hit the frontpage on the usual day (yesterday). Looking into fixing that for the future. In the meantime we can have it on the frontpage today.",
+  "time": 1796236270,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50734057.json": {
+  "by": "CatRunway",
+  "id": 50734057,
+  "parent": 50716606,
+  "text": "Runway – Remote (see below) – Full-time – <a href=\"https:&#x2F;&#x2F;runway.com&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;runway.com&#x2F;</a><p>Runway is building foundational Real-World Intelligence that can understand, simulate and act in the world. We offer products and services built on-top of this intelligence to empower individuals and organizations to do more in the world. We&#x27;re hiring across multiple roles, some specifically:\nDirector&#x2F;VP, Product Marketing (remote US): <a href=\"https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;runway-ml&#x2F;0de946b6-757b-48b1-a0a7-694db51c7eb1\" rel=\"nofollow\">https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;runway-ml&#x2F;0de946b6-757b-48b1-a0a7-6...</a><p>Member of Technical Staff, ML Platform (Evals) (remote): <a href=\"https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;runway-ml&#x2F;9a5bef1b-cd54-4258-bb71-4dc7dfded54c\" rel=\"nofollow\">https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;runway-ml&#x2F;9a5bef1b-cd54-4258-bb71-4...</a><p>Senior&#x2F;Staff Product Engineer (remote): <a href=\"https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;runway-ml&#x2F;0feb8680-6573-458b-b00d-98aea86a94f5\" rel=\"nofollow\">https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;runway-ml&#x2F;0feb8680-6573-458b-b00d-9...</a><p>Engineering Manager, API (remote): <a href=\"https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;runway-ml&#x2F;b5d136bb-4143-400b-914a-0ae7377ad8ed\" rel=\"nofollow\">https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;runway-ml&#x2F;b5d136bb-4143-400b-914a-0...</a><p>Research Engineer, Data Foundations (remote): <a href=\"https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;runway-ml&#x2F;f74afbd9-b4e8-4b87-835a-5e22dcc556ae\" rel=\"nofollow\">https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;runway-ml&#x2F;f74afbd9-b4e8-4b87-835a-5...</a><p>And many more: <a href=\"https:&#x2F;&#x2F;runway.com&#x2F;careers\" rel=\"nofollow\">https:&#x2F;&#x2F;runway.com&#x2F;careers</a>",
+  "time": 1796238200,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50737149.json": {
+  "by": "clone1018",
+  "id": 50737149,
+  "parent": 50716606,
+  "text": "CLASSIC.COM | Software Engineering Roles | Remote (US Based) | Full Time | <a href=\"https:&#x2F;&#x2F;www.classic.com\" rel=\"nofollow\">https:&#x2F;&#x2F;www.classic.com</a><p>We are building CLASSIC.COM a comprehensive platform for classic, collectible, and rare automobiles. As a leader in our vertical, our platform serves millions of users, and we are seeking two Software Engineers to help take our systems to the next level. We&#x27;re a small company with 6 people currently on the engineering team.<p>The Software Engineer (TypeScript &amp; Node.js) will work in our Acquisition Team, which is responsible for connecting with 3rd party auction houses, dealers, and venues to bring their inventory into our system and performing additional enrichment to build our database of over a million classic cars. The acquisition team is currently innovating the onboarding pipeline through automatic self healing workflows.<p>The Software Engineer (Elixir) will work in our Experience Team, which builds the complete experience for our customers. You&#x27;ll continue our use of Phoenix + LiveView to build fast, modern, and efficient user experiences, and be the originator of our new Elixir + GraphQL external API.<p>Full job postings should be live tomorrow, in the meantime you can email your details to (jobs-backend||jobs-elixir)@classic.com. If you reach out from Hacker News, please mention that in the subject line or email body!<p>Both roles are full remote, we do have flexibility regarding country, however there may be some countries we&#x27;re not equipped to hire in. Though these roles are full time, we&#x27;re also available to do contract type roles as necessary. Not interested in any recruitment help.",
+  "time": 1796249482,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50738834.json": {
+  "by": "Gcam",
+  "id": 50738834,
+  "parent": 50716606,
+  "text": "Artificial Analysis | <a href=\"https:&#x2F;&#x2F;artificialanalysis.ai\" rel=\"nofollow\">https:&#x2F;&#x2F;artificialanalysis.ai</a> | Full Stack Engineer, ML Engineer, Member of Technical Staff | Onsite in San Francisco or Melbourne, Australia | Competitive Salary + Equity\nArtificial Analysis is an independent AI benchmarking and insights provider. Our benchmarks help engineers and companies understand AI and make informed decisions on AI technologies. Strong analytical skills and interest in AI is required.<p>We are hiring for multiple roles:<p>1. Full Stack Engineer: Full Stack Engineer to support our benchmarking of AI and with communicating these benchmarks to our users. Proficiency in Typescript &amp; Python required. Familiarity with LLM APIs preferred.<p>Tech stack: Javascript&#x2F;Typescript, Node.js, React&#x2F;Next.js, Python.<p>2. ML Engineer: ML Engineer to support our benchmarking and evaluation of AI software stack. You will design and run benchmarks and evaluations of different AI models.<p>3. Member of Technical Staff - Language models, robotics, speech, media generation. Focus of the role is AI research (focus on benchmarks).<p>4. Forward deployed engineer (FDE) - Language models, speech, media generation<p>Apply here:\n<a href=\"https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;artificialanalysis\" rel=\"nofollow\">https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;artificialanalysis</a>",
+  "time": 1796257495,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50743008.json": {
+  "by": "leonfedden",
+  "id": 50743008,
+  "parent": 50716606,
+  "text": "Literal Labs | Full Stack, FDE, ML Eng, ML Researcher, DevOps | Junior - Principal | REMOTE(UK &#x2F; EU)<p>Build AI that runs on the hardware people already own today.<p>We make AI models small and fast enough to run on a phone, a laptop or a microcontroller, instead of in a data centre. In 2027 we’re hiring researchers and engineers across the whole stack, at all levels, from training runs to the chips the models end up on. You could help with things like:<p>1: Whittle 9B<p>Our first large language model: a ternary vision-language model, with every weight −1, 0 or +1, that runs offline on a phone.\n<a href=\"https:&#x2F;&#x2F;www.literal-labs.ai&#x2F;benchmarks&#x2F;whittle-9b-ternary-llm.html\" rel=\"nofollow\">https:&#x2F;&#x2F;www.literal-labs.ai&#x2F;benchmarks&#x2F;whittle-9b-ternary-ll...</a><p>2: Logic-Based Networks<p>Models built from AND and OR statements instead of multiplications, small enough to run on microcontrollers.<p>3: ModelMill<p>Our platform for training, benchmarking and deploying efficient models. Whittle 9B was trained with it. Agentic approaches required.<p>Apply via:<p><a href=\"https:&#x2F;&#x2F;www.literal-labs.ai&#x2F;careers&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;www.literal-labs.ai&#x2F;careers&#x2F;</a> or leon@literal-labs.ai (HN as title)",
+  "time": 1796289592,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50748231.json": {
+  "by": "zachrstarkey",
+  "id": 50748231,
+  "parent": 50716606,
+  "text": "Zoo -- <a href=\"https:&#x2F;&#x2F;zoo.dev&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;zoo.dev&#x2F;</a> -- Los Angeles (hybrid) or US remote, all roles<p>Zoo is an early-stage startup building AI-native CAD software for hardware engineers. Zoo Design Studio runs on our own geometry engine and brings traditional CAD tools, code, and AI into one workspace. Our co-founders are Jordan Noone (Relativity Space), Jessie Frazelle (Oxide Computer Company), and Jenna Bryant, a deep tech founder and investor.<p>Engineering:<p>Software Engineer, Design for Manufacturing (C++&#x2F;Rust; 3D geometry software experience)<p>Senior Software Engineer, CAD Interoperability (CAD format import pipelines)<p>Senior Software Engineer, Frontend (TypeScript, supporting the code editor, 3D viewport, modeling engine).<p>Senior Software Engineer, Geometry Engine (C++; NURBS, B-Rep modeling, etc.)<p>Staff Software Engineer, CNC Programming\nSenior Software Engineer, Cloud Infrastructure<p>Solutions and documentation:<p>Solutions Engineer<p>Technical Writer<p>Apply on our Careers Page: <a href=\"https:&#x2F;&#x2F;zoo.dev&#x2F;careers\" rel=\"nofollow\">https:&#x2F;&#x2F;zoo.dev&#x2F;careers</a><p>You can also email me directly at zach@zoo.dev with your resume and the role you’re interested in.",
+  "time": 1796315196,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50804501.json": {
+  "deleted": true,
+  "id": 50804501,
+  "parent": 50716606,
+  "time": 1796706407,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50865310.json": {
+  "deleted": true,
+  "id": 50865310,
+  "parent": 50716606,
+  "time": 1797081087,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50880351.json": {
+  "by": "carlosromanism",
+  "id": 50880351,
+  "parent": 50716606,
+  "text": "Habi Labs | AI Writing Specialist | REMOTE (US&#x2F;Canada) | Part-time | $25 USD&#x2F;hour<p>Habi Labs is a San Francisco-based company exploring practical applications of artificial intelligence.<p>We&#x27;re looking for creative writers to help improve AI-generated content, making it sound more natural, fluent, and human. Tasks include reviewing and refining sentence structures, novels, short stories, letters, and other forms of written content.<p>No professional writing or AI experience is required. Strong English writing skills, creativity, and attention to detail are important.<p>What We&#x27;re Looking For:<p>A strong command of written English.<p>An eye for identifying unnatural or robotic expressions.<p>An interest in writing, storytelling, editing, or literature.<p>Creativity and attention to detail.<p>Compensation: $25 USD per hour.<p>Employment Type: Part-time, remote.<p>Applicant Eligibility: Applicants must be U.S. or Canadian citizens currently residing in the United States or Canada. Permanent residents (green card holders) and individuals residing outside these countries are not eligible.<p>Apply: <a href=\"https:&#x2F;&#x2F;habi-labs.com&#x2F;\" rel=\"nofollow\">https:&#x2F;&#x2F;habi-labs.com&#x2F;</a><p>Schedule a Meeting: <a href=\"https:&#x2F;&#x2F;calendly.com&#x2F;carlosromanism&#x2F;30min\" rel=\"nofollow\">https:&#x2F;&#x2F;calendly.com&#x2F;carlosromanism&#x2F;30min</a>",
+  "time": 1797191463,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50883901.json": {
+  "deleted": true,
+  "id": 50883901,
+  "parent": 50716606,
+  "time": 1797212122,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50899456.json": {
+  "by": "clayelmore",
+  "id": 50899456,
+  "parent": 50716606,
+  "text": "SpendAi | Customer Success Lead | Seattle, WA | ONSITE | Full-time | $110k–$200k<p>SpendAi is a procurement intelligence startup. We use AI to turn messy, fragmented procurement data (ERP exports, AP ledgers, PO and p-card data) into something people and AI agents can actually act on. Our customers are private equity sponsors, their portfolio companies, and procurement teams.<p>We&#x27;re hiring our first Customer Success Lead. This isn&#x27;t a ticket-queue job. The work is very business-heavy and very data-heavy:<p>- Take a new customer from raw ERP&#x2F;AP data to first insights, including reconciling to the controller&#x27;s numbers\n- Find savings opportunities in real spend data and carry them through to approval and delivered savings\n- Own relationships with PE operating partners, CFOs and procurement leaders across a portfolio\n- Build AI agent workflows yourself and show customers what&#x27;s possible\n- Write the playbooks, health metrics and renewal forecasts, then hire and lead the team as it grows<p>You&#x27;ll sit in the same room as our engineering team in Seattle. What you hear from customers goes straight into what gets built, so you&#x27;ll have a huge impact on where the whole company goes.<p>Ideal background: strategic sourcing, procurement consulting or spend analytics; comfortable with messy data; customer success in an ai-native software. Usually 5+ years, but exceptional people at any level. We get we are looking for a unicorn here. If you have part of these experiences and not all of them, please apply.<p>In person in Seattle (relocation OK). US work authorization required; we can&#x27;t sponsor visas.<p>Apply: <a href=\"https:&#x2F;&#x2F;spendai.com&#x2F;jobs&#x2F;customer-success-lead\" rel=\"nofollow\">https:&#x2F;&#x2F;spendai.com&#x2F;jobs&#x2F;customer-success-lead</a>",
+  "time": 1797295605,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50903989.json": {
+  "deleted": true,
+  "id": 50903989,
+  "parent": 50716606,
+  "time": 1797337966,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50904562.json": {
+  "by": "Paulyonewaytech",
+  "id": 50904562,
+  "parent": 50716606,
+  "text": "Affiliate Group| Software Engineer &amp; Data Analyst | Full-Time | REMOTE (US &amp; Canada) | $90,000 - $150,000 USD<p>We’re hiring for two roles: a strong generalist Software Engineer and a Data Analyst.<p>For the Software Engineer role, we’re looking for someone with solid technical ability and strong computer science fundamentals. Experience building reliable systems, performance optimization, clean architecture, and solving complex problems matters more to us than any specific tech stack.<p>For the Data Analyst role, we’re looking for someone who can turn messy data into clear insights. Strong SQL&#x2F;Python skills and the ability to drive product and business decisions with data are key.<p>Some reasons you may enjoy working with us:<p>* Collaborative and innovative environment where your voice is heard\n* Fully remote with flexible hours\n* Long-term, full-time role (not a fixed-term contract)\n* High ownership and interesting technical&#x2F;data challenges\n* Work with a talented team shipping products customers use every day<p>Only US and Canadian applicants will be considered.<p>If you’re interested, send your resume to pauly.devy@kaveronix.com and mention which role you’re applying for.",
+  "time": 1797341349,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50905278.json": {
+  "deleted": true,
+  "id": 50905278,
+  "parent": 50716606,
+  "time": 1797344652,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50907543.json": {
+  "deleted": true,
+  "id": 50907543,
+  "parent": 50716606,
+  "time": 1797354615,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50911461.json": {
+  "by": "JillianNava2",
+  "id": 50911461,
+  "parent": 50716606,
+  "text": "New Lantern | Infrastructure &#x2F; Platform Engineer | San Francisco, CA | ONSITE | Full-time | VISA | 220K–300K | <a href=\"https:&#x2F;&#x2F;newlantern.ai\" rel=\"nofollow\">https:&#x2F;&#x2F;newlantern.ai</a><p>New Lantern is a Series B company building software for radiologists, the doctors who read X-rays, CT scans and MRIs. We replace their old, separate tools with one fast workspace, with AI that helps write reports. We just announced our $55M Series B, led by Bessemer, while we were in Chicago for RSNA, the biggest radiology conference of the year.<p>You&#x27;ll lead the redesign of the system that brings scans in from hospitals, so doctors can start reading them sooner. The job is about 80% infrastructure and 20% Python. You&#x27;ll have real autonomy and own your projects from design to production. You&#x27;ll also have chances to meet the radiologists who use your work, including at RSNA.<p>Stack: Google Cloud, Kubernetes, Terraform, Python, Django.<p>We&#x27;re looking for 4+ years in software engineering, experience running production systems in the cloud, and real backend coding, not only scripts.<p>Benefits: 100% paid employee medical (base plan), dental and vision options, unlimited PTO, and fully paid lunch and dinner. We can sponsor visas for the right person.<p>I&#x27;m Jillian, the Founding Recruiter. Please mention Hacker News when you apply: <a href=\"https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;newlantern&#x2F;adce896c-3fbe-4345-875d-ead3b48e6cef\" rel=\"nofollow\">https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;newlantern&#x2F;adce896c-3fbe-4345-875d-...</a>",
+  "time": 1797372331,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50916734.json": {
+  "by": "kingcrab",
+  "id": 50916734,
+  "parent": 50716606,
+  "text": "Osean Labs K.K. | Software Engineer – AI Projects | REMOTE (US) | Contract<p>Osean Labs K.K. is an AI training and evaluation company based in Osaka, Japan. We work with companies developing AI language models and intelligent systems, helping improve their coding and technical problem-solving capabilities.<p>We&#x27;re looking for experienced software developers to contribute to programming-focused AI projects. Work includes writing code examples, reviewing AI-generated code, creating programming challenges and test cases, and evaluating model responses.<p>We&#x27;re open to full-stack, backend, frontend, and other software engineering backgrounds. Strong proficiency in Python, JavaScript, TypeScript, Go, Rust, Java, C++, or other programming languages is welcome. 3+ years of professional software development experience required. No prior AI or machine learning experience is necessary.<p>Remote, flexible schedule, approximately 10–30 hours&#x2F;week depending on project availability. Independent contractor engagement.<p>Apply: Send your resume or LinkedIn profile and GitHub&#x2F;portfolio (if available) to contact@oseanlabs.com.<p><a href=\"https:&#x2F;&#x2F;oseanlabs.com\" rel=\"nofollow\">https:&#x2F;&#x2F;oseanlabs.com</a>",
+  "time": 1797411262,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50919474.json": {
+  "by": "SeemaOjin",
+  "id": 50919474,
+  "parent": 50716606,
+  "text": "Ojin | Staff Platform Engineer | HYBRID (Berlin) or REMOTE (CET ±2h) | Full-time<p>Hi HN! I&#x27;m Seema, Tech Recruiter at Ojin. We build real-time AI agents with a face and a voice, running on a globally distributed GPU fabric and we&#x27;re now opening our technology up as a developer platform.<p>We need a Staff Platform Engineer to run our GPU fleet across clouds, build the backend services next to it, and make the architecture calls as we scale. It&#x27;s a senior individual contributor role, working directly with our founder. We&#x27;re looking for someone who still loves writing code.<p>Looking for: 10+ years running live systems on AWS, GPU workloads in production, low-latency distributed systems, TypeScript or Go, and daily work with AI agents. Not a fit if you&#x27;ve moved into managing people.<p>We&#x27;re unable to offer visa sponsorship or relocation. You must be based within CET ±2h.<p>Apply or read more: <a href=\"https:&#x2F;&#x2F;ojin.ai\" rel=\"nofollow\">https:&#x2F;&#x2F;ojin.ai</a>",
+  "time": 1797428339,
+  "type": "comment"
+ },
+ "https://hacker-news.firebaseio.com/v0/item/50922007.json": {
+  "by": "max-exp",
+  "id": 50922007,
+  "parent": 50716606,
+  "text": "Exponent | Senior Software Engineer, Software Engineer | New York City (Flatiron) | HYBRID | Full-time | Senior $175k-$190k, Software Engineer $130k-$145k, plus bonus and equity | <a href=\"https:&#x2F;&#x2F;exponentfi.com&#x2F;careers\" rel=\"nofollow\">https:&#x2F;&#x2F;exponentfi.com&#x2F;careers</a><p>Exponent is a fintech for franchise and multi-unit restaurant operators. We give them charge cards, bill pay, loans and an AI-powered Accountant in one platform. We&#x27;re a small engineering team that ships to production every day.<p>Most of the engineering work right now is in the Accountant. It pulls an operator&#x27;s POS, bank, payroll and processor data, classifies and reconciles it with LLMs and ML models, and automates the monthly close. The hard parts are third-party APIs that send duplicate, late or partial data, background jobs that have to be safe to retry and replay, and money that has to reconcile to the cent.<p>Stack: Ruby on Rails, Hotwire, PostgreSQL, Sidekiq, AWS. Rails is strongly preferred, but depth in another server-side framework works if you ramp quickly.<p>Senior Software Engineer ($175k-$190k): 4+ years of full-stack engineering, and direct experience in fintech (payments, money movement, lending) or accounting systems (general ledger, reconciliation, QuickBooks&#x2F;Sage&#x2F;R365 integrations). Individual contributor role with a path to leading engineers as the team grows.<p>Software Engineer ($130k-$145k): early-career. A CS or related degree, or equivalent proof of work (internships, open source, software people use), plus strong fundamentals and hands-on experience building a database-backed web app.<p>We build with AI every day, and we hire engineers who can write and explain the code without it.<p>Apply here:\nSenior: <a href=\"https:&#x2F;&#x2F;exponentfi.com&#x2F;careers#senior-software-engineer\" rel=\"nofollow\">https:&#x2F;&#x2F;exponentfi.com&#x2F;careers#senior-software-engineer</a>\nSoftware Engineer: <a href=\"https:&#x2F;&#x2F;exponentfi.com&#x2F;careers#software-engineer\" rel=\"nofollow\">https:&#x2F;&#x2F;exponentfi.com&#x2F;careers#software-engineer</a>",
+  "time": 1797439074,
+  "type": "comment"
+ }
+}

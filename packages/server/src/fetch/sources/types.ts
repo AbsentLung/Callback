@@ -63,11 +63,19 @@ export type FeedResult = {
   invalidCount: number;
   // True only when this is the board's whole current list, so missing jobs can close.
   complete: boolean;
+  // Open jobs on this source posted before this close (Hacker News: when the current thread began).
+  closePostedBefore?: Date;
+  // Items fully handled this run, so later runs skip them (see source_items).
+  itemsSeen?: string[];
+  // Items that held no job in a shape the rules read; they're tried again next run.
+  unparsed?: number;
 };
+
+export type FeedContext = { seenItemIds: ReadonlySet<string> };
 
 export interface BoardSource {
   name: BoardName;
-  fetchFeed(http: JsonGetter): Promise<FeedResult>;
+  fetchFeed(http: JsonGetter, ctx: FeedContext): Promise<FeedResult>;
 }
 
 export function parseDate(value: string | number | null | undefined): Date | null {

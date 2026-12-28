@@ -1,5 +1,6 @@
 import { ashby } from './ashby.js';
 import { greenhouse } from './greenhouse.js';
+import { hackerNews } from './hackerNews.js';
 // Off until there's an API or permission; see each file for how to turn it on.
 // import { hiringCafe } from './hiringCafe.js';
 // import { indeed } from './indeed.js';
@@ -13,8 +14,8 @@ export const jobSources: Record<CareerPageName, JobSource> = {
   Ashby: ashby,
 };
 
-// Filled in as each board source lands (Hacker News, Remotive).
 export const boardSources: Partial<Record<BoardName, BoardSource>> = {
+  'Hacker News': hackerNews,
   // HiringCafe: hiringCafe,
   // LinkedIn: linkedIn,
   // Indeed: indeed,
