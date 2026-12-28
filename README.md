@@ -52,6 +52,19 @@ Callback searches the job boards I care about, ranks what it finds against my pr
 - Sources: Greenhouse, Lever and Ashby public APIs; HiringCafe (my default), LinkedIn and Indeed scraped from logged-out public pages at a gentle rate
 - Ranking: a cheap rules score on everything (skills, level, experience, remote, recency, salary), dealbreakers removed outright, jobs with no listed salary pushed to the bottom. The LLM checks the top ~50 new jobs and writes one line on why each fits or doesn't.
 
+## Running it
+Postgres, Core and Fetch run in Docker. Apply runs on your Mac, because mode B fills forms in a Chromium window you can see, and a container has no screen to show it on. Ollama runs on your Mac too.
+
+1. `npm install`, `npx playwright install chromium` and `cp .env.example .env`.
+2. In `.env`, set `SCHEDULE_TZ` (e.g. `America/New_York`), since containers run in UTC, and `CORE_SERVICE_TOKEN` (`openssl rand -hex 32`), since Apply won't start without it.
+3. `docker compose up -d`. This starts Postgres, applies migrations and the base seed, then starts Core on 127.0.0.1:4000 and Fetch. Change the host port with `CORE_PORT`, and set `CORE_URL` to match so Apply finds it.
+4. Once only: `npm run db:seed-geo` loads place data (downloads into data/geonames, needs `unzip`).
+5. `npm run dev:apply` starts Apply, and `npm run web:real -w @callback/app` starts the web app against the real Core (`npm run dev:web` uses mock data).
+
+Don't run `npm run dev` or `npm run dev:real` alongside Compose: both start their own Core on port 4000.
+
+Inside the containers, the database, Ollama (`host.docker.internal:11434`), storage path and Core's port are set by docker-compose.yml, so host values in `.env` don't leak in. Core and Fetch share only `data/blobs` (resumes and cover letters) with the host; Apply's saved sign-ins in `data/browser-profile` stay out of the containers.
+
 ## Docs
 - [Design](docs/DESIGN.md)
 - [API](docs/API.md)

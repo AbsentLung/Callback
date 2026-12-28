@@ -6,6 +6,8 @@ const DATABASE_URL = 'postgres://u:p@127.0.0.1:5433/db';
 describe('loadConfig', () => {
   it('defaults the Core port', () => {
     expect(loadConfig({ DATABASE_URL }).corePort).toBe(4000);
+    expect(loadConfig({ DATABASE_URL }).coreHost).toBe('127.0.0.1');
+    expect(loadConfig({ DATABASE_URL, CORE_HOST: '0.0.0.0' }).coreHost).toBe('0.0.0.0');
   });
 
   it('rejects a bad port', () => {

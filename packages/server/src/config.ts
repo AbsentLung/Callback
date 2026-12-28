@@ -16,6 +16,8 @@ function isTimeZone(tz: string): boolean {
 
 const envSchema = z.object({
   CORE_PORT: z.coerce.number().int().positive().default(4000),
+  // Only Compose sets 0.0.0.0, inside Core's container; it publishes the port on the host's 127.0.0.1.
+  CORE_HOST: z.string().min(1).default('127.0.0.1'),
   DATABASE_URL: z.url(),
   OLLAMA_URL: z.url().default('http://127.0.0.1:11434'),
   OLLAMA_MODEL: z.string().min(1).default('qwen3:4b'),
@@ -38,6 +40,7 @@ const envSchema = z.object({
 
 export type Config = {
   corePort: number;
+  coreHost: string;
   databaseUrl: string;
   ollama: { baseUrl: string; model: string; timeoutMs: number };
   storageDir: string;
@@ -50,6 +53,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const e = envSchema.parse(env);
   return {
     corePort: e.CORE_PORT,
+    coreHost: e.CORE_HOST,
     databaseUrl: e.DATABASE_URL,
     ollama: { baseUrl: e.OLLAMA_URL, model: e.OLLAMA_MODEL, timeoutMs: e.OLLAMA_TIMEOUT_MS },
     storageDir: e.STORAGE_DIR,
