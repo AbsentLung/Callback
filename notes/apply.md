@@ -56,7 +56,11 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - The HAR replay test is optional and local: it skips when recordings/ is missing (as in CI) and otherwise checks the committed fixture still has the recording's field names.
 - The form area is the page's `<form>` tags, else `[role=form]`, else the nearest container of fields and the visible Submit/Next/Continue button (Ashby has no `<form>`). The reader marks it `data-callback-form` so the filler and button clicks stay inside it; alternative: whole-page lookups; a footer newsletter field named `email` would be filled.
 - Fields are keyed by `name`, else `id` (Greenhouse's inputs have no name); `aria-required="true"` counts as required. The resume input is matched by label, name or id (Greenhouse labels it "Attach").
-- Comboboxes, listboxes and Yes/No button groups (`[role=group]` of `aria-pressed` buttons) are reported as `unsupported` and their inner inputs skipped, until the custom-dropdown support lands; alternative: read them as text; typing into a react-select only filters it.
+- Custom widgets: `input[role=combobox]` is a `combobox` question and a `[role=group]` of `aria-pressed` buttons a `choice` question; the reader marks each with `data-callback-q` and keys it by name, id, else Ashby's `data-field-path`. A listbox no combobox owns, or a required custom control of any other kind, is still `unsupported`.
+- A dropdown's options are read by opening it before drafting, from its own listbox only (`aria-controls`, or react-select's `react-select-<id>-listbox`); alternative: any visible listbox; Greenhouse keeps hidden phone-country options on the page. An autocomplete lists nothing until typed into, so Core drafts it as free text.
+- Filling a dropdown types the answer and picks the option whose text matches exactly, or for an autocomplete the one option that starts with it plus a comma ("New York City" → "New York City, New York, United States"); it counts only if the control then shows the pick. Otherwise the field is left empty and reported unfilled; alternative: take the first suggestion; that could be the wrong place.
+- Yes/No button groups that certify something are attestations too: pressed only from a saved answer.
+- The fake ATS `widgets` variant holds stand-ins copied from the recordings (fakeAts/widgets.ts); an optional local test runs the filler on the real Greenhouse and Ashby widgets from the replayed recordings.
 
 ## Stubs and limitations
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
@@ -68,3 +72,5 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - On Lever the DOM labels are poor: card questions read with empty labels, labels pick up help text, and a multi-select card reads as one checkbox. The Lever reader (from its card templates) is meant to fix this.
 - Ashby's consent radios (SMS/WhatsApp) read without a label; their labels sit outside the inputs.
 - With no `<form>` tag, a page whose only Submit button belongs to something else (say a newsletter box) would be taken for the application form.
+- Ashby's DOM doesn't say which custom fields are required (only a CSS class), so its location and Yes/No questions read as optional until the Ashby reader uses its form data.
+- Multi-select dropdowns (react-select with several picks) aren't handled: one pick only.

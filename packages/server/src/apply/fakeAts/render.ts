@@ -1,4 +1,5 @@
 import type { Field, Step, Variant } from './forms.js';
+import { autocompleteHtml, decoyOptionsHtml, reactSelectHtml, yesNoHtml } from './widgets.js';
 
 export type StepView = {
   variant: Variant;
@@ -49,6 +50,12 @@ function fieldHtml(f: Field, value: string): string {
         + `<script>document.querySelectorAll('[data-for="${f.name}"] [role=option]').forEach(o =>`
         + ` o.addEventListener('click', () => { document.querySelector('input[name="${f.name}"]').value = o.dataset.value; }));</script>`;
     }
+    case 'reactSelect':
+      return reactSelectHtml(f, value);
+    case 'autocomplete':
+      return autocompleteHtml(f, value);
+    case 'yesNo':
+      return yesNoHtml(f, value);
     default:
       return `${label}<input type="${f.kind}" id="${id}" name="${f.name}" value="${esc(value)}"${req}>`;
   }
@@ -90,6 +97,7 @@ export function renderStep(v: StepView): string {
   const fields = v.step.fields
     .map((f) => `<div class="field">${render(f, v.values.get(f.name) ?? '')}</div>`).join('');
   const captcha = v.isLast && v.variant === 'captcha' ? captchaHtml() : '';
+  const decoy = v.variant === 'widgets' ? decoyOptionsHtml : '';
   const button = v.isLast ? 'Submit application' : 'Next';
   const action = `/jobs/${v.variant}/apply/${v.stepIndex}`;
   if (v.variant === 'noForm') {
@@ -100,7 +108,7 @@ export function renderStep(v: StepView): string {
   return page(v.step.title, `<h1>${esc(v.step.title)}</h1>${errors}`
     + `<form method="post" action="/jobs/${v.variant}/apply/${v.stepIndex}" enctype="multipart/form-data">`
     + `<input type="hidden" name="session" value="${esc(v.sessionId)}">`
-    + `${fields}${captcha}<button type="submit">${button}</button></form>`);
+    + `${fields}${captcha}<button type="submit">${button}</button></form>${decoy}`);
 }
 
 export function renderCaptchaWidget(): string {

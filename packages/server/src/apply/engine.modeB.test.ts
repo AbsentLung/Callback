@@ -66,6 +66,18 @@ describe('mode B', () => {
     await closeAll(page);
   });
 
+  it('fills the stand-in dropdowns and Yes/No buttons without stopping', async () => {
+    const c = core([...fullBank,
+      ['What is your current country of residence?', 'Canada'],
+      ['Where do you plan on working from?', 'London, United Kingdom'],
+      ['Can you work from our office five days a week?', 'No']]);
+    const { page, run } = await start('widgets', c);
+    expect(await run).toEqual({ outcome: 'dryRun' });
+    expect(c.events.filter((e) => e.step === 'drafting').map((e) => e.message)).toContain('Filled 3 of 3 fields');
+    expect(c.events.filter((e) => e.step === 'waitingForYou')).toEqual([]);
+    await closeAll(page);
+  });
+
   it('with dry run off, waits on the last screen for the user to click Submit', async () => {
     const before = h.ats.submissions.length;
     const c = core();
