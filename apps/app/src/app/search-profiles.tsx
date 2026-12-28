@@ -11,7 +11,8 @@ const twoPaneMinWidth = 900;
 
 export default function SearchProfilesScreen() {
   const wide = useWindowDimensions().width >= twoPaneMinWidth;
-  const profiles = useSearchProfiles().data ?? [];
+  const profilesQuery = useSearchProfiles();
+  const profiles = profilesQuery.data ?? [];
   const [chosenId, setChosenId] = useState<number>();
   const selectedId = chosenId ?? (wide ? profiles[0]?.id : undefined);
   const create = useCreateSearchProfile();
@@ -51,6 +52,7 @@ export default function SearchProfilesScreen() {
         <Pressable onPress={newProfile} disabled={create.isPending} accessibilityRole="button" style={[styles.card, styles.dashed]}>
           <Text style={styles.newLabel}>+ New profile</Text>
         </Pressable>
+        {profilesQuery.error && <Text style={styles.error}>Couldn’t load search profiles: {profilesQuery.error.message}</Text>}
         {create.error && <Text style={styles.error}>{create.error.message}</Text>}
       </ScrollView>
       {wide && editor}
