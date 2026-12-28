@@ -38,7 +38,7 @@ export async function fetchBoards(deps: FetchDeps, resolve: ResolveLocation): Pr
     for (let i = 0; i < items.length; i += 1000) {
       await deps.db.insert(sourceItems).values(items.slice(i, i + 1000)).onConflictDoNothing();
     }
-    const result = { source: row.name, invalid: feed.invalidCount, unparsed: feed.unparsed ?? 0, ...saved };
+    const result = { source: row.name, invalid: feed.invalidCount, unparsed: feed.unparsed ?? 0, failed: feed.failed ?? 0, ...saved };
     deps.log('fetch.feedSaved', result);
     results.push(result);
   }

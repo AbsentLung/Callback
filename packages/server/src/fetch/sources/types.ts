@@ -69,6 +69,8 @@ export type FeedResult = {
   itemsSeen?: string[];
   // Items that held no job in a shape the rules read; they're tried again next run.
   unparsed?: number;
+  // Items whose request failed; skipped this run and tried again next run.
+  failed?: number;
 };
 
 export type FeedContext = { seenItemIds: ReadonlySet<string> };

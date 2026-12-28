@@ -84,4 +84,35 @@ describe('hackerNews.fetchFeed', () => {
     expect(http.urls).toHaveLength(2 + 5);
     expect(all.postings.find((p) => p.companyName === 'Affiliate Group')?.url).toBe('https://news.ycombinator.com/item?id=50904562');
   });
+
+  it('skips a comment whose request fails and keeps the rest', async () => {
+    const http = fakeHttpByUrl(fixture);
+    const failing = new Set([50717119, 50728350]);
+    const feed = await hackerNews.fetchFeed({
+      getJson: async (url) => {
+        if ([...failing].some((id) => url.endsWith(`/${id}.json`))) throw new Error('HTTP 503');
+        return http.getJson(url);
+      },
+    }, { seenItemIds: new Set() });
+    expect(feed.failed).toBe(2);
+    expect(feed.itemsSeen).toHaveLength(18);
+    expect(feed.itemsSeen).not.toContain('50728350');
+    expect(feed.postings).toHaveLength(20);
+  });
+
+  it('stops after 5 failures in a row, keeping what it already read', async () => {
+    const http = fakeHttpByUrl(fixture);
+    let comments = 0;
+    const feed = await hackerNews.fetchFeed({
+      getJson: async (url) => {
+        if (!url.includes('/item/') || url.endsWith('/50716606.json')) return http.getJson(url);
+        if (++comments <= 2) return http.getJson(url);
+        throw new Error('HTTP 429');
+      },
+    }, { seenItemIds: new Set() });
+    expect(comments).toBe(2 + 5);
+    expect(feed.failed).toBe(5);
+    // The two comments read before the failures are still handled.
+    expect((feed.itemsSeen?.length ?? 0) + (feed.unparsed ?? 0)).toBe(2);
+  });
 });

@@ -23,6 +23,8 @@ type Item = z.infer<typeof itemSchema>;
 const threadsToCheck = 6;
 // Bounds one run (about 10 minutes at 1.5 s a call); the rest wait for the next run.
 const maxCommentsPerRun = 400;
+// This many failed calls in a row means HN is down or blocking us: stop, keeping what we have.
+const maxFailuresInARow = 5;
 
 async function currentThread(http: JsonGetter): Promise<Item | null> {
   const { submitted } = userSchema.parse(await http.getJson(`${api}/user/whoishiring.json`));
@@ -62,9 +64,20 @@ export const hackerNews: BoardSource = {
     const itemsSeen: string[] = [];
     let invalidCount = 0;
     let unparsed = 0;
+    let failed = 0;
+    let failedInARow = 0;
     const fresh = (thread.kids ?? []).filter((id) => !seenItemIds.has(String(id))).slice(0, maxCommentsPerRun);
     for (const id of fresh) {
-      const raw = await http.getJson(`${api}/item/${id}.json`);
+      let raw: unknown;
+      try {
+        raw = await http.getJson(`${api}/item/${id}.json`);
+        failedInARow = 0;
+      } catch {
+        // Left unseen, so the next run asks again.
+        failed++;
+        if (++failedInARow >= maxFailuresInARow) break;
+        continue;
+      }
       const item = itemSchema.safeParse(raw);
       if (!item.success) {
         invalidCount++;
@@ -84,7 +97,7 @@ export const hackerNews: BoardSource = {
       itemsSeen.push(String(id));
     }
     return {
-      postings, invalidCount, unparsed, itemsSeen,
+      postings, invalidCount, unparsed, failed, itemsSeen,
       // Jobs from older threads close; HN jobs are never closed by being "missing".
       complete: false,
       closePostedBefore: new Date(thread.time * 1000),
