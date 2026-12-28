@@ -41,7 +41,7 @@ const problems: [keyof AboutYouDraft, string][] = [
   ['email', 'Check the email address.'],
   ['linkedinUrl', 'LinkedIn must be a full URL (https://…).'],
   ['githubUrl', 'GitHub must be a full URL (https://…).'],
-  ['startDate', 'Start date must look like 2027-01-11.'],
+  ['startDate', 'Start date must look like 2027-02-01.'],
   ['noticeDays', 'Notice period must be 0 to 365 days.'],
 ];
 

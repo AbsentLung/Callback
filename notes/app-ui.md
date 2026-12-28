@@ -3,6 +3,7 @@
 Decision log for the app (apps/app) and its shared contracts. One line each: decision; alternative; trade-off. Moved here from the root NOTES.md on 2026-12-27; add new entries here, not to NOTES.md.
 
 ## Decisions
+- The repo is public, so mock people data is made up (Joey): employers are Northwind Labs and Contoso, the school Lakeview State University, and salaries, dates and file names are invented.
 - "Companies to watch" (`/watched-companies`, top-bar link; no wireframe, so it follows screen 8): one search field watches a known company, or a new one when nothing matches the typed name; each company card lists its boards as chips, warns when it has none (Callback can't check that company's openings; the intro doesn't claim these are the only source, since general job boards are coming), and adds a board by ATS (Greenhouse, Lever, Ashby from `/sources`) plus board name; alternative: a separate board dialog; inline keeps the add next to the boards it joins.
 - Drafts carry `required` (Joey); review marks required questions and only blank required ones block Approve. `required` is optional in the schema until Core's detail selects the column; missing reads as not required, so until then nothing blocks Approve and Core's 400 is the backstop.
 - Approve returns the list item (Joey); the app opens its id when it differs from the one on screen, else shows Submitting.

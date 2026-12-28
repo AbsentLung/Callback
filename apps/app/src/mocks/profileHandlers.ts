@@ -16,7 +16,7 @@ let nextRowId = 100;
 export const parsedResume: ResumeParseResult = {
   basics: { fullName: 'Joey Bennett', email: 'joey@example.com', phone: '(555) 555-0100', linkedinUrl: null, githubUrl: 'https://github.com/AbsentLung' },
   skills: [{ name: 'TypeScript', years: 8 }, { name: 'Redis', years: 4 }],
-  workHistory: [{ company: 'Textline', title: 'Senior Software Engineer', startDate: '2019-03-01', endDate: '2025-06-30' }],
+  workHistory: [{ company: 'Northwind Labs', title: 'Senior Software Engineer', startDate: '2018-04-01', endDate: '2024-09-30' }],
   education: [],
   dropped: 1,
   truncated: false,
