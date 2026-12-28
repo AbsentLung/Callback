@@ -5,6 +5,7 @@ import { companies, companyBoards, sources, users } from '../../db/schema/index.
 import { companiesToFetch } from '../../fetch/run/runFetch.js';
 import { buildApp } from '../app.js';
 import { createTestApp, noLlm, resetDb, type TestApp } from '../testApp.js';
+import { companyRow } from '../../db/companies.js';
 
 let t: TestApp;
 let greenhouse: number;
@@ -24,9 +25,9 @@ const call = (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object) 
   t.app.inject({ method, url: `/api/v1${url}`, ...(payload ? { payload } : {}) });
 
 describe('watched companies', () => {
-  it('watches a new company by name, reusing an existing one in any case', async () => {
-    const [acme] = await t.db.insert(companies).values({ name: 'Acme' }).returning();
-    const res = await call('POST', '/me/watched-companies', { name: 'acme' });
+  it('watches a new company by name, reusing an existing one in any case or legal form', async () => {
+    const [acme] = await t.db.insert(companies).values(companyRow('Acme')).returning();
+    const res = await call('POST', '/me/watched-companies', { name: 'Acme, Inc.' });
     expect(res.statusCode).toBe(201);
     expect(res.json()).toEqual({ id: acme!.id, name: 'Acme', boards: [] });
 
@@ -38,7 +39,7 @@ describe('watched companies', () => {
   });
 
   it('watches by id, 404s an unknown id, 409s a repeat, 400s a bad body', async () => {
-    const [acme] = await t.db.insert(companies).values({ name: 'Acme' }).returning();
+    const [acme] = await t.db.insert(companies).values(companyRow('Acme')).returning();
     expect((await call('POST', '/me/watched-companies', { companyId: acme!.id })).statusCode).toBe(201);
     expect((await call('POST', '/me/watched-companies', { companyId: acme!.id })).statusCode).toBe(409);
     expect((await call('POST', '/me/watched-companies', { companyId: 99999 })).statusCode).toBe(404);

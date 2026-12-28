@@ -7,6 +7,7 @@ import { testDatabaseUrl } from '../../db/testDb.js';
 import type { LlmProvider, LlmRequest } from '../../llm/llm.js';
 import type { Log } from '../run/log.js';
 import { dailyPick } from './dailyPick.js';
+import { companyRow } from '../../db/companies.js';
 
 const { db, pool } = createDb(testDatabaseUrl);
 const now = new Date(Date.UTC(2026, 11, 28, 10));
@@ -35,7 +36,7 @@ describe('fit notes in the daily pick (fake LLM)', () => {
     const userId = await resetDb(db);
     const [p] = await db.insert(searchProfiles).values({ userId, name: 'Senior SWE', salaryFloor: 150_000 }).returning();
     await db.insert(spJobTitles).values({ searchProfileId: p!.id, title: 'Senior Software Engineer' });
-    const [c] = await db.insert(companies).values({ name: 'Acme' }).returning();
+    const [c] = await db.insert(companies).values(companyRow('Acme')).returning();
     const [s] = await db.select().from(sources).where(eq(sources.name, 'Greenhouse'));
     const add = async (title: string, score: number, fitNote: string | null = null) => {
       const [j] = await db.insert(jobs).values({

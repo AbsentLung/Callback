@@ -4,6 +4,7 @@ import { companies, companySizes, markets, skills, sources } from '../../db/sche
 import type { LlmRequest } from '../../llm/llm.js';
 import { createTestApp, resetDb, type TestApp } from '../testApp.js';
 import { parseNamesReply } from './exclusionsParse.js';
+import { companyRow } from '../../db/companies.js';
 
 // Fake model: returns whatever the test sets and records each request.
 const llm = {
@@ -60,7 +61,7 @@ describe('parseNamesReply', () => {
 
 describe('POST /search-profiles/:id/exclusions/parse', () => {
   it('maps names to ids, turns unknown companies and skills into keywords, and saves nothing', async () => {
-    const [acme] = await t.db.insert(companies).values({ name: 'Acme Corp' }).returning();
+    const [acme] = await t.db.insert(companies).values(companyRow('Acme Corp')).returning();
     const [enterprise] = await t.db.select().from(companySizes).where(eq(companySizes.label, 'Enterprise'));
     llm.reply = JSON.stringify({
       keywords: ['on-call'],

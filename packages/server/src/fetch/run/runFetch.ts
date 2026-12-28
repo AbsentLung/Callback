@@ -2,6 +2,7 @@ import { eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import { companyBoards, searchProfiles, userWatchCompanies } from '../../db/schema/index.js';
 import type { JobQueue, QueuePayload } from '../../queue/jobQueue.js';
+import { fetchBoards } from './fetchBoards.js';
 import { type FetchDeps, fetchCompany, loadLocationResolver } from './fetchCompany.js';
 
 // Users whose watched companies get fetched: everyone, or the owner of one search profile.
@@ -25,16 +26,15 @@ export async function companiesToFetch(db: Db, userIds: number[] | null): Promis
   return rows.map((r) => r.companyId).sort((a, b) => a - b);
 }
 
+// Board jobs can match any profile, watched companies or not, so every profile in scope is rescored.
 async function profilesToRescore(db: Db, userIds: number[] | null, searchProfileId: number | undefined) {
   if (searchProfileId !== undefined) return userIds?.length ? [searchProfileId] : [];
-  const rows = await db
-    .selectDistinct({ id: searchProfiles.id })
-    .from(searchProfiles)
-    .innerJoin(userWatchCompanies, eq(userWatchCompanies.userId, searchProfiles.userId));
+  const rows = await db.select({ id: searchProfiles.id }).from(searchProfiles);
   return rows.map((r) => r.id).sort((a, b) => a - b);
 }
 
-// The `fetch` job: pull every watched company's boards, then queue a rescore per affected profile.
+// The `fetch` job: pull every watched company's boards and every job board's feed,
+// then queue a rescore per affected profile.
 export async function runFetch(
   deps: FetchDeps,
   queue: Pick<JobQueue, 'send'>,
@@ -51,6 +51,11 @@ export async function runFetch(
       // One company's save error shouldn't stop the others.
       deps.log('fetch.companyFailed', { companyId, error: String(err) });
     }
+  }
+  try {
+    await fetchBoards(deps, resolve);
+  } catch (err) {
+    deps.log('fetch.boardsFailed', { error: String(err) });
   }
   const profiles = await profilesToRescore(deps.db, userIds, payload.searchProfileId);
   for (const searchProfileId of profiles) await queue.send('rescore', { searchProfileId });

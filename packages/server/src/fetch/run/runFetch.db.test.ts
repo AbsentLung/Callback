@@ -6,9 +6,10 @@ import {
   companies, companyBoards, jobs, searchProfiles, sources, users, userWatchCompanies,
 } from '../../db/schema/index.js';
 import { testDatabaseUrl } from '../../db/testDb.js';
-import type { BoardResult, JobSource, SourceName, SourcePosting } from '../sources/types.js';
+import type { BoardResult, JobSource, CareerPageName, SourcePosting } from '../sources/types.js';
 import type { Log } from './log.js';
 import { runFetch } from './runFetch.js';
+import { companyRow } from '../../db/companies.js';
 
 const { db, pool } = createDb(testDatabaseUrl);
 
@@ -20,7 +21,7 @@ const posting = (externalId: string): SourcePosting => ({
 
 // Each board token maps to what the fake source returns, or an error to throw.
 let boards: Record<string, BoardResult | Error> = {};
-const fakeSource = (name: SourceName): JobSource => ({
+const fakeSource = (name: CareerPageName): JobSource => ({
   name,
   async fetchBoard(_http, token) {
     const result = boards[token] ?? { postings: [], invalidCount: 0 };
@@ -54,7 +55,7 @@ describe('runFetch', () => {
       (await db.insert(searchProfiles).values({ userId, name: 'SWE', salaryFloor: 100000 }).returning())[0]!.id;
     ids.joeyProfile = await profile(ids.joey);
     ids.otherProfile = await profile(ids.other);
-    const company = async (name: string) => (await db.insert(companies).values({ name }).returning())[0]!.id;
+    const company = async (name: string) => (await db.insert(companies).values(companyRow(name)).returning())[0]!.id;
     ids.acme = await company('Acme');
     ids.beta = await company('Beta');
     ids.gamma = await company('Gamma');

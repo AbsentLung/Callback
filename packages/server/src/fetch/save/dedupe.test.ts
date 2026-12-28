@@ -3,7 +3,7 @@ import { assignDuplicates, type DedupeRow } from './dedupe.js';
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n));
 const row = (id: number, locationId: number | null, extra: Partial<DedupeRow> = {}): DedupeRow => ({
-  id, titleKey: 'senior software engineer', sourceName: 'Greenhouse', firstSeen: day(id), locationId, ...extra,
+  id, titleKey: 'senior software engineer', sourceName: 'Greenhouse', careerPage: true, firstSeen: day(id), locationId, ...extra,
 });
 
 describe('assignDuplicates', () => {
@@ -13,7 +13,7 @@ describe('assignDuplicates', () => {
   });
 
   it('prefers the career-page copy over an aggregator, even if the aggregator came first', () => {
-    const result = assignDuplicates([row(1, 10, { sourceName: 'HiringCafe' }), row(2, 10)]);
+    const result = assignDuplicates([row(1, 10, { sourceName: 'Remotive', careerPage: false }), row(2, 10)]);
     expect(Object.fromEntries(result)).toEqual({ 1: 2, 2: null });
   });
 
