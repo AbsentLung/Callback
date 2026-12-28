@@ -1,5 +1,5 @@
 import {
-  createEducationSchema, createWorkHistorySchema, type degreeSchema, type ResumeParseResult,
+  createEducationSchema, createWorkHistorySchema, type degreeSchema, type Location, type ResumeParseResult,
 } from '@callback/shared';
 import JSZip from 'jszip';
 import { z } from 'zod';
@@ -14,7 +14,7 @@ export const maxEntryBytes = 2 * 1024 * 1024;
 const wanted = ['Profile.csv', 'Email Addresses.csv', 'PhoneNumbers.csv', 'Positions.csv', 'Education.csv', 'Skills.csv'];
 
 export type ExportFiles = Map<string, Record<string, string>[]>;
-export type ResolvePlace = (raw: string) => { id: number; name: string } | null;
+export type ResolvePlace = (raw: string) => Promise<Location | null>;
 
 function readCapped(file: JSZip.JSZipObject): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -94,7 +94,7 @@ function basicsFrom(files: ExportFiles): ResumeParseResult['basics'] {
 }
 
 // Proposals only, like resume parse: the user confirms each one through the profile routes.
-export function importLinkedIn(files: ExportFiles, resolvePlace: ResolvePlace): ResumeParseResult {
+export async function importLinkedIn(files: ExportFiles, resolvePlace: ResolvePlace): Promise<ResumeParseResult> {
   let dropped = 0;
   const workHistory: ResumeParseResult['workHistory'] = [];
   for (const p of files.get('Positions.csv') ?? []) {
@@ -129,6 +129,6 @@ export function importLinkedIn(files: ExportFiles, resolvePlace: ResolvePlace): 
   const place = files.get('Profile.csv')?.[0]?.['Geo Location'] ?? '';
   return {
     basics: basicsFrom(files), skills, workHistory, education,
-    homeLocation: place ? resolvePlace(place) : null, dropped, truncated: false,
+    homeLocation: place ? await resolvePlace(place) : null, dropped, truncated: false,
   };
 }

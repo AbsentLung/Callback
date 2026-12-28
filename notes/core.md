@@ -89,6 +89,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Answer bank (app-ui #114's contract): user_answers.createdAt (existing rows get the migration time). GET /answers pages with a cursor: newest first by id, or with q by relevance = greatest(word_similarity to question, to answer), plus substring matches on either; the cursor carries the score as float8 so it round-trips exactly. Adds a trigram index on answer. Merging answerSchema into bankAnswerSchema is left to app-ui, as its comment says.
 - LinkedIn import (Joey): POST /me/linkedin-import parses the export ZIP with jszip (now a direct dependency, the version mammoth already brought in) and a hand-written CSV reader; no model. Proposals only, like resume parse, plus homeLocation via Fetch's location resolver (null unless exactly one match). Headline skipped (nowhere to store it); linkedinUrl/githubUrl stay null (the export has no profile URL column we trust); fieldOfStudy null (LinkedIn has no such column). Degree names map by keyword, else "other". The ZIP is never stored, since the full export also holds messages.
 
+- LinkedIn import's homeLocation is now the full location ({ id, name, kind, path }) via a shared locationView (also used by GET /me), so app-ui can drop its lookup. The resolver became async for the path query. Based on app-ui's #130, which has the mock.
+
 ## Stubs and limitations
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
 - docs/diagrams/2-data-model.png is not re-rendered (same tooling gap as in NOTES.md); d2.mjs is current.

@@ -33,7 +33,8 @@ describe('importLinkedIn', () => {
   it('proposes basics, history, education and skills, and counts the rows it could not read', async () => {
     const files = await readExport(await exportZip());
     expect([...files.keys()].sort()).not.toContain('messages.csv');
-    const result = importLinkedIn(files, (raw) => (raw.startsWith('Brooklyn') ? { id: 7, name: 'Brooklyn' } : null));
+    const brooklyn = { id: 7, name: 'Brooklyn', kind: 'borough' as const, path: ['New York City', 'New York', 'United States'] };
+    const result = await importLinkedIn(files, async (raw) => (raw.startsWith('Brooklyn') ? brooklyn : null));
     expect(result.basics).toEqual({
       fullName: 'Robin Quill', email: 'robin.quill@example.com', phone: '555-0142', linkedinUrl: null, githubUrl: null,
     });
@@ -46,12 +47,12 @@ describe('importLinkedIn', () => {
       { school: 'Harbor Night School', degree: 'other', fieldOfStudy: null, startDate: '2019-09-01', endDate: '2020-06-01', gpa: null },
     ]);
     expect(result.skills).toEqual([{ name: 'TypeScript', years: null }, { name: 'PostgreSQL', years: null }]);
-    expect(result).toMatchObject({ homeLocation: { id: 7, name: 'Brooklyn' }, dropped: 2, truncated: false });
+    expect(result).toMatchObject({ homeLocation: brooklyn, dropped: 2, truncated: false });
   });
 
   it('leaves the home location empty when the place does not resolve', async () => {
     const files = await readExport(await exportZip());
-    expect(importLinkedIn(files, () => null).homeLocation).toBeNull();
+    expect((await importLinkedIn(files, async () => null)).homeLocation).toBeNull();
   });
 });
 

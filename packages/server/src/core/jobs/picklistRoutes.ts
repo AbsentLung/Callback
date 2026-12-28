@@ -35,6 +35,14 @@ export async function ancestorPaths(db: Db, ids: number[]): Promise<Map<number, 
   return paths;
 }
 
+// One location as GET /locations returns it, or null if it's gone.
+export async function locationView(db: Db, id: number): Promise<Location | null> {
+  const [place] = await db.select({ id: locations.id, name: locations.name, kind: locations.kind })
+    .from(locations).where(eq(locations.id, id));
+  if (!place) return null;
+  return { ...place, path: (await ancestorPaths(db, [id])).get(id)! };
+}
+
 export async function picklistRoutes(api: FastifyInstance, { db }: { db: Db }): Promise<void> {
   api.get('/skills', async (req) => {
     const { q } = searchQuerySchema.parse(req.query);

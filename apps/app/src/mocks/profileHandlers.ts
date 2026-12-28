@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw/http';
 import { z } from 'zod';
 import { API_URL } from '../api/client';
 import { db } from './db';
-import { picklists } from './picklists';
+import { brooklyn, picklists } from './picklists';
 
 const invalid = (issues: unknown) => HttpResponse.json({ error: 'Invalid request', issues }, { status: 400 });
 const notFound = (what: string) => HttpResponse.json({ error: `${what} not found` }, { status: 404 });
@@ -31,7 +31,7 @@ export const linkedinExport: ResumeParseResult = {
     { company: 'Fabrikam', title: 'Software Engineering Intern', startDate: '2013-06-01', endDate: '2013-08-01' },
   ],
   education: [{ school: 'Harbor Point Community College', degree: 'associate', fieldOfStudy: null, startDate: '2008-09-01', endDate: '2010-05-01', gpa: null }],
-  homeLocation: { id: 12, name: 'Brooklyn' },
+  homeLocation: brooklyn,
   dropped: 0,
   truncated: false,
 };
