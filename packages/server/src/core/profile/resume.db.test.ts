@@ -68,7 +68,8 @@ describe('/me/resume', () => {
   it('stores a PDF and serves the same bytes back', async () => {
     const res = await upload(pdf, 'Joey CV.pdf', 'application/pdf');
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ hasResume: true });
+    expect(res.json()).toMatchObject({ hasResume: true, resumeName: 'Joey CV.pdf' });
+    expect(Date.parse(res.json().resumeUploadedAt)).toBeGreaterThan(Date.now() - 60_000);
     expect(await storedKey()).toMatch(/^resumes\/\d+\/[0-9a-f-]+\.pdf$/);
 
     const got = await download();

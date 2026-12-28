@@ -78,8 +78,9 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 
 - Cover letters (Joey): applications.coverLetterName holds the uploaded name (copied on retry like resumeName) and GET /internal/applications/:id returns coverLetterKey and coverLetterName; Apply doesn't attach the file yet. Each upload gets a fresh key, and a replaced letter is deleted only when no attempt still points at it, since retry shares the key.
 
+- /me view (Joey, app-ui #80's contract): users.resumeUploadedAt is set on each upload; GET/PATCH /me and PUT /me/resume return meViewSchema (homeLocation { id, name, kind, path }, resumeName, resumeUploadedAt). Merging meSchema into meViewSchema is left to app-ui, as #80's comment says.
+
 ## Stubs and limitations
-- `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
 - docs/diagrams/2-data-model.png is not re-rendered (same tooling gap as in NOTES.md); d2.mjs is current.
 - Exclusions parse is tested with a fake LLM only; prompt quality with qwen3:4b is unverified.
