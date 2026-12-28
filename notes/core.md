@@ -80,6 +80,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 
 - /me view (Joey, app-ui #80's contract): users.resumeUploadedAt is set on each upload; GET/PATCH /me and PUT /me/resume return meViewSchema (homeLocation { id, name, kind, path }, resumeName, resumeUploadedAt). Merging meSchema into meViewSchema is left to app-ui, as #80's comment says.
 
+- Unclear (Joey; Apply's #117 first): one rule, `mayHaveSubmitted` (step submitting, or mode B at waitingForYou), decides when an ending is unclear, applied in SQL in the same UPDATE that ends the attempt, so cancel, dismiss and the sweeper agree and can't race Apply's step. Dismiss of a running attempt that this makes unclear returns 409 and leaves it in Needs you (alternative: dismiss it anyway; it would hide a possible submission). The same-job check on apply is separate from the cap and runs first. Resolve keeps the reason in error as history (alternative: clear it).
+
 ## Stubs and limitations
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
 - docs/diagrams/2-data-model.png is not re-rendered (same tooling gap as in NOTES.md); d2.mjs is current.
