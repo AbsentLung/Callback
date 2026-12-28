@@ -6,7 +6,7 @@ import { jobs, sources } from '../../db/schema/index.js';
 import { testDatabaseUrl } from '../../db/testDb.js';
 import { remotive } from '../sources/remotive.js';
 import { fakeHttp, loadFixture } from '../sources/testing.js';
-import { fetchBoards } from './fetchBoards.js';
+import { fetchBoards, windowOf } from './fetchBoards.js';
 import { loadLocationResolver } from './fetchCompany.js';
 
 const { db, pool } = createDb(testDatabaseUrl);
@@ -18,7 +18,7 @@ const events: string[] = [];
 const run = async (body: unknown, hoursLater: number) => {
   clock += hoursLater * 3_600_000;
   const http = fakeHttp(body);
-  const deps = { db, http, log: (e: string) => void events.push(e), now: () => new Date(clock), boardSources: { Remotive: remotive } };
+  const deps = { db, http, log: (e: string) => void events.push(e), now: () => new Date(clock), timeZone: 'UTC', boardSources: { Remotive: remotive } };
   await fetchBoards(deps, await loadLocationResolver(db));
   return http.urls.length;
 };
@@ -36,12 +36,20 @@ describe('Remotive through the board path', () => {
   beforeAll(async () => { await resetDb(db); });
   afterAll(() => pool.end());
 
-  it('saves the feed, then skips calls until 6 hours have passed (manual refreshes too)', async () => {
+  it('calls once per 6-hour window (00, 06, 12, 18 h), manual refreshes included', async () => {
     expect(await run(fixture, 0)).toBe(1);
     expect(await open()).toEqual([...ids].sort());
-    expect(await run(fixture, 5)).toBe(0);
+    expect(await run(fixture, 5.9)).toBe(0);
     expect(events).toContain('fetch.feedThrottled');
-    expect(await run(fixture, 1)).toBe(1);
+    // 06:00 starts the next window, even though under 6 hours have passed since 00:00.
+    expect(await run(fixture, 0.1)).toBe(1);
+  });
+
+  it('does not skip a run that arrives a little earlier than the last one did', async () => {
+    // Last call was 06:00; this one is 11:59, then 12:01.
+    expect(await run(fixture, 5.98)).toBe(0);
+    expect(await run(fixture, 0.04)).toBe(1);
+    clock = Date.UTC(2026, 11, 28, 18);
   });
 
   it('closes jobs that left the feed, keeping ones that were invalid but had a readable id', async () => {
@@ -55,5 +63,14 @@ describe('Remotive through the board path', () => {
     const [, , dropped, ...rest] = ids;
     await run(feedWith(rest, (list) => { delete list[0]!.id; }), 6);
     expect(await open()).toContain(dropped);
+  });
+});
+
+describe('windowOf', () => {
+  it('uses the schedule zone’s local clock', () => {
+    // 05:59 and 06:01 in New York (UTC-5) fall in different windows; 00:30 is the next day's first.
+    expect(windowOf(new Date('2026-12-28T10:59:00Z'), 'America/New_York', 6)).toBe('2026-12-28#0');
+    expect(windowOf(new Date('2026-12-28T11:01:00Z'), 'America/New_York', 6)).toBe('2026-12-28#1');
+    expect(windowOf(new Date('2026-12-29T05:30:00Z'), 'America/New_York', 6)).toBe('2026-12-29#0');
   });
 });
