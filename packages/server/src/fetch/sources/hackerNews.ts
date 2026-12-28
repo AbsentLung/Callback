@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { applyUrlOf, parseHnComment } from './hnParse.js';
+import { readHnCommentWithLlm } from './hnLlm.js';
+import { applyUrlOf, type HnJobs, parseHnComment } from './hnParse.js';
 import type { JsonGetter } from './http.js';
 import type { BoardPosting, BoardSource } from './types.js';
 
@@ -25,6 +26,8 @@ const threadsToCheck = 6;
 const maxCommentsPerRun = 400;
 // This many failed calls in a row means HN is down or blocking us: stop, keeping what we have.
 const maxFailuresInARow = 5;
+// About 10 s each on the local ~4B model; the rest wait for the next run.
+const maxLlmCallsPerRun = 40;
 
 async function currentThread(http: JsonGetter): Promise<Item | null> {
   const { submitted } = userSchema.parse(await http.getJson(`${api}/user/whoishiring.json`));
@@ -35,10 +38,8 @@ async function currentThread(http: JsonGetter): Promise<Item | null> {
   return null;
 }
 
-function postingsOf(item: Item, raw: unknown): BoardPosting[] | null {
+function postingsOf(item: Item, parsed: HnJobs, raw: unknown): BoardPosting[] {
   const html = item.text ?? '';
-  const parsed = parseHnComment(html);
-  if (!parsed) return null;
   const url = applyUrlOf(html) ?? commentUrl(item.id);
   return parsed.roles.map((role, i) => ({
     externalId: `${item.id}:${i}`,
@@ -57,7 +58,7 @@ function postingsOf(item: Item, raw: unknown): BoardPosting[] | null {
 
 export const hackerNews: BoardSource = {
   name: 'Hacker News',
-  async fetchFeed(http, { seenItemIds }) {
+  async fetchFeed(http, { seenItemIds, llm }) {
     const thread = await currentThread(http);
     if (!thread) return { postings: [], invalidCount: 0, complete: false };
     const postings: BoardPosting[] = [];
@@ -66,6 +67,7 @@ export const hackerNews: BoardSource = {
     let unparsed = 0;
     let failed = 0;
     let failedInARow = 0;
+    let llmCalls = 0;
     const fresh = (thread.kids ?? []).filter((id) => !seenItemIds.has(String(id))).slice(0, maxCommentsPerRun);
     for (const id of fresh) {
       let raw: unknown;
@@ -87,13 +89,17 @@ export const hackerNews: BoardSource = {
         itemsSeen.push(String(id));
         continue;
       }
-      const found = postingsOf(item.data, raw);
-      // Left unseen, so the LLM pass (Q17) can read it; see notes/fetch.md.
-      if (!found) {
+      let parsed: HnJobs | 'notAJob' | null = parseHnComment(item.data.text ?? '');
+      // Rules first; the LLM reads the rest (Q17). Left unseen when neither could, to retry next run.
+      if (!parsed && llm && llmCalls < maxLlmCallsPerRun) {
+        llmCalls++;
+        parsed = await readHnCommentWithLlm(llm, item.data.text ?? '').catch(() => null);
+      }
+      if (!parsed) {
         unparsed++;
         continue;
       }
-      postings.push(...found);
+      if (parsed !== 'notAJob') postings.push(...postingsOf(item.data, parsed, raw));
       itemsSeen.push(String(id));
     }
     return {

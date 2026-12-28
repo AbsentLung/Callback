@@ -115,4 +115,24 @@ describe('hackerNews.fetchFeed', () => {
     // The two comments read before the failures are still handled.
     expect((feed.itemsSeen?.length ?? 0) + (feed.unparsed ?? 0)).toBe(2);
   });
+
+  it('asks the LLM about comments the rules can not read, keeping only the ones it could read', async () => {
+    const prompts: string[] = [];
+    const llm = {
+      async generate({ prompt }: { prompt: string }) {
+        prompts.push(prompt);
+        if (prompt.includes('Zoo')) return JSON.stringify({ company: 'Zoo', roles: [{ title: 'all roles', locations: ['Los Angeles'], remote: false, employment: 'fullTime' }] });
+        if (prompt.includes("sorry this didn't hit the frontpage")) return JSON.stringify({ company: null, roles: [] });
+        if (prompt.includes('FUTO')) throw new Error('Ollama timeout');
+        return 'not json';
+      },
+    };
+    const feed = await hackerNews.fetchFeed(fakeHttpByUrl(fixture), { seenItemIds: new Set(), llm });
+    expect(prompts).toHaveLength(5);
+    expect(feed.postings.find((p) => p.companyName === 'Zoo')).toMatchObject({ externalId: '50748231:0', title: 'all roles' });
+    // The moderator note is handled (no job); the timed-out and unreadable ones are retried next run.
+    expect(feed.itemsSeen).toEqual(expect.arrayContaining(['50748231', '50733378']));
+    expect(feed.itemsSeen).not.toContain('50717623');
+    expect(feed.unparsed).toBe(3);
+  });
 });
