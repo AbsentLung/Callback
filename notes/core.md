@@ -51,6 +51,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Retry doesn't need the user's current resume (it reuses the attempt's); a closed job is still a 409.
 - PATCH drafts edits only answer and saveToBank; source and confidence stay as drafted. Dismiss is a 409 once submitted.
 - Approve (Joey): saveToBank upserts user_answers by lower(question), updating the existing answer (and marking it approved) instead of a 409; blank answers are sent as blank but never saved. Approved answers replace this attempt's earlier ones; then apply is re-sent for the same id (mode A's second pass), as Apply's walkA expects.
+- Approve writes a row for every draft (Joey): the request's answer if it has the question (matched like the bank), else the stored draft, else ''. Questions the request adds beyond the drafts are kept too.
 - Approve needs the attempt still open (mode A waiting for review: awaitingApproval keeps endedAt null); an ended attempt (handoff, failure, cancel) is a 409 and is resumed with retry. Note: the app's mock accepts approve on handoff rows and clears the handoff, which the real API doesn't.
 
 ## Stubs and limitations

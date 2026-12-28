@@ -2,7 +2,7 @@ import {
   type ApplicationDraft, type ApplicationListItem, approveApplicationSchema, idParamsSchema,
   patchApplicationDraftSchema,
 } from '@callback/shared';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../../db/client.js';
@@ -10,6 +10,7 @@ import {
   applicationAnswers, applicationDrafts, applications, matches, searchProfiles, userAnswers,
 } from '../../db/schema/index.js';
 import type { JobQueue } from '../../queue/jobQueue.js';
+import { normalizeQuestion } from '../answers/normalize.js';
 import { HttpError, notFound } from '../errors.js';
 import { loadListItem } from './readRoutes.js';
 import { queueAttempt, retryApply } from './startApply.js';
@@ -48,8 +49,21 @@ async function saveToBank(tx: Tx, userId: number, { question, answer }: Approved
   }
 }
 
+type DraftRow = { question: string; answer: string | null; saveToBank: boolean };
+
+// Every draft gets a row ('' when blank), or Apply would see it as new and send the user back to review.
+export function withEveryDraft(drafts: DraftRow[], answers: Approved[]): Approved[] {
+  const sent = new Map(answers.map((a) => [normalizeQuestion(a.question), a]));
+  const rows = drafts.map((d) => {
+    const a = sent.get(normalizeQuestion(d.question));
+    return a ? { ...a, question: d.question } : { question: d.question, answer: d.answer?.trim() ?? '', saveToBank: d.saveToBank };
+  });
+  const drafted = new Set(drafts.map((d) => normalizeQuestion(d.question)));
+  return [...rows, ...answers.filter((a) => !drafted.has(normalizeQuestion(a.question)))];
+}
+
 // What Apply's second pass fills: these replace any answers approved earlier for this attempt.
-async function recordApproval(db: Db, userId: number, id: number, answers: Approved[]) {
+async function recordApproval(db: Db, userId: number, id: number, approved: Approved[]) {
   await db.transaction(async (tx) => {
     const [attempt] = await tx
       .select({ endedAt: applications.endedAt })
@@ -57,6 +71,12 @@ async function recordApproval(db: Db, userId: number, id: number, answers: Appro
       .where(eq(applications.id, id))
       .for('update');
     if (attempt!.endedAt) throw new HttpError(409, 'This application has already ended');
+    const drafts = await tx
+      .select({ question: applicationDrafts.question, answer: applicationDrafts.answer, saveToBank: applicationDrafts.saveToBank })
+      .from(applicationDrafts)
+      .where(eq(applicationDrafts.applicationId, id))
+      .orderBy(asc(applicationDrafts.id));
+    const answers = withEveryDraft(drafts, approved);
     await tx.delete(applicationAnswers).where(eq(applicationAnswers.applicationId, id));
     if (answers.length) {
       await tx.insert(applicationAnswers).values(answers.map((a) => ({ applicationId: id, question: a.question, answer: a.answer })));
