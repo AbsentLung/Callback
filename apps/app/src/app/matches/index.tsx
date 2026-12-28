@@ -20,7 +20,8 @@ const twoPaneMinWidth = 900;
 
 export default function MatchesScreen() {
   const wide = useWindowDimensions().width >= twoPaneMinWidth;
-  const profiles = useSearchProfiles().data ?? [];
+  const profilesQuery = useSearchProfiles();
+  const profiles = profilesQuery.data ?? [];
   const [chosenProfileId, setProfileId] = useState<number>();
   const profile = profiles.find((p) => p.id === chosenProfileId) ?? profiles[0];
   const [state, setState] = useState<MatchState>('new');
@@ -68,6 +69,7 @@ export default function MatchesScreen() {
       />
 
       {actions.applyError && <Text style={styles.error}>{actions.applyError.message}</Text>}
+      {profilesQuery.error && <Text style={styles.error}>Couldn’t load search profiles: {profilesQuery.error.message}</Text>}
       {matches.error && <Text style={styles.error}>Couldn’t load matches: {matches.error.message}</Text>}
 
       <View style={styles.panes}>

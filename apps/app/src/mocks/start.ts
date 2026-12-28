@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
-// Core has no app routes yet, so the web dev build always runs against MSW.
-export const usesBrowserMocks = __DEV__ && Platform.OS === 'web';
+// Web dev runs against MSW unless EXPO_PUBLIC_API_MOCKS=off (npm run dev:real), which talks to real Core.
+export const usesBrowserMocks = __DEV__ && Platform.OS === 'web' && process.env.EXPO_PUBLIC_API_MOCKS !== 'off';
 
 export async function startMocks(): Promise<void> {
   if (!usesBrowserMocks) return;
