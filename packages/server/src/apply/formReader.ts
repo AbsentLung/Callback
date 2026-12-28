@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { withAshbyQuestions } from './ats/ashby.js';
+import { withAtsFields } from './ats/fields.js';
 import { withLeverQuestions } from './ats/lever.js';
 
 // combobox: a custom dropdown or autocomplete (options read by opening it); choice: a group of toggle buttons (Yes/No);
@@ -154,6 +154,7 @@ const readInPageScript = `(() => { const __name = (f) => f; return (${readInPage
 export async function readScreen(page: Page): Promise<Screen> {
   const { heading, questions, ...screen } = await page.evaluate<ReturnType<typeof readInPage>>(readInPageScript);
   const names = questions.map((q) => q.name).join(',');
-  const fromAts = withAshbyQuestions(page, await withLeverQuestions(page, questions));
+  // Lever's data is in its page; Ashby's and Greenhouse's were captured or fetched when the job page opened.
+  const fromAts = withAtsFields(page, await withLeverQuestions(page, questions));
   return { ...screen, questions: fromAts, fingerprint: `${heading}|${names}` };
 }

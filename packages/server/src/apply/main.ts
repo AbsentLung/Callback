@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
 import type { ApplyMode } from '@callback/shared';
 import { loadConfig } from '../config.js';
+import { createPoliteHttp } from '../fetch/sources/http.js';
 import { createPgBossQueue } from '../queue/pgBossQueue.js';
 import { createLocalDiskStorage } from '../storage/localDisk.js';
 import { HttpCoreClient } from './httpCoreClient.js';
@@ -20,6 +21,7 @@ const deps = {
   launch: (mode: ApplyMode) => chromium.launchPersistentContext(config.apply.profileDir, { headless: mode !== 'B' }),
   dryRun: config.apply.dryRun,
   humanWaitMs: config.apply.humanWaitMs,
+  http: createPoliteHttp(),
 };
 
 await queue.work('apply', async ({ applicationId }, { signal }) => {
