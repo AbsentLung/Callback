@@ -15,6 +15,8 @@ export const sources = pgTable('sources', {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   name: text().notNull().unique(),
   kind: sourceKindEnum().notNull(),
+  // When Fetch last called this board's feed, to space calls (Remotive: 4 a day at most).
+  lastCalledAt: timestamp({ withTimezone: true }),
 });
 
 export const companySizes = pgTable('company_sizes', {

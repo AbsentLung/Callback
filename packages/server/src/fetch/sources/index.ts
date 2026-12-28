@@ -6,6 +6,7 @@ import { hackerNews } from './hackerNews.js';
 // import { indeed } from './indeed.js';
 // import { linkedIn } from './linkedIn.js';
 import { lever } from './lever.js';
+import { remotive } from './remotive.js';
 import type { BoardName, BoardSource, CareerPageName, JobSource } from './types.js';
 
 export const jobSources: Record<CareerPageName, JobSource> = {
@@ -16,6 +17,7 @@ export const jobSources: Record<CareerPageName, JobSource> = {
 
 export const boardSources: Partial<Record<BoardName, BoardSource>> = {
   'Hacker News': hackerNews,
+  Remotive: remotive,
   // HiringCafe: hiringCafe,
   // LinkedIn: linkedIn,
   // Indeed: indeed,
