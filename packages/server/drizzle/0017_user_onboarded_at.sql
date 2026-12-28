@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "onboardedAt" timestamp with time zone;

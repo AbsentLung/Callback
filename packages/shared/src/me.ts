@@ -30,8 +30,10 @@ export const meViewSchema = meSchema.extend({
   homeLocation: locationSchema.nullable(),
   resumeName: z.string().nullable(),
   resumeUploadedAt: timestampSchema.nullable(),
+  onboardedAt: timestampSchema.nullable(),
 });
 export type MeView = z.infer<typeof meViewSchema>;
 
-export const patchMeSchema = patchOf(editableMe);
+// onboarded: true records when onboarding finished; only the first one counts.
+export const patchMeSchema = patchOf(editableMe.extend({ onboarded: z.literal(true) }));
 export type PatchMe = z.infer<typeof patchMeSchema>;

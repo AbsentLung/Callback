@@ -24,7 +24,7 @@ describe('/me', () => {
       companyCapDays: 90, skipCoverLetter: true, hasResume: false,
     });
     expect(me).not.toHaveProperty('resumeKey');
-    expect(me).toMatchObject({ homeLocation: null, resumeName: null, resumeUploadedAt: null });
+    expect(me).toMatchObject({ homeLocation: null, resumeName: null, resumeUploadedAt: null, onboardedAt: null });
     expect(meViewSchema.safeParse(me).success).toBe(true);
   });
 
@@ -46,6 +46,18 @@ describe('/me', () => {
     expect(res.json()).toMatchObject({
       phone: '555-0100', homeLocationId: brooklyn!.id, companyCapMax: 2, defaultMode: 'B',
     });
+  });
+
+  it('records onboarding once: onboarded: true sets onboardedAt only while it is empty', async () => {
+    const first = await call('PATCH', '/me', { onboarded: true });
+    expect(first.statusCode).toBe(200);
+    const at = first.json().onboardedAt;
+    expect(Date.parse(at)).toBeGreaterThan(Date.now() - 60_000);
+    expect((await call('PATCH', '/me', { onboarded: true, fullName: 'J' })).json()).toMatchObject({ onboardedAt: at, fullName: 'J' });
+    expect((await call('PATCH', '/me', { fullName: 'K' })).json().onboardedAt).toBe(at);
+    expect((await call('PATCH', '/me', { onboarded: false })).statusCode).toBe(400);
+    const [row] = await t.db.select({ onboardedAt: users.onboardedAt }).from(users);
+    expect(row!.onboardedAt!.toISOString()).toBe(at);
   });
 
   it('rejects an unknown location, an empty patch and plan changes', async () => {
