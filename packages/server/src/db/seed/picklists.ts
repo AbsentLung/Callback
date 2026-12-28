@@ -2,9 +2,10 @@ export const sourceRows = [
   { name: 'Greenhouse', kind: 'careerPage' },
   { name: 'Lever', kind: 'careerPage' },
   { name: 'Ashby', kind: 'careerPage' },
-  { name: 'HiringCafe', kind: 'board' },
-  { name: 'LinkedIn', kind: 'board' },
-  { name: 'Indeed', kind: 'board' },
+  // Off until there's an API or permission (fetch/sources/hiringCafe.ts, linkedIn.ts, indeed.ts).
+  // { name: 'HiringCafe', kind: 'board' },
+  // { name: 'LinkedIn', kind: 'board' },
+  // { name: 'Indeed', kind: 'board' },
   { name: 'Hacker News', kind: 'board' },
   { name: 'Remotive', kind: 'board' },
 ] as const;

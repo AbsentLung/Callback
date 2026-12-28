@@ -9,7 +9,7 @@ import { companyRow } from '../../db/companies.js';
 
 let t: TestApp;
 let greenhouse: number;
-let linkedin: number;
+let jobBoard: number;
 beforeAll(async () => {
   t = await createTestApp();
 });
@@ -17,7 +17,7 @@ beforeEach(async () => {
   await resetDb(t.db);
   const byName = async (name: string) => (await t.db.select().from(sources).where(eq(sources.name, name)))[0]!.id;
   greenhouse = await byName('Greenhouse');
-  linkedin = await byName('LinkedIn');
+  jobBoard = await byName('Remotive');
 });
 afterAll(() => t.close());
 
@@ -78,7 +78,7 @@ describe('company boards', () => {
 
   it('refuses non-board sources, bad tokens, unknown companies and duplicates', async () => {
     const { id } = (await call('POST', '/me/watched-companies', { name: 'GitLab' })).json();
-    expect((await call('POST', `/companies/${id}/boards`, { sourceId: linkedin, boardToken: 'gitlab' })).statusCode).toBe(400);
+    expect((await call('POST', `/companies/${id}/boards`, { sourceId: jobBoard, boardToken: 'gitlab' })).statusCode).toBe(400);
     expect((await call('POST', `/companies/${id}/boards`, { sourceId: greenhouse, boardToken: 'a/b' })).statusCode).toBe(400);
     expect((await call('POST', '/companies/99999/boards', { sourceId: greenhouse, boardToken: 'x' })).statusCode).toBe(404);
     await call('POST', `/companies/${id}/boards`, { sourceId: greenhouse, boardToken: 'gitlab' });

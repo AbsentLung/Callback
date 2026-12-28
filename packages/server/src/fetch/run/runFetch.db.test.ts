@@ -63,7 +63,7 @@ describe('runFetch', () => {
     await db.insert(companyBoards).values([
       { companyId: ids.acme, sourceId: await src('Greenhouse'), boardToken: 'acme-1' },
       { companyId: ids.acme, sourceId: await src('Greenhouse'), boardToken: 'acme-2' },
-      { companyId: ids.acme, sourceId: await src('HiringCafe'), boardToken: 'acme-hc' },
+      { companyId: ids.acme, sourceId: await src('Ashby'), boardToken: 'acme-ashby' },
       { companyId: ids.beta, sourceId: await src('Lever'), boardToken: 'beta' },
       { companyId: ids.gamma, sourceId: await src('Lever'), boardToken: 'gamma' },
     ]);
@@ -84,7 +84,7 @@ describe('runFetch', () => {
     await runFetch(deps(), queue, {});
     expect(await openExternalIds(ids.acme)).toEqual(['a1', 'a2', 'a3']);
     expect(await openExternalIds(ids.gamma)).toEqual(['g1']);
-    expect(events.find((e) => e.event === 'fetch.sourceSkipped')?.fields).toMatchObject({ source: 'HiringCafe' });
+    expect(events.find((e) => e.event === 'fetch.sourceSkipped')?.fields).toMatchObject({ source: 'Ashby' });
     expect(sent).toEqual([
       { name: 'rescore', data: { searchProfileId: ids.joeyProfile } },
       { name: 'rescore', data: { searchProfileId: ids.otherProfile } },
