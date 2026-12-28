@@ -6,6 +6,7 @@ import {
 } from '../../db/schema/index.js';
 import { buildApp } from '../app.js';
 import { createTestApp, noLlm, resetDb, type TestApp, testServiceToken } from '../testApp.js';
+import { companyRow } from '../../db/companies.js';
 
 let t: TestApp;
 let matchId: number;
@@ -18,7 +19,7 @@ beforeEach(async () => {
   t.queue.cancelled.length = 0;
   await t.db.update(users).set({ resumeKey: 'resumes/1/cv.pdf', resumeName: 'CV.pdf' }).where(eq(users.id, t.userId));
   const [p] = await t.db.insert(searchProfiles).values({ userId: t.userId, name: 'SWE', salaryFloor: 1 }).returning();
-  const [c] = await t.db.insert(companies).values({ name: 'Acme' }).returning();
+  const [c] = await t.db.insert(companies).values(companyRow('Acme')).returning();
   const [s] = await t.db.select().from(sources).limit(1);
   const [j] = await t.db.insert(jobs).values({
     companyId: c!.id, sourceId: s!.id, externalId: 'e', url: 'https://x', title: 'Engineer', titleKey: 'engineer',
@@ -216,6 +217,19 @@ describe('POST /applications/:id/approve', () => {
     const res = await approve(id, []);
     expect(res.statusCode).toBe(202);
     expect(res.json()).toMatchObject({ id });
+  });
+
+  it('races retry on the same ended attempt without deadlocking: one wins, the other 409s', async () => {
+    for (let i = 0; i < 5; i++) {
+      const oldId = await startAttempt();
+      await end(oldId);
+      const [a, r] = await Promise.all([
+        approve(oldId, []), inject('POST', `/applications/${oldId}/retry`),
+      ]);
+      expect([a.statusCode, r.statusCode].sort()).toEqual([202, 409]);
+      const winner = a.statusCode === 202 ? a : r;
+      await end(winner.json().id);
+    }
   });
 
   it('409s once submitted, saving nothing', async () => {

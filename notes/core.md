@@ -70,6 +70,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 
 - Approve with a blank required answer (Joey) is a 400 naming the questions, and nothing is saved or sent. Alternative: send it and let the ATS reject it; rejected, that wastes an attempt.
 
+- Lock order (Joey): every attempt-creating transaction takes the user's advisory lock before any row lock (approve now too), so approve and retry racing on one attempt serialize instead of deadlocking.
+
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.

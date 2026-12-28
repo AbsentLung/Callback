@@ -7,6 +7,7 @@ import { testDatabaseUrl } from '../db/testDb.js';
 import { createPgBossQueue, type PgBossQueue } from '../queue/pgBossQueue.js';
 import { BlobNotFoundError, type BlobStorage } from '../storage/blobStorage.js';
 import { MemoryCoreClient } from './coreClient.js';
+import { isGuarded } from './ats/writeGuard.js';
 import { useFakeAts } from './fakeAts/testHarness.js';
 import { handleApplyJob, resumeFileName, type WorkerDeps } from './worker.js';
 
@@ -81,9 +82,18 @@ describe('apply worker', () => {
   it('keeps dry run on: stops before Submit and reports a dryRun result', async () => {
     const before = h.ats.submissions.length;
     const { core, deps } = setup({}, true);
+    // The write guard must be on before the job page sends its first request.
+    const guardedAtFirstRequest: boolean[] = [];
+    const launch = deps.launch;
+    deps.launch = async (mode) => {
+      const c = await launch(mode);
+      c.once('request', () => guardedAtFirstRequest.push(isGuarded(c)));
+      return c;
+    };
     expect(await handleApplyJob(deps, 1, new AbortController().signal)).toEqual({ outcome: 'dryRun' });
     expect(h.ats.submissions.length).toBe(before);
     expect(core.results).toEqual([{ outcome: 'dryRun' }]);
+    expect(guardedAtFirstRequest).toEqual([true]);
   });
 
   it('reports failed when the resume is missing, without opening a browser', async () => {

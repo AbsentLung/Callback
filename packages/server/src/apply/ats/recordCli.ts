@@ -6,8 +6,9 @@
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type Request } from 'playwright';
+import { chromium, type Browser } from 'playwright';
 import { type AtsName, trimAshbyPosting, trimForm, trimGreenhouseQuestions } from './trim.js';
+import { isRead } from './writeGuard.js';
 
 // Open postings when recorded (2026-12-27); swap in new ones when these close.
 const postings: Record<AtsName, string> = {
@@ -20,20 +21,12 @@ const greenhouseQuestions = 'https://boards-api.greenhouse.io/v1/boards/gitlab/j
 export const recordingsDir = fileURLToPath(new URL('./recordings/', import.meta.url));
 export const fixturesDir = fileURLToPath(new URL('./fixtures/', import.meta.url));
 
-// Ashby's page reads its form through GraphQL POSTs; only queries pass, never a mutation (it autosaves values).
-function readOnly(req: Request): boolean {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method())) return true;
-  if (!req.url().includes('/api/non-user-graphql')) return false;
-  const query: unknown = (req.postDataJSON() as { query?: unknown } | null)?.query;
-  return typeof query === 'string' && /^\s*query\b/.test(query);
-}
-
 async function record(browser: Browser, ats: AtsName): Promise<void> {
   const context = await browser.newContext({ recordHar: { path: `${recordingsDir}${ats}.har`, content: 'embed' } });
   const page = await context.newPage();
   const blocked: string[] = [];
   await page.route('**/*', (route) => {
-    if (readOnly(route.request())) return route.continue();
+    if (isRead(route.request())) return route.continue();
     blocked.push(`${route.request().method()} ${new URL(route.request().url()).host}`);
     return route.abort();
   });
