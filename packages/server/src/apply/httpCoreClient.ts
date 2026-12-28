@@ -7,7 +7,8 @@ import type { CoreClient, DraftAnswer, DraftQuestion } from './coreClient.js';
 
 const defaultTimeoutMs = 30_000;
 // Drafting may wait on the local LLM.
-const draftTimeoutMs = 180_000;
+// Core may make two LLM calls of up to 120 s each for one request.
+const draftTimeoutMs = 270_000;
 
 export class CoreRequestError extends Error {
   constructor(readonly method: string, readonly path: string, readonly status: number, detail: string) {

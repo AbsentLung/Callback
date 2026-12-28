@@ -54,6 +54,8 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - Option lists in fixtures are cut to 40 (countries, universities); alternative: full lists; the Lever fixture alone was 1.2 MB.
 - The recorder aborts every non-GET request except Ashby GraphQL whose query starts with `query`; alternative: an allowlist of operation names; the query/mutation check is exact and doesn't need updating when Ashby adds operations.
 - The HAR replay test is optional and local: it skips when recordings/ is missing (as in CI) and otherwise checks the committed fixture still has the recording's field names.
+- Draft-answers timeout is 270 s (Joey): Core can make two LLM calls of up to 120 s each; other Core calls keep 30 s.
+- Every drafted question carries `required` as the form marks it (#77); alternative: send it only when true; an explicit false tells Core the form really marks it optional.
 - Dry run guards writes on Greenhouse, Lever and Ashby (Joey): any request that goes to an ATS host, or that an ATS page or frame sends (so uploads to storage hosts count), is aborted unless it's GET/HEAD/OPTIONS or an Ashby GraphQL `query`. That covers Ashby's autosave, resume uploads that start on pick, and Submit. The worker installs it before the job page loads; runApply installs it too (once per context) for any other caller. Other sites, including the local fake ATS, are untouched; alternative: guard every non-local site; Joey scoped it to the three ATSs.
 
 ## Stubs and limitations
