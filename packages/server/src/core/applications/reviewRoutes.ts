@@ -106,6 +106,7 @@ export async function reviewRoutes(api: FastifyInstance, { db, queue }: Deps): P
       .returning({
         id: applicationDrafts.id, question: applicationDrafts.question, answer: applicationDrafts.answer,
         source: applicationDrafts.source, confidence: applicationDrafts.confidence, saveToBank: applicationDrafts.saveToBank,
+        required: applicationDrafts.required,
       });
     if (!draft) throw notFound('Draft');
     return draft;

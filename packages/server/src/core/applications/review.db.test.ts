@@ -45,7 +45,7 @@ describe('PATCH /applications/:id/drafts/:draftId', () => {
     const [d] = await t.db.insert(applicationDrafts).values({ applicationId: id, question: 'Why?', answer: 'x', source: 'llm' }).returning();
     const url = `/applications/${id}/drafts/${d!.id}`;
     expect((await inject('PATCH', url, { answer: '  Because  ' })).json()).toEqual({
-      id: d!.id, question: 'Why?', answer: 'Because', source: 'llm', confidence: null, saveToBank: false,
+      id: d!.id, question: 'Why?', answer: 'Because', source: 'llm', confidence: null, saveToBank: false, required: false,
     });
     expect((await inject('PATCH', url, { saveToBank: true })).json()).toMatchObject({ answer: 'Because', saveToBank: true });
     expect((await inject('PATCH', url, { answer: '   ' })).json().answer).toBeNull();

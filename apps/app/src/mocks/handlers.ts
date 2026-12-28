@@ -27,7 +27,7 @@ function findMatch(id: string | readonly string[] | undefined) {
 
 function toListItem(a: MockApplication): ApplicationListItem {
   const { id, title, companyName, mode, handoff, appliedAt, location, salaryMin, salaryMax } = a;
-  const unansweredDrafts = db.drafts.filter((d) => d.applicationId === id && d.answer === null).length;
+  const unansweredDrafts = db.drafts.filter((d) => d.applicationId === id && d.answer === null && d.required).length;
   return { id, title, companyName, mode, handoff, appliedAt, location, salaryMin, salaryMax, unansweredDrafts };
 }
 
@@ -40,7 +40,9 @@ function capUsed(a: MockApplication): number {
 }
 
 function toDraft(d: MockDraft): ApplicationDraft {
-  return { id: d.id, question: d.question, answer: d.answer, source: d.source, confidence: d.confidence, saveToBank: d.saveToBank };
+  return { id: d.id, question: d.question, answer: d.answer, source: d.source, confidence: d.confidence, saveToBank: d.saveToBank,
+    required: d.required,
+  };
 }
 
 const notFound = () => HttpResponse.json({ error: 'Not found' }, { status: 404 });

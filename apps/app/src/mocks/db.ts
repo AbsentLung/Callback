@@ -78,11 +78,11 @@ export function application(
 // The wireframe's five questions: two saved answers, two LLM drafts, one it couldn't draft.
 export function draftsFor(applicationId: number, company: string): MockDraft[] {
   const rows: Omit<ApplicationDraft, 'id'>[] = [
-    { question: 'Are you authorized to work in the US?', answer: 'Yes', source: 'answerBank', confidence: 'high', saveToBank: false },
-    { question: 'Desired salary', answer: '$200,000', source: 'answerBank', confidence: 'high', saveToBank: false },
-    { question: `Why do you want to work at ${company}?`, answer: `The backend work at ${company} (payments, queues, rate limits) is close to what I built at Textline.`, source: 'llm', confidence: 'medium', saveToBank: true },
-    { question: 'Tell us about a system you designed end to end.', answer: 'At Textline I led the Instagram DM integration: queues, flush jobs, and round-robin rate limiting.', source: 'llm', confidence: 'medium', saveToBank: false },
-    { question: 'Are you comfortable with on-call one week per month?', answer: null, source: null, confidence: null, saveToBank: true },
+    { question: 'Are you authorized to work in the US?', answer: 'Yes', source: 'answerBank', confidence: 'high', saveToBank: false, required: false },
+    { question: 'Desired salary', answer: '$200,000', source: 'answerBank', confidence: 'high', saveToBank: false, required: false },
+    { question: `Why do you want to work at ${company}?`, answer: `The backend work at ${company} (payments, queues, rate limits) is close to what I built at Textline.`, source: 'llm', confidence: 'medium', saveToBank: true, required: false },
+    { question: 'Tell us about a system you designed end to end.', answer: 'At Textline I led the Instagram DM integration: queues, flush jobs, and round-robin rate limiting.', source: 'llm', confidence: 'medium', saveToBank: false, required: false },
+    { question: 'Are you comfortable with on-call one week per month?', answer: null, source: null, confidence: null, saveToBank: true, required: true },
   ];
   return rows.map((row) => ({ ...row, id: nextDraftId++, applicationId }));
 }

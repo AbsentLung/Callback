@@ -64,12 +64,13 @@ describe('GET /applications', () => {
     expect(ids(await list('q=%25%25'))).toEqual([]);
   });
 
-  it('counts unanswered drafts and carries the list fields', async () => {
+  it('counts only blank required drafts and carries the list fields', async () => {
     const id = await addAttempt({ location: 'Brooklyn', salaryMin: 100000, handoff: 'newQuestions', endedAt: new Date() });
     await t.db.insert(applicationDrafts).values([
-      { applicationId: id, question: 'Q1', answer: null },
-      { applicationId: id, question: 'Q2', answer: 'Yes' },
-      { applicationId: id, question: 'Q3', answer: null },
+      { applicationId: id, question: 'Q1', answer: null, required: true },
+      { applicationId: id, question: 'Q2', answer: 'Yes', required: true },
+      { applicationId: id, question: 'Q3', answer: null, required: true },
+      { applicationId: id, question: 'Pronouns', answer: null, required: false },
     ]);
     expect((await list('tab=needsYou')).items[0]).toEqual({
       id, title: 'Engineer', companyName: 'Acme', mode: 'A', handoff: 'newQuestions', appliedAt: null,
@@ -108,7 +109,7 @@ describe('GET /applications/:id', () => {
       id, url: 'https://example.com/j', workSetup: 'remote', summary: 'Build things', hasCoverLetter: true,
       resumeName: 'CV.pdf', capUsed: 0, unansweredDrafts: 1,
       answers: [{ question: 'Name', answer: 'Joey' }],
-      drafts: [{ question: 'Why us?', answer: null, source: null, confidence: null, saveToBank: true }],
+      drafts: [{ question: 'Why us?', answer: null, source: null, confidence: null, saveToBank: true, required: false }],
     });
   });
 

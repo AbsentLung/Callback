@@ -21,6 +21,7 @@ const cursorSchema = z.object({ appliedAt: z.string().nullable(), id: z.number()
 const unanswered = sql<number>`(
   SELECT count(*)::int FROM ${applicationDrafts}
   WHERE ${applicationDrafts.applicationId} = ${applications.id} AND ${applicationDrafts.answer} IS NULL
+    AND ${applicationDrafts.required}
 )`;
 
 const listColumns = {
@@ -116,7 +117,7 @@ async function loadDetail(db: Db, userId: number, id: number): Promise<Applicati
       .select({
         id: applicationDrafts.id, question: applicationDrafts.question, answer: applicationDrafts.answer,
         source: applicationDrafts.source, confidence: applicationDrafts.confidence,
-        saveToBank: applicationDrafts.saveToBank,
+        saveToBank: applicationDrafts.saveToBank, required: applicationDrafts.required,
       })
       .from(applicationDrafts).where(eq(applicationDrafts.applicationId, id)).orderBy(asc(applicationDrafts.id)),
     capUsed(db, userId, id),
