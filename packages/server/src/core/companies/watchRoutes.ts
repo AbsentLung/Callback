@@ -1,10 +1,12 @@
 import {
+  companyNameKey,
   type AddBoardRequest, addBoardRequestSchema, boardParamsSchema, boardSourceNames, type CompanyBoard,
   companyIdParamsSchema, idParamsSchema, type WatchedCompany, watchCompanyRequestSchema,
 } from '@callback/shared';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../../db/client.js';
+import { findOrCreateCompanies } from '../../db/companies.js';
 import { companies, companyBoards, sources, userWatchCompanies } from '../../db/schema/index.js';
 import { HttpError, notFound } from '../errors.js';
 
@@ -35,12 +37,9 @@ async function watched(db: Db, userId: number, companyId?: number): Promise<Watc
   return rows.map((r) => ({ ...r, boards: boards.get(r.id)! }));
 }
 
-// A new name becomes a company; an existing one (any case) is reused rather than duplicated.
+// A new name becomes a company; an existing one ("acme", "Acme, Inc.") is reused, by the shared nameKey.
 async function companyByName(db: Db, name: string): Promise<number> {
-  const [found] = await db.select({ id: companies.id }).from(companies).where(sql`lower(${companies.name}) = lower(${name})`);
-  if (found) return found.id;
-  const [made] = await db.insert(companies).values({ name }).onConflictDoNothing().returning({ id: companies.id });
-  return made ? made.id : companyByName(db, name);
+  return (await findOrCreateCompanies(db, [name])).get(companyNameKey(name))!;
 }
 
 async function assertBoardSource(db: Db, sourceId: number): Promise<string> {

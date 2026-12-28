@@ -1,13 +1,14 @@
 import type { z } from 'zod';
-import type { BoardResult, SourcePosting } from './types.js';
+import type { SourcePosting } from './types.js';
 
 // Validates each posting on its own so one odd posting doesn't drop the whole board.
-export function parseBoard<S extends z.ZodType>(
+// P is BoardPosting for job boards, which also name the company.
+export function parseBoard<S extends z.ZodType, P extends SourcePosting = SourcePosting>(
   items: unknown[],
   schema: S,
-  toPosting: (item: z.infer<S>, raw: unknown) => SourcePosting | null,
-): BoardResult {
-  const postings: SourcePosting[] = [];
+  toPosting: (item: z.infer<S>, raw: unknown) => P | null,
+): { postings: P[]; invalidCount: number } {
+  const postings: P[] = [];
   let invalidCount = 0;
   for (const raw of items) {
     const parsed = schema.safeParse(raw);

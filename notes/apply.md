@@ -56,11 +56,12 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - The HAR replay test is optional and local: it skips when recordings/ is missing (as in CI) and otherwise checks the committed fixture still has the recording's field names.
 - Draft-answers timeout is 270 s (Joey): Core can make two LLM calls of up to 120 s each; other Core calls keep 30 s.
 - Every drafted question carries `required` as the form marks it (#77); alternative: send it only when true; an explicit false tells Core the form really marks it optional.
+- Dry run guards writes on Greenhouse, Lever and Ashby (Joey): any request that goes to an ATS host, or that an ATS page or frame sends (so uploads to storage hosts count), is aborted unless it's GET/HEAD/OPTIONS or an Ashby GraphQL `query`. That covers Ashby's autosave, resume uploads that start on pick, and Submit. The worker installs it before the job page loads; runApply installs it too (once per context) for any other caller. Other sites, including the local fake ATS, are untouched; alternative: guard every non-local site; Joey scoped it to the three ATSs.
 
 ## Stubs and limitations
+- Dry run only guards Greenhouse, Lever and Ashby pages; a company's own application site can still autosave or upload during a dry run.
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
 - Core's internal routes (GET /internal/applications/:id and /answers, draft-answers, progress, result) and the token check are documented but not built yet (core-api); until then `npm run dev:apply` starts but every job fails at its first Core call. The worker is tested only against MemoryCoreClient and a stub Core server.
 - docker-compose still doesn't run the Apply Service; mode B needs a visible browser on the Mac anyway.
-- Ashby autosaves while you fill: typing into its form sends `ApiSetFormValue` mutations to Ashby before any Submit, so a dry run on a real Ashby page still sends the filled values. The recorder blocks them; the Apply engine doesn't yet.
 - The first Ashby recording blocked `ApiOrganizationFromHostedJobsPageName` (an over-strict filter, since fixed), so that HAR lacks it; the page rendered the form anyway.
 - Lever's location field suggests places as you type; the suggestions never loaded in the offline replay, so only its plain required text input is known.
