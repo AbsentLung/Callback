@@ -2,11 +2,14 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import type { BrowserContext } from 'playwright';
-import type { ApplyMode, Id } from '@callback/shared';
+import type { ApplyMode, ApplyTarget, Id } from '@callback/shared';
+import type { JsonGetter } from '../fetch/sources/http.js';
 import type { BlobStorage } from '../storage/blobStorage.js';
 import type { CoreClient } from './coreClient.js';
 import { type ApplyOutcome, runApply } from './engine.js';
 import { watchAshbyForm } from './ats/ashby.js';
+import { setAtsFields } from './ats/fields.js';
+import { loadGreenhouseFields } from './ats/greenhouse.js';
 import { guardWrites } from './ats/writeGuard.js';
 
 export type WorkerDeps = {
@@ -16,6 +19,8 @@ export type WorkerDeps = {
   launch(mode: ApplyMode): Promise<BrowserContext>;
   dryRun: boolean;
   humanWaitMs: number;
+  // For the ATS's public question API (Greenhouse); spaced like Fetch's requests.
+  http: JsonGetter;
   // Where the temp resume goes; the OS temp folder unless a test needs its own.
   tempRoot?: string;
 };
@@ -54,6 +59,13 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message.slice(0, 2000) : 'Unknown error';
 }
 
+/** Greenhouse's question data, when Core knows the board; without it the page alone is read. */
+async function loadAtsFields(deps: WorkerDeps, target: ApplyTarget, context: BrowserContext): Promise<void> {
+  if (target.source !== 'Greenhouse' || !target.boardToken) return;
+  const fields = await loadGreenhouseFields(deps.http, target.boardToken, target.externalId);
+  if (fields) setAtsFields(context, fields);
+}
+
 /** One apply job: open the application's page in Chromium and run the engine. Never throws. */
 export async function handleApplyJob(deps: WorkerDeps, applicationId: Id, signal: AbortSignal): Promise<ApplyOutcome> {
   let context: BrowserContext | null = null;
@@ -70,6 +82,7 @@ export async function handleApplyJob(deps: WorkerDeps, applicationId: Id, signal
     if (deps.dryRun) await guardWrites(context);
     // Ashby's page loads its form once, while it starts; catch that response.
     watchAshbyForm(context);
+    await loadAtsFields(deps, target, context);
     await page.goto(target.url);
     return await runApply({
       applicationId, mode: target.mode, page, core: deps.core, resumePath: resume.path,

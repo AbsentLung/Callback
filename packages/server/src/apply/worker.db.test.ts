@@ -42,6 +42,7 @@ function setup(over: Partial<MemoryCoreClient['application']> = {}, dryRun = fal
   const contexts: BrowserContext[] = [];
   const deps: WorkerDeps = {
     core, storage, dryRun, humanWaitMs: 20_000, tempRoot,
+    http: { getJson: async () => { throw new Error("tests make no network calls"); } },
     launch: async () => { const c = await h.browser.newContext(); contexts.push(c); return c; },
   };
   return { core, deps, contexts };
@@ -96,6 +97,17 @@ describe('apply worker', () => {
     expect(h.ats.submissions.length).toBe(before);
     expect(core.results).toEqual([{ outcome: 'dryRun' }]);
     expect(guardedAtFirstRequest).toEqual([true]);
+  });
+
+  it("loads Greenhouse's questions for a known board before opening the page, and skips the API otherwise", async () => {
+    const urls: string[] = [];
+    for (const over of [{ boardToken: 'acme' }, { boardToken: null }, { source: 'Lever', boardToken: 'acme' }]) {
+      const { core, deps } = setup(over, true);
+      deps.http = { getJson: async (url) => { urls.push(url); return { questions: [] }; } };
+      expect((await handleApplyJob(deps, 1, new AbortController().signal)).outcome).toBe('dryRun');
+      expect(core.results.at(-1)).toEqual({ outcome: 'dryRun' });
+    }
+    expect(urls).toEqual(['https://boards-api.greenhouse.io/v1/boards/acme/jobs/link?questions=true']);
   });
 
   it('reports failed when the resume is missing, without opening a browser', async () => {
