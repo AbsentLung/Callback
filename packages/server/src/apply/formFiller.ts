@@ -1,16 +1,14 @@
 import type { Locator, Page } from 'playwright';
 import type { FormQuestion } from './formReader.js';
+import { matchOption } from './options.js';
+import { fillChoice, fillCombobox } from './widgetFiller.js';
+
+export { matchOption } from './options.js';
 
 // The reader marks the form area and keys a field by name, or by id when it has none.
 function byName(page: Page, name: string): Locator {
   const n = name.replace(/["\\]/g, '\\$&');
   return page.locator(`[data-callback-form] [name="${n}"]:not([type=hidden]), [data-callback-form] [id="${n}"]:not([name])`);
-}
-
-// Drafts are free text; a select or radio only accepts one of its listed options.
-export function matchOption(options: string[], answer: string): string | null {
-  const a = answer.trim().toLowerCase();
-  return options.find((o) => o.toLowerCase() === a) ?? null;
 }
 
 function checkboxState(answer: string): boolean | null {
@@ -20,6 +18,8 @@ function checkboxState(answer: string): boolean | null {
 }
 
 async function fillOne(page: Page, q: FormQuestion, answer: string, resumePath: string): Promise<boolean> {
+  if (q.kind === 'combobox') return answer.trim() ? fillCombobox(page, q, answer) : false;
+  if (q.kind === 'choice') return fillChoice(page, q, answer);
   const field = byName(page, q.name);
   switch (q.kind) {
     case 'file':
@@ -33,6 +33,12 @@ async function fillOne(page: Page, q: FormQuestion, answer: string, resumePath: 
       return option !== null;
     }
     case 'radio': {
+      const option = matchOption(q.options, answer);
+      if (option) await field.and(page.locator(`[value="${option.replace(/["\\]/g, '\\$&')}"]`)).check();
+      return option !== null;
+    }
+    case 'checkboxes': {
+      // Core drafts one answer per question, so one box gets ticked.
       const option = matchOption(q.options, answer);
       if (option) await field.and(page.locator(`[value="${option.replace(/["\\]/g, '\\$&')}"]`)).check();
       return option !== null;

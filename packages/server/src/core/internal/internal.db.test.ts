@@ -72,6 +72,7 @@ describe('GET /internal/applications/:id', () => {
     expect((await internal('GET', '')).json()).toEqual({
       mode: 'A', url: 'https://example.com/j', resumeKey: 'resumes/1/x.pdf',
       resumeName: 'Joey CV.pdf', autopilot: 'confident', source: source.name, externalId: 'e1', boardToken: null,
+      coverLetterKey: null, coverLetterName: null,
     });
     const res = await t.app.inject({ method: 'GET', url: '/api/v1/internal/applications/999999', headers: bearer });
     expect(res.statusCode).toBe(404);
@@ -135,7 +136,7 @@ describe('POST /internal/applications/:id/result', () => {
 
   it('keeps an attempt running while it waits for review', async () => {
     expect((await internal('POST', '/result', { outcome: 'awaitingApproval' })).statusCode).toBe(204);
-    expect((await attempt()).endedAt).toBeNull();
+    expect(await attempt()).toMatchObject({ endedAt: null, step: 'waitingForYou' });
   });
 
   it('refuses a result for an attempt that already ended, and bad bodies', async () => {
@@ -143,5 +144,21 @@ describe('POST /internal/applications/:id/result', () => {
     await t.db.update(applications).set({ cancelledAt: now, endedAt: now }).where(eq(applications.id, appId));
     expect((await internal('POST', '/result', { outcome: 'failed', error: 'x' })).statusCode).toBe(409);
     expect((await internal('POST', '/result', { outcome: 'done' })).statusCode).toBe(400);
+  });
+});
+
+describe('POST /internal/applications/:id/progress', () => {
+  it('stores the latest step while running, 409 once ended, 404 for no attempt', async () => {
+    const at = '2026-12-27T15:00:00.000Z';
+    expect((await internal('POST', '/progress', { step: 'reading', message: 'Reading the form', at })).statusCode).toBe(204);
+    expect(await attempt()).toMatchObject({ step: 'reading', stepMessage: 'Reading the form', stepAt: new Date(at) });
+    expect((await internal('POST', '/progress', { step: 'nope', message: 'x', at })).statusCode).toBe(400);
+    const res = await t.app.inject({
+      method: 'POST', url: '/api/v1/internal/applications/999999/progress', headers: bearer,
+      payload: { step: 'reading', message: 'x', at },
+    });
+    expect(res.statusCode).toBe(404);
+    await t.db.update(applications).set({ endedAt: new Date(), error: 'x' }).where(eq(applications.id, appId));
+    expect((await internal('POST', '/progress', { step: 'submitting', message: 'x', at })).statusCode).toBe(409);
   });
 });

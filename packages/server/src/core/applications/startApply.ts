@@ -5,6 +5,7 @@ import {
   applicationDrafts, applications, companies, jobLocations, jobs, locations, matches, searchProfiles, users,
 } from '../../db/schema/index.js';
 import type { JobQueue } from '../../queue/jobQueue.js';
+import type { AttemptEvents } from './attemptEvents.js';
 import { HttpError, notFound } from '../errors.js';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -89,7 +90,7 @@ async function createAttempt(db: Db, userId: number, matchId: number, mode: Appl
 }
 
 // Sends the apply job; if that fails the attempt is ended, or it would look running and block the company.
-export async function queueAttempt(db: Db, queue: JobQueue, id: number): Promise<void> {
+export async function queueAttempt(db: Db, queue: JobQueue, events: AttemptEvents, id: number): Promise<void> {
   try {
     await queue.send('apply', { applicationId: id });
   } catch (err) {
@@ -97,20 +98,22 @@ export async function queueAttempt(db: Db, queue: JobQueue, id: number): Promise
       .update(applications)
       .set({ endedAt: new Date(), error: 'Could not queue the application' })
       .where(eq(applications.id, id));
+    events.ended(id);
     throw err;
   }
 }
 
 export async function startApply(
-  db: Db, queue: JobQueue, userId: number, matchId: number, mode: ApplyMode | undefined,
+  db: Db, queue: JobQueue, events: AttemptEvents, userId: number, matchId: number, mode: ApplyMode | undefined,
 ): Promise<number> {
   const id = await createAttempt(db, userId, matchId, mode);
-  await queueAttempt(db, queue, id);
+  await queueAttempt(db, queue, events, id);
   return id;
 }
 
 // A new attempt with the old one's snapshot and drafts; the old row stays as history. Retry keeps the mode.
 export async function copyAttempt(tx: Tx, userId: number, oldId: number, mode?: ApplyMode): Promise<number> {
+  // Re-entrant: approve already holds it when it calls this.
   await tx.execute(sql`SELECT pg_advisory_xact_lock(${userId})`);
   const [old] = await tx
     .select({ attempt: applications })
@@ -130,7 +133,7 @@ export async function copyAttempt(tx: Tx, userId: number, oldId: number, mode?: 
 
   const [row] = await tx.insert(applications).values({
     matchId: prev.matchId, mode: mode ?? prev.mode, resumeKey: prev.resumeKey, resumeName: prev.resumeName,
-    coverLetterKey: prev.coverLetterKey, title: prev.title, companyName: prev.companyName, url: prev.url,
+    coverLetterKey: prev.coverLetterKey, coverLetterName: prev.coverLetterName, title: prev.title, companyName: prev.companyName, url: prev.url,
     workSetup: prev.workSetup, salaryMin: prev.salaryMin, salaryMax: prev.salaryMax, location: prev.location,
     summary: prev.summary,
   }).returning({ id: applications.id });
@@ -146,8 +149,10 @@ export async function copyAttempt(tx: Tx, userId: number, oldId: number, mode?: 
   return row!.id;
 }
 
-export async function retryApply(db: Db, queue: JobQueue, userId: number, oldId: number): Promise<number> {
+export async function retryApply(
+  db: Db, queue: JobQueue, events: AttemptEvents, userId: number, oldId: number,
+): Promise<number> {
   const id = await db.transaction((tx) => copyAttempt(tx, userId, oldId));
-  await queueAttempt(db, queue, id);
+  await queueAttempt(db, queue, events, id);
   return id;
 }

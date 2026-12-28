@@ -20,6 +20,7 @@ export const users = pgTable('users', {
   resumeKey: text(),
   // The filename the user uploaded, for display and downloads.
   resumeName: text(),
+  resumeUploadedAt: timestamp({ withTimezone: true }),
   plan: planEnum().notNull().default('free'),
   companyCapMax: integer().notNull().default(3),
   companyCapDays: integer().notNull().default(90),

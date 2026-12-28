@@ -2,7 +2,7 @@ import { Diagram, textSize } from './lib.mjs';
 const d = new Diagram('2-data-model');
 const W = 320, GX = 380, GY = 70;
 const T = {
-  users: ['id (PK)', 'email', 'fullName', 'phone', 'homeLocationId (FK)', 'postalCode', 'linkedinUrl', 'githubUrl', 'resumeKey', 'resumeName', 'plan (enum)', 'companyCapMax (int, 3)', 'companyCapDays (int, 90)', 'defaultMode (enum A | B | C, A)', 'autopilot (enum)', 'skipCoverLetter (bool, true)'],
+  users: ['id (PK)', 'email', 'fullName', 'phone', 'homeLocationId (FK)', 'postalCode', 'linkedinUrl', 'githubUrl', 'resumeKey', 'resumeName', 'resumeUploadedAt (nullable)', 'plan (enum)', 'companyCapMax (int, 3)', 'companyCapDays (int, 90)', 'defaultMode (enum A | B | C, A)', 'autopilot (enum)', 'skipCoverLetter (bool, true)'],
   user_questions: ['userId (FK, PK)', 'workAuthorized (bool)', 'needsSponsorship (bool)', 'desiredSalary (int)', 'startDate (date)', 'noticeDays (int)', 'willingToRelocate (bool)', 'canCommute (bool)', 'gender (enum)', 'race (enum)', 'veteran (enum)', 'disability (enum)', 'FileVault in v1; field encryption v3'],
   user_skills: ['userId (FK, PK)', 'skillId (FK, PK)', 'years (int)'],
   skills: ['id (PK)', 'name'],
@@ -28,7 +28,7 @@ const T = {
   companies: ['id (PK)', 'name', 'nameKey  (unique, companyNameKey)', 'companySizeId (FK)', 'summary  (v5)'],
   company_boards: ['companyId (FK)', 'sourceId (FK, PK)', 'boardToken (PK)'],
   user_watch_companies: ['userId (FK, PK)', 'companyId (FK, PK)'],
-  applications: ['id (PK)', 'matchId (FK)', 'mode (enum A | B | C)', 'handoff (enum, nullable)', 'resumeKey', 'resumeName', 'coverLetterKey (nullable)', 'appliedAt (null = unfinished)', 'endedAt (null = running)', 'cancelledAt (nullable)', 'error (nullable)', 'dismissedAt (nullable)', 'title', 'companyName', 'url', 'workSetup (enum)', 'salaryMin (int)', 'salaryMax (int)', 'location', 'summary'],
+  applications: ['id (PK)', 'matchId (FK)', 'mode (enum A | B | C)', 'handoff (enum, nullable)', 'resumeKey', 'resumeName', 'coverLetterKey (nullable)', 'coverLetterName (nullable)', 'appliedAt (null = unfinished)', 'endedAt (null = running)', 'cancelledAt (nullable)', 'error (nullable)', 'dismissedAt (nullable)', 'step (enum, nullable)', 'stepMessage (nullable)', 'stepAt (nullable)', 'title', 'companyName', 'url', 'workSetup (enum)', 'salaryMin (int)', 'salaryMax (int)', 'location', 'summary'],
   application_answers: ['id (PK)', 'applicationId (FK)', 'question', 'answer'],
   application_drafts: ['id (PK)', 'applicationId (FK)', 'question', 'answer (null = needs you)', 'source (enum, nullable)', 'confidence (enum, nullable)', 'saveToBank (bool, false)', 'required (bool, false)'],
   user_answers: ['id (PK)', 'userId (FK)', 'question', 'answer', 'approved (bool)', 'firstUsedAt'],

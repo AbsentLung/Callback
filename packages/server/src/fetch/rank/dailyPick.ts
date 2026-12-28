@@ -5,6 +5,7 @@ import { jobs, matches, searchProfiles } from '../../db/schema/index.js';
 import type { LlmProvider } from '../../llm/llm.js';
 import type { Log } from '../run/log.js';
 import { writeFitNotes } from './fitNotes.js';
+import { visibleTo } from './visibility.js';
 
 export type DailyPickResult = { users: number; picked: number; fitNotes: number; fitNoteFailures: number };
 
@@ -40,8 +41,7 @@ async function candidates(db: Db): Promise<Candidate[]> {
     .where(and(
       eq(matches.state, 'new'),
       isNull(matches.pickedAt),
-      isNull(jobs.closedAt),
-      isNull(jobs.duplicateOf),
+      visibleTo(searchProfiles.userId),
       notExists(touchedElsewhere),
     ));
 }

@@ -5,10 +5,11 @@ import type { Db } from '../../db/client.js';
 import { applications, matches, searchProfiles } from '../../db/schema/index.js';
 import type { JobQueue } from '../../queue/jobQueue.js';
 import { HttpError, notFound } from '../errors.js';
+import type { AttemptEvents } from './attemptEvents.js';
 import { loadListItem } from './readRoutes.js';
 import { startApply } from './startApply.js';
 
-type Deps = { db: Db; queue: JobQueue };
+type Deps = { db: Db; queue: JobQueue; events: AttemptEvents };
 
 // Applications belong to the user through match → search profile.
 export async function ownApplication(db: Db, userId: number, id: number) {
@@ -22,11 +23,11 @@ export async function ownApplication(db: Db, userId: number, id: number) {
   return row;
 }
 
-export async function applyRoutes(api: FastifyInstance, { db, queue }: Deps): Promise<void> {
+export async function applyRoutes(api: FastifyInstance, { db, queue, events }: Deps): Promise<void> {
   api.post('/matches/:id/apply', async (req, reply): Promise<ApplicationListItem> => {
     const { id: matchId } = idParamsSchema.parse(req.params);
     const { mode } = applyRequestSchema.parse(req.body ?? {});
-    const id = await startApply(db, queue, req.userId, matchId, mode);
+    const id = await startApply(db, queue, events, req.userId, matchId, mode);
     reply.status(201);
     return loadListItem(db, req.userId, id);
   });
@@ -43,6 +44,7 @@ export async function applyRoutes(api: FastifyInstance, { db, queue }: Deps): Pr
       .where(and(eq(applications.id, id), isNull(applications.endedAt)))
       .returning({ id: applications.id });
     if (updated.length === 0) throw new HttpError(409, 'This application has already finished');
+    events.ended(id, now);
     await queue.cancel('apply', { applicationId: id });
     return reply.status(204).send();
   });

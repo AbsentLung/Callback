@@ -54,7 +54,7 @@ export async function resumeRoutes(api: FastifyInstance, deps: Deps): Promise<vo
     await storage.put(key, bytes);
     await db
       .update(users)
-      .set({ resumeKey: key, resumeName: filename })
+      .set({ resumeKey: key, resumeName: filename, resumeUploadedAt: new Date() })
       .where(eq(users.id, req.userId));
     if (oldKey) await deleteIfUnused(db, storage, oldKey);
     return loadMe(db, req.userId);

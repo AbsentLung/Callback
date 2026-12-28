@@ -52,12 +52,43 @@ describe('readScreen', () => {
     const page = await openStep('standard', 0);
     const before = await readScreen(page);
     // Skip browser validation to see the server's own error page.
-    await page.locator('form').evaluate((f: HTMLFormElement) => { f.noValidate = true; });
+    await page.locator('[data-callback-form]').evaluate((f: HTMLFormElement) => { f.noValidate = true; });
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('alert').waitFor();
     const after = await readScreen(page);
     expect(after.errors).toContain('First name is required');
     expect(after.fingerprint).toBe(before.fingerprint);
+    await page.close();
+  });
+
+  it('picks the application over the page\'s search and newsletter forms, with or without a <form> tag', async () => {
+    for (const variant of ['standard', 'noForm'] as const) {
+      const page = await openStep(variant, 0);
+      const screen = await readScreen(page);
+      expect(screen.questions.map((q) => q.name), variant).toEqual(['firstName', 'lastName', 'email', 'phone', 'resume']);
+      expect(screen.isFinal, variant).toBe(false);
+      expect(await page.locator('[data-callback-form]').count(), variant).toBe(1);
+      expect(await page.locator('[data-callback-form] #nl-email').count(), variant).toBe(0);
+      await page.close();
+    }
+  });
+
+  it('clears an earlier screen\'s marks before marking the new form area', async () => {
+    const page = await h.browser.newPage();
+    // A single-page app: the first form stays in the DOM, shrunk, after the next screen appears.
+    await page.setContent(`<form id="one"><label for="a">A</label><input id="a" name="a"><label for="b">B</label>
+      <input id="b" name="b" role="combobox"><button>Next</button></form>`);
+    await readScreen(page);
+    expect(await page.locator('#one[data-callback-form]').count()).toBe(1);
+    await page.evaluate(() => {
+      document.getElementById('b')?.remove();
+      document.body.insertAdjacentHTML('beforeend', `<form id="two"><label for="c">C</label><input id="c" name="c">
+        <label for="d">D</label><input id="d" name="d"><button>Submit</button></form>`);
+    });
+    const screen = await readScreen(page);
+    expect(screen.questions.map((q) => q.name)).toEqual(['c', 'd']);
+    expect(await page.locator('[data-callback-form]').evaluateAll((els) => els.map((e) => e.id))).toEqual(['two']);
+    expect(await page.locator('[data-callback-q]').count()).toBe(0);
     await page.close();
   });
 });

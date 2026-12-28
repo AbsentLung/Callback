@@ -14,7 +14,7 @@ beforeAll(async () => {
   });
   const base = '/api/v1/internal/applications/:id';
   core.get(base, async () => ({ mode: 'B', url: 'https://jobs.acme.com/1', resumeKey: 'resumes/1.pdf', resumeName: 'My CV.pdf', autopilot: 'confident',
-    source: 'Greenhouse', externalId: '1', boardToken: 'acme' }));
+    source: 'Greenhouse', externalId: '1', boardToken: 'acme', coverLetterKey: null, coverLetterName: null }));
   core.get(`${base}/answers`, async () => ({ appliedAt: null, answers: [{ question: 'Why us?', answer: 'Mine.' }] }));
   core.post(`${base}/draft-answers`, async (req) => {
     received.push({ path: 'draft-answers', body: req.body });
@@ -34,7 +34,7 @@ describe('HttpCoreClient', () => {
 
   it('reads the application and its approved answers', async () => {
     expect(await client().getApplication(7)).toEqual({ mode: 'B', url: 'https://jobs.acme.com/1', resumeKey: 'resumes/1.pdf', resumeName: 'My CV.pdf', autopilot: 'confident',
-    source: 'Greenhouse', externalId: '1', boardToken: 'acme' });
+    source: 'Greenhouse', externalId: '1', boardToken: 'acme', coverLetterKey: null, coverLetterName: null });
     expect((await client().approvedAnswers(7)).answers).toEqual([{ question: 'Why us?', answer: 'Mine.' }]);
   });
 
