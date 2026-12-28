@@ -31,30 +31,33 @@ async function assertAllExist(db: Db, table: PgTable, idColumn: PgColumn, ids: n
   if (found !== ids.length) throw new HttpError(400, `Unknown ${what}`);
 }
 
-export async function replaceJobTitles(db: Db, profileId: number, titles: string[]) {
-  await db.transaction(async (tx) => {
-    await tx.delete(spJobTitles).where(eq(spJobTitles.searchProfileId, profileId));
-    const rows = uniqueText(titles).map((title) => ({ searchProfileId: profileId, title }));
-    if (rows.length) await tx.insert(spJobTitles).values(rows);
-  });
+type Executor = Db | Tx;
+
+export async function writeJobTitles(tx: Executor, profileId: number, titles: string[]) {
+  await tx.delete(spJobTitles).where(eq(spJobTitles.searchProfileId, profileId));
+  const rows = uniqueText(titles).map((title) => ({ searchProfileId: profileId, title }));
+  if (rows.length) await tx.insert(spJobTitles).values(rows);
 }
 
-export async function replaceLocations(db: Db, profileId: number, locationIds: number[]) {
+export async function checkLocations(db: Db, locationIds: number[]): Promise<number[]> {
   const ids = uniqueIds(locationIds);
   await assertAllExist(db, locations, locations.id, ids, 'location');
-  await db.transaction(async (tx) => {
-    await tx.delete(spLocations).where(eq(spLocations.searchProfileId, profileId));
-    if (ids.length) {
-      await tx.insert(spLocations).values(ids.map((locationId) => ({ searchProfileId: profileId, locationId })));
-    }
-  });
+  return ids;
 }
 
-async function insertIds<T extends PgTable>(tx: Tx, table: T, rows: T['$inferInsert'][]) {
+export async function writeLocations(tx: Executor, profileId: number, ids: number[]) {
+  await tx.delete(spLocations).where(eq(spLocations.searchProfileId, profileId));
+  if (ids.length) {
+    await tx.insert(spLocations).values(ids.map((locationId) => ({ searchProfileId: profileId, locationId })));
+  }
+}
+
+async function insertIds<T extends PgTable>(tx: Executor, table: T, rows: T['$inferInsert'][]) {
   if (rows.length) await tx.insert(table).values(rows);
 }
 
-export async function replaceExclusions(db: Db, profileId: number, input: Exclusions) {
+// Deduped and checked up front, so a bad id is a clear 400 before anything is written.
+export async function checkExclusions(db: Db, input: Exclusions): Promise<Exclusions> {
   const ex = {
     keywords: uniqueText(input.keywords),
     companyIds: uniqueIds(input.companyIds),
@@ -68,20 +71,18 @@ export async function replaceExclusions(db: Db, profileId: number, input: Exclus
   await assertAllExist(db, markets, markets.id, ex.marketIds, 'market');
   await assertAllExist(db, companySizes, companySizes.id, ex.companySizeIds, 'company size');
   await assertAllExist(db, sources, sources.id, ex.sourceIds, 'source');
+  return ex;
+}
 
-  const searchProfileId = profileId;
-  await db.transaction(async (tx) => {
-    const tables = [
-      spExcKeywords, spExcCompanies, spExcSkills, spExcMarkets, spExcCompanySizes, spExcSources,
-    ];
-    for (const table of tables) await tx.delete(table).where(eq(table.searchProfileId, profileId));
-    await insertIds(tx, spExcKeywords, ex.keywords.map((keyword) => ({ searchProfileId, keyword })));
-    await insertIds(tx, spExcCompanies, ex.companyIds.map((companyId) => ({ searchProfileId, companyId })));
-    await insertIds(tx, spExcSkills, ex.skillIds.map((skillId) => ({ searchProfileId, skillId })));
-    await insertIds(tx, spExcMarkets, ex.marketIds.map((marketId) => ({ searchProfileId, marketId })));
-    await insertIds(
-      tx, spExcCompanySizes, ex.companySizeIds.map((companySizeId) => ({ searchProfileId, companySizeId })),
-    );
-    await insertIds(tx, spExcSources, ex.sourceIds.map((sourceId) => ({ searchProfileId, sourceId })));
-  });
+export async function writeExclusions(tx: Executor, searchProfileId: number, ex: Exclusions) {
+  const tables = [spExcKeywords, spExcCompanies, spExcSkills, spExcMarkets, spExcCompanySizes, spExcSources];
+  for (const table of tables) await tx.delete(table).where(eq(table.searchProfileId, searchProfileId));
+  await insertIds(tx, spExcKeywords, ex.keywords.map((keyword) => ({ searchProfileId, keyword })));
+  await insertIds(tx, spExcCompanies, ex.companyIds.map((companyId) => ({ searchProfileId, companyId })));
+  await insertIds(tx, spExcSkills, ex.skillIds.map((skillId) => ({ searchProfileId, skillId })));
+  await insertIds(tx, spExcMarkets, ex.marketIds.map((marketId) => ({ searchProfileId, marketId })));
+  await insertIds(
+    tx, spExcCompanySizes, ex.companySizeIds.map((companySizeId) => ({ searchProfileId, companySizeId })),
+  );
+  await insertIds(tx, spExcSources, ex.sourceIds.map((sourceId) => ({ searchProfileId, sourceId })));
 }

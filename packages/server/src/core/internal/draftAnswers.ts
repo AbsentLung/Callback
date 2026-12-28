@@ -8,7 +8,9 @@ import {
 import type { LlmProvider } from '../../llm/llm.js';
 import { normalizeQuestion } from '../answers/normalize.js';
 import { answerFromContact, type Contact, contactKind, loadContact } from './contactFacts.js';
-import { answerFromFacts, factKind } from './personalFacts.js';
+import { slopProblems } from './slop.js';
+import { nearHome } from './commute.js';
+import { answerFromFacts, commutePlace, factKind } from './personalFacts.js';
 
 export type Question = { question: string; options?: string[]; required?: boolean };
 type Draft = DraftAnswersResponse['answers'][number];
@@ -58,6 +60,7 @@ async function profileFacts(db: Db, userId: number): Promise<string> {
 
 const system = `You draft answers to job application questions for one applicant, in their own voice.
 Write plainly and specifically, like a person typing: no buzzwords, no filler, no "I am excited to".
+Keep it as short as a person would type in that box; vary sentence length; no em dashes.
 Use only facts from the applicant's profile and example answers. Never invent employers, numbers or dates.
 If the facts don't answer a question, set its answer to null.
 Never guess a personal fact (name, email, phone, links, address or location, salary, work authorization,
@@ -84,22 +87,51 @@ async function promptFor(db: Db, userId: number, questions: Question[]): Promise
   return `${await profileFacts(db, userId)}\n\nQuestions:\n${blocks.join('\n\n')}`;
 }
 
-// One call for all new questions: Apply allows 180 s for the whole request.
+type Reply = z.infer<typeof replySchema>['answers'];
+
+// Null when the model is down or its reply is unreadable.
+async function ask(llm: LlmProvider, prompt: string): Promise<Reply | null> {
+  try {
+    const reply = await llm.generate({ system, prompt, json: true, temperature: 0.3 });
+    return replySchema.parse(JSON.parse(reply)).answers;
+  } catch {
+    return null;
+  }
+}
+
+function proposalFrom(reply: Reply | null, i: number, q: Question): Proposal {
+  const hit = reply?.find((p) => p.index === i);
+  const answer = hit?.answer ? fitOptions(hit.answer, q.options) : null;
+  return answer && hit ? { answer, source: 'llm', confidence: hit.confidence } : needsYou;
+}
+
+// An option is the form's own wording, so only free text is checked.
+const sloppy = (p: Proposal, q: Question) => !q.options?.length && p.answer !== null && slopProblems(p.answer).length > 0;
+
+function rewritePrompt(base: string, questions: Question[], drafts: Proposal[], redo: number[]): string {
+  const items = redo.map((i) =>
+    `${i}. ${questions[i]!.question}\n  Your answer: ${drafts[i]!.answer}\n  Problems: ${slopProblems(drafts[i]!.answer!).join('; ')}`);
+  return `${base}\n\nRewrite only these answers, fixing the problems listed. Same JSON shape, same indexes:\n${items.join('\n\n')}`;
+}
+
+// One call for all new questions, plus at most one rewrite call (Q31); Apply allows 180 s for the request.
 async function draftWithLlm(db: Db, llm: LlmProvider, userId: number, questions: Question[]): Promise<Proposal[]> {
   if (questions.length === 0) return [];
-  let parsed: z.infer<typeof replySchema>['answers'] = [];
-  try {
-    const reply = await llm.generate({ system, prompt: await promptFor(db, userId, questions), json: true, temperature: 0.3 });
-    parsed = replySchema.parse(JSON.parse(reply)).answers;
-  } catch {
-    // Model down or reply unreadable: every question becomes Needs you rather than failing Apply.
-    return questions.map(() => needsYou);
+  const prompt = await promptFor(db, userId, questions);
+  const first = await ask(llm, prompt);
+  // Model down or reply unreadable: every question becomes Needs you rather than failing Apply.
+  if (!first) return questions.map(() => needsYou);
+  const drafts = questions.map((q, i) => proposalFrom(first, i, q));
+  const redo = drafts.flatMap((d, i) => (sloppy(d, questions[i]!) ? [i] : []));
+  if (redo.length === 0) return drafts;
+
+  const second = await ask(llm, rewritePrompt(prompt, questions, drafts, redo));
+  for (const i of redo) {
+    const again = proposalFrom(second, i, questions[i]!);
+    // Still sloppy after one rewrite: the user writes it.
+    drafts[i] = sloppy(again, questions[i]!) ? needsYou : again;
   }
-  return questions.map((q, i) => {
-    const hit = parsed.find((p) => p.index === i);
-    const answer = hit?.answer ? fitOptions(hit.answer, q.options) : null;
-    return answer && hit ? { answer, source: 'llm', confidence: hit.confidence } : needsYou;
-  });
+  return drafts;
 }
 
 async function loadFacts(db: Db, userId: number): Promise<UserQuestions | null> {
@@ -140,11 +172,17 @@ export async function draftAnswers(
     const key = normalizeQuestion(q.question);
     if (!known.has(key) && !fresh.has(key)) fresh.set(key, q);
   }
+  // canCommute only covers places near home; a commute question naming somewhere else isn't a saved fact.
+  const farCommutes = new Set<string>();
+  for (const [key, q] of fresh) {
+    const place = factKind(q.question) === 'commute' ? commutePlace(q.question) : null;
+    if (place && !(await nearHome(db, userId, place))) farCommutes.add(key);
+  }
   const proposals = new Map<string, Proposal>();
   const fromSavedAnswer = new Set<string>();
   const forLlm: [string, Question][] = [];
   for (const [key, q] of fresh) {
-    const fact = fromFacts(personal, q);
+    const fact = farCommutes.has(key) ? null : fromFacts(personal, q);
     const banked = fact ? null : fromBank(bank.get(key), q);
     if (banked) fromSavedAnswer.add(key);
     const answered = fact ?? banked ?? (isPersonal(q) ? needsYou : null);

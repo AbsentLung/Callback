@@ -1,8 +1,11 @@
-import type { Exclusions, SearchProfile, SearchProfileDetail } from '@callback/shared';
-import { and, asc, eq } from 'drizzle-orm';
+import type {
+  Exclusions, NamedExclusions, SearchProfile, SearchProfileListItem, SearchProfileView,
+} from '@callback/shared';
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Db } from '../../db/client.js';
 import {
-  locations, searchProfiles, spExcCompanies, spExcCompanySizes, spExcKeywords, spExcMarkets,
+  companies, companySizes, locations, markets, searchProfiles, skills, sources, spExcCompanies, spExcCompanySizes, spExcKeywords, spExcMarkets,
   spExcSkills, spExcSources, spJobTitles, spLocations,
 } from '../../db/schema/index.js';
 import { notFound } from '../errors.js';
@@ -11,13 +14,13 @@ import { ancestorPaths } from '../jobs/picklistRoutes.js';
 const toProfile = ({ userId: _userId, ...rest }: typeof searchProfiles.$inferSelect): SearchProfile =>
   rest;
 
-export async function listProfiles(db: Db, userId: number): Promise<SearchProfile[]> {
+export async function listProfiles(db: Db, userId: number): Promise<SearchProfileListItem[]> {
   const rows = await db
     .select()
     .from(searchProfiles)
     .where(eq(searchProfiles.userId, userId))
     .orderBy(asc(searchProfiles.id));
-  return rows.map(toProfile);
+  return Promise.all(rows.map(async (r) => ({ ...toProfile(r), locations: await loadLocations(db, r.id) })));
 }
 
 // Another user's profile is a 404, never a 403, so ids don't leak.
@@ -62,12 +65,31 @@ async function loadExclusions(db: Db, profileId: number): Promise<Exclusions> {
   };
 }
 
-export async function loadDetail(db: Db, profile: SearchProfile): Promise<SearchProfileDetail> {
+type Named = { id: number; name: string };
+
+async function namesOf(db: Db, table: PgTable, id: PgColumn, name: PgColumn, ids: number[]): Promise<Named[]> {
+  if (ids.length === 0) return [];
+  return db.select({ id, name }).from(table).where(inArray(id, ids)).orderBy(asc(name)) as Promise<Named[]>;
+}
+
+// Ids become { id, name } for display; company sizes use their label.
+export async function nameExclusions(db: Db, ex: Exclusions): Promise<NamedExclusions> {
+  const [c, sk, m, sz, so] = await Promise.all([
+    namesOf(db, companies, companies.id, companies.name, ex.companyIds),
+    namesOf(db, skills, skills.id, skills.name, ex.skillIds),
+    namesOf(db, markets, markets.id, markets.name, ex.marketIds),
+    namesOf(db, companySizes, companySizes.id, companySizes.label, ex.companySizeIds),
+    namesOf(db, sources, sources.id, sources.name, ex.sourceIds),
+  ]);
+  return { keywords: ex.keywords, companies: c, skills: sk, markets: m, companySizes: sz, sources: so };
+}
+
+export async function loadDetail(db: Db, profile: SearchProfile): Promise<SearchProfileView> {
   const [titles, profileLocations, exclusions] = await Promise.all([
     db.select().from(spJobTitles).where(eq(spJobTitles.searchProfileId, profile.id))
       .orderBy(asc(spJobTitles.id)),
     loadLocations(db, profile.id),
-    loadExclusions(db, profile.id),
+    loadExclusions(db, profile.id).then((ex) => nameExclusions(db, ex)),
   ]);
   return { ...profile, jobTitles: titles.map((t) => t.title), locations: profileLocations, exclusions };
 }
