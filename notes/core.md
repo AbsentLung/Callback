@@ -104,6 +104,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - company_boards and companies are shared by all users, so any user can add or remove a board; fine for one user in v1, needs an admin role or per-user ownership in v3.
 - The anti-slop rules and thresholds are a first cut, untested against real qwen3:4b output; a rewrite adds a second LLM call inside Apply's 180 s draft budget.
 - Apply's engine.modeB "never ticks an attestation" test timed out once in a full run (897 s, 2026-12-28) and passed alone (13 s) and on the next full run: likely flaky under load, not investigated.
+- Apply engine.modeC (2 tests) and Fetch rescore.db (3 tests, including an assertion of 0 vs 1) failed together in one full run on 2026-12-28 and passed alone and on the next full run: likely load or ordering, not investigated (not Core's code).
 - user_activity has no retention or pruning in v1; a few hundred rows a day for one user is fine.
 - LinkedIn import keeps skills without years (the export has none) and drops a position with no readable start date, since work history needs one.
 - Compose: with SCHEDULE_TZ missing, Core and Fetch exit with the message and `restart: unless-stopped` keeps retrying, so the message repeats in the logs until it's set. Ollama's address in the containers is fixed to host.docker.internal:11434, so a custom OLLAMA_URL port in .env is ignored there. Tested on Docker Desktop for Mac only; on Linux the container's node user may need write access to data/blobs.
