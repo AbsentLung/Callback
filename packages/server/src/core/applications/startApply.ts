@@ -139,7 +139,7 @@ async function createRetry(db: Db, userId: number, oldId: number): Promise<numbe
     if (drafts.length) {
       await tx.insert(applicationDrafts).values(drafts.map((d) => ({
         applicationId: row!.id, question: d.question, answer: d.answer, source: d.source,
-        confidence: d.confidence, saveToBank: d.saveToBank,
+        confidence: d.confidence, saveToBank: d.saveToBank, required: d.required,
       })));
     }
     // Only the new attempt stays in Needs you.
