@@ -12,7 +12,7 @@ import {
 import type { JobQueue } from '../../queue/jobQueue.js';
 import { normalizeQuestion } from '../answers/normalize.js';
 import { HttpError, notFound } from '../errors.js';
-import type { AttemptEvents } from './attemptEvents.js';
+import { type AttemptEvents, endedBecause } from './attemptEvents.js';
 import { loadListItem } from './readRoutes.js';
 import { copyAttempt, queueAttempt, retryApply } from './startApply.js';
 
@@ -148,7 +148,7 @@ export async function reviewRoutes(api: FastifyInstance, { db, queue, events }: 
       .where(and(eq(applications.id, id), isNull(applications.endedAt)))
       .returning({ id: applications.id });
     if (cancelled.length) {
-      events.ended(id, now);
+      await events.ended(id, endedBecause.dismissed, now);
       await queue.cancel('apply', { applicationId: id });
     }
     await db.update(applications).set({ dismissedAt: attempt.dismissedAt ?? now }).where(eq(applications.id, id));

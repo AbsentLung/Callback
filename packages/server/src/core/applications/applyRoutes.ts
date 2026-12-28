@@ -5,7 +5,7 @@ import type { Db } from '../../db/client.js';
 import { applications, matches, searchProfiles } from '../../db/schema/index.js';
 import type { JobQueue } from '../../queue/jobQueue.js';
 import { HttpError, notFound } from '../errors.js';
-import type { AttemptEvents } from './attemptEvents.js';
+import { type AttemptEvents, endedBecause } from './attemptEvents.js';
 import { loadListItem } from './readRoutes.js';
 import { startApply } from './startApply.js';
 
@@ -44,7 +44,7 @@ export async function applyRoutes(api: FastifyInstance, { db, queue, events }: D
       .where(and(eq(applications.id, id), isNull(applications.endedAt)))
       .returning({ id: applications.id });
     if (updated.length === 0) throw new HttpError(409, 'This application has already finished');
-    events.ended(id, now);
+    await events.ended(id, endedBecause.cancelled, now);
     await queue.cancel('apply', { applicationId: id });
     return reply.status(204).send();
   });

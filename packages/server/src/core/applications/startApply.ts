@@ -5,7 +5,7 @@ import {
   applicationDrafts, applications, companies, jobLocations, jobs, locations, matches, searchProfiles, users,
 } from '../../db/schema/index.js';
 import type { JobQueue } from '../../queue/jobQueue.js';
-import type { AttemptEvents } from './attemptEvents.js';
+import { type AttemptEvents, endedBecause } from './attemptEvents.js';
 import { HttpError, notFound } from '../errors.js';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -98,7 +98,7 @@ export async function queueAttempt(db: Db, queue: JobQueue, events: AttemptEvent
       .update(applications)
       .set({ endedAt: new Date(), error: 'Could not queue the application' })
       .where(eq(applications.id, id));
-    events.ended(id);
+    await events.ended(id, endedBecause.notQueued);
     throw err;
   }
 }
