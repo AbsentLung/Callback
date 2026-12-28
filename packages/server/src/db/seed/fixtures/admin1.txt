@@ -4,3 +4,6 @@ FR.11	Île-de-France	Ile-de-France	3012874
 GB.ENG	England	England	6269131
 US.NY	New York	New York	5128638
 US.CA	California	California	5332921
+PH.13	Caraga	Caraga	7521299
+US.ME	Maine	Maine	4971068
+US.OR	Oregon	Oregon	5744337

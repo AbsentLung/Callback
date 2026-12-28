@@ -1,9 +1,9 @@
 import { eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import {
-  companies, jobLocations, jobs, locationAncestors, searchProfiles, skills, spExcCompanies,
+  companies, jobLocations, jobs, locationAncestors, locations, searchProfiles, skills, spExcCompanies,
   spExcCompanySizes, spExcKeywords, spExcSkills, spExcSources, spJobTitles, spLocations, userSkills,
-  userWorkHistory,
+  users, userWorkHistory,
 } from '../../db/schema/index.js';
 import { detectLevel, titleKey } from '../normalize/title.js';
 import { yearsOfExperience } from './experience.js';
@@ -23,6 +23,14 @@ async function loadAncestors(db: Db, locationIds: number[]): Promise<(id: number
   for (const r of rows) byDescendant.set(r.descendantId, (byDescendant.get(r.descendantId) ?? new Set()).add(r.ancestorId));
   // The closure table holds each place at depth 0, but keep "itself" even if a row is missing.
   return (id) => new Set([id, ...(byDescendant.get(id) ?? [])]);
+}
+
+async function loadKinds(db: Db, locationIds: number[]): Promise<ProfileContext['kindOf']> {
+  const rows = locationIds.length
+    ? await db.select({ id: locations.id, kind: locations.kind }).from(locations).where(inArray(locations.id, locationIds))
+    : [];
+  const kinds = new Map(rows.map((r) => [r.id, r.kind]));
+  return (id) => kinds.get(id);
 }
 
 // Jobs from any job board or a watched company's career page, one per opening (see visibleTo).
@@ -62,7 +70,12 @@ export async function loadScoringInput(db: Db, searchProfileId: number, now: Dat
     db.select({ name: skills.name }).from(skills),
   ]);
   const candidates = await candidateJobs(db, profile.userId);
-  const locationIds = [...new Set([...places.map((p) => p.locationId), ...candidates.flatMap((j) => j.locations.map((l) => l.locationId))])];
+  const [user] = await db.select({ homeLocationId: users.homeLocationId }).from(users).where(eq(users.id, profile.userId));
+  const homeLocationId = user?.homeLocationId ?? null;
+  const locationIds = [...new Set([
+    ...places.map((p) => p.locationId), ...candidates.flatMap((j) => j.locations.map((l) => l.locationId)),
+    ...(homeLocationId === null ? [] : [homeLocationId]),
+  ])];
   const levels = new Set(titles.map((t) => detectLevel(t.title)).filter((l) => l !== 'unknown'));
 
   const ctx: ProfileContext = {
@@ -74,6 +87,7 @@ export async function loadScoringInput(db: Db, searchProfileId: number, now: Dat
     titleKeys: titles.map((t) => titleKey(t.title)).filter(Boolean),
     levels,
     locationIds: ids(places, (p) => p.locationId),
+    homeLocationId,
     excludedCompanyIds: ids(exCompanies, (r) => r.companyId),
     excludedSourceIds: ids(exSources, (r) => r.sourceId),
     excludedCompanySizeIds: ids(exSizes, (r) => r.companySizeId),
@@ -82,6 +96,7 @@ export async function loadScoringInput(db: Db, searchProfileId: number, now: Dat
     userSkills: new Set(mySkills.map((s) => s.name.toLowerCase())),
     userYears: yearsOfExperience(history, now),
     ancestorsOf: await loadAncestors(db, locationIds),
+    kindOf: await loadKinds(db, locationIds),
     skillsIn: createSkillMatcher(allSkills.map((s) => s.name)),
     now,
   };

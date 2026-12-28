@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll } from 'vitest';
 import { type Browser, type Page, chromium } from 'playwright';
 import type { Variant } from './forms.js';
 import { type FakeAts, startFakeAts } from './server.js';
@@ -20,6 +20,7 @@ export function useFakeAts() {
     h.coverLetterPath = join(tmpdir(), `callback-test-cover-letter-${process.pid}.pdf`);
     await writeFile(h.coverLetterPath, '%PDF-1.4 test cover letter');
   });
+  afterEach(() => { h.ats.afterSubmit = 'confirmation'; });
   afterAll(async () => {
     await h.browser.close();
     await h.ats.close();

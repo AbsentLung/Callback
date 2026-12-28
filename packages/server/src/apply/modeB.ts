@@ -1,9 +1,11 @@
 import type { Handoff } from '@callback/shared';
-import { type ApplyOutcome, type Ctx, handoffFor } from './context.js';
+import { afterSubmit, showsConfirmation } from './afterSubmit.js';
+import { verdictOutcome } from './autoWalk.js';
+import { type ApplyOutcome, type Ctx, handoffFor, unclear } from './context.js';
 import { fillScreen } from './formFiller.js';
 import { type Blocker, type Screen, readScreen } from './formReader.js';
 import {
-  advanceWaitMs, answersOf, clickButton, draftFor, isConfirmation, maxScreens, needsYou, needsYouMessage, nextButton,
+  advanceWaitMs, answersOf, clickButton, draftFor, maxScreens, needsYou, needsYouMessage, nextButton,
   waitForScreen,
 } from './screens.js';
 
@@ -16,9 +18,13 @@ const blockerHelp: Record<Blocker, string> = {
 /** Hands the browser to the user and waits for them to move to the next screen. */
 async function waitForUser(ctx: Ctx, screen: Screen, message: string, onTimeout: ApplyOutcome): Promise<ApplyOutcome | null> {
   await ctx.report('waitingForYou', message);
-  const next = await waitForScreen(ctx.page, screen.fingerprint, ctx.humanWaitMs, false);
+  // On the final screen the user may click Submit at any point, and Apply can't see whether they did.
+  if (screen.isFinal) ctx.attempt.submitMayHaveGone = true;
+  const next = await waitForScreen(ctx.page, screen.fingerprint, ctx.humanWaitMs, screen.isFinal);
   if (next) return null;
-  if (ctx.page.isClosed()) return { outcome: 'failed', error: 'The browser window was closed' };
+  const closed = ctx.page.isClosed();
+  if (screen.isFinal) return unclear(closed ? 'The browser window was closed on the Submit screen' : 'Timed out on the Submit screen');
+  if (closed) return { outcome: 'failed', error: 'The browser window was closed' };
   return onTimeout;
 }
 
@@ -49,11 +55,7 @@ async function stepB(ctx: Ctx, screen: Screen): Promise<ApplyOutcome | null> {
     return waitForUser(ctx, screen, `Fill these in the browser, then click Next. ${needsYouMessage(missing)}`, handoff('newQuestions'));
   }
   // In mode B the user clicks the final Submit.
-  if (screen.isFinal) {
-    return waitForUser(ctx, screen, 'Everything is filled in. Check it and click Submit.', {
-      outcome: 'failed', error: 'Timed out waiting for you to Submit',
-    });
-  }
+  if (screen.isFinal) return waitForUser(ctx, screen, 'Everything is filled in. Check it and click Submit.', unclear('Timed out on the Submit screen'));
 
   await clickButton(ctx.page, nextButton);
   const next = await waitForScreen(ctx.page, screen.fingerprint, advanceWaitMs, true);
@@ -63,9 +65,20 @@ async function stepB(ctx: Ctx, screen: Screen): Promise<ApplyOutcome | null> {
 
 export async function walkB(ctx: Ctx): Promise<ApplyOutcome> {
   for (let i = 0; i < maxScreens; i += 1) {
-    const stop = await stepB(ctx, await readScreen(ctx.page));
+    const screen = await readScreen(ctx.page);
+    const stop = await stepB(ctx, screen);
     if (stop) return stop;
-    if (isConfirmation(await readScreen(ctx.page))) return { outcome: 'submitted', appliedAt: new Date().toISOString() };
+    if (screen.isFinal) {
+      // The user left the final screen. Rejected or blocked: they're fixing it, so keep walking.
+      const outcome = verdictOutcome(ctx, await afterSubmit(ctx.page, screen, ctx.confirmWaitMs ?? advanceWaitMs));
+      if (outcome.outcome === 'submitted' || outcome.outcome === 'unclear') return outcome;
+      continue;
+    }
+    // A site may submit on what looked like Next.
+    const now = await readScreen(ctx.page);
+    if (now.questions.length === 0 && !now.errors.length && (await showsConfirmation(ctx.page))) {
+      return { outcome: 'submitted', appliedAt: new Date().toISOString() };
+    }
   }
   return { outcome: 'failed', error: `Gave up after ${maxScreens} screens` };
 }

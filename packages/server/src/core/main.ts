@@ -15,5 +15,5 @@ const queue = await createPgBossQueue(config.databaseUrl, config.scheduleTimeZon
 const app = buildApp({
   db, storage, llm, queue, userId: await findSeededUserId(db), serviceToken: config.core.serviceToken, sweepEveryMs,
 });
-// v1 has no auth, so Core must never listen beyond localhost.
-await app.listen({ host: '127.0.0.1', port: config.corePort });
+// v1 has no auth, so Core must never be reachable beyond localhost (see CORE_HOST).
+await app.listen({ host: config.coreHost, port: config.corePort });
