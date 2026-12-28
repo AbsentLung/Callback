@@ -46,6 +46,9 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - The worker copies the resume blob to a temp file named from `resumeName` (Joey; the key is a UUID), sanitized: path stripped, accents folded, anything outside letters, digits, space and `._()-` replaced, stem capped at 100 chars; falls back to `resume.<ext of key>`. Deleted after the attempt; the blob is read before the temp folder is made, so a missing resume leaves nothing behind.
 - On cancel the worker closes the browser and reports failed "Cancelled"; any failure before the engine starts (Core unreachable, missing resume, launch or page load) is reported as failed and the job still completes, so pg-boss never retries an apply.
 - The worker refuses to start without CORE_SERVICE_TOKEN; an empty `CORE_SERVICE_TOKEN=` counts as unset.
+- A null draft (Core's "Needs you", #54) is never filled. When it's required: mode B waits for the user in the browser, mode A stops the review pass with awaitingApproval and lists it in the progress message, mode C hands off `newQuestions` with a progress message naming it (Joey); optional null drafts are left blank. Alternative: treat null like an empty string; that hid why the run stopped.
+- A generated attestation draft is turned into a null draft, so it shows up as Needs you like any question Core couldn't answer; alternative: an empty answer; same form result, but the user wouldn't see why it's unticked.
+- Needs you is told to the app only through the `waitingForYou` progress message ("Needs you: <labels>"); the review screen's list comes from Core's null rows in application_drafts. Alternative: a typed list in the result; would need a schema change in shared.
 
 ## Stubs and limitations
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.

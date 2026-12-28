@@ -42,6 +42,8 @@ function resultFields(result: ApplyResult, now: Date) {
       return { error: result.error, endedAt: now };
     case 'handoff':
       return { handoff: result.handoff, endedAt: now };
+    case 'dryRun':
+      return { endedAt: now };
     case 'awaitingApproval':
       return null;
   }
