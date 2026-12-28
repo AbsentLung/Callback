@@ -26,9 +26,11 @@ describe('POST /me/linkedin-import', () => {
     const res = await upload(await exportZip());
     expect(res.statusCode).toBe(200);
     const [brooklyn] = await t.db.select().from(locations).where(eq(locations.name, 'Brooklyn'));
-    expect(res.json()).toMatchObject({
-      basics: { fullName: 'Robin Quill' }, homeLocation: { id: brooklyn!.id, name: 'Brooklyn' }, dropped: 2,
-    });
+    const listed = (await t.app.inject({ method: 'GET', url: '/api/v1/locations?q=Brooklyn' })).json();
+    const asListed = listed.find((l: { id: number }) => l.id === brooklyn!.id);
+    expect(asListed.path.length).toBeGreaterThan(0);
+    expect(res.json()).toMatchObject({ basics: { fullName: 'Robin Quill' }, homeLocation: asListed, dropped: 2 });
+    expect(Object.keys(res.json().homeLocation).sort()).toEqual(['id', 'kind', 'name', 'path']);
     expect(res.json().workHistory).toHaveLength(2);
     expect(await t.db.select().from(userWorkHistory)).toEqual([]);
   });

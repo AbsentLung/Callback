@@ -16,6 +16,7 @@ import { http, HttpResponse } from 'msw/http';
 import { API_URL } from '../api/client';
 import { application, db, draftsFor, type MockApplication, type MockDraft } from './db';
 import { pushEnded, pushStep } from './progress';
+import { answerHandlers } from './answerHandlers';
 import { profileHandlers } from './profileHandlers';
 import { searchProfileHandlers } from './searchProfileHandlers';
 import { watchedCompanyHandlers } from './watchedCompanyHandlers';
@@ -171,6 +172,7 @@ export const handlers = [
   ...searchProfileHandlers,
   ...profileHandlers,
   ...watchedCompanyHandlers,
+  ...answerHandlers,
 
   http.post(`${API_URL}/search-profiles/:id/refresh`, () => new HttpResponse(null, { status: 202 })),
 

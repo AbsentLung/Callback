@@ -1,4 +1,4 @@
-import type { ApplyContext, ApplyOutcome, Ctx } from './context.js';
+import { type ApplyContext, type ApplyOutcome, type Ctx, settle } from './context.js';
 import { walkA } from './modeA.js';
 import { walkB } from './modeB.js';
 import { walkC } from './modeC.js';
@@ -19,7 +19,10 @@ function walk(ctx: Ctx): Promise<ApplyOutcome> {
 export async function runApply(input: ApplyContext): Promise<ApplyOutcome> {
   // On a real ATS a dry run must not send what it fills in (the worker installs this before the page loads).
   if (input.dryRun) await guardWrites(input.page.context());
-  const ctx: Ctx = { ...input, report: (step, message) => input.core.progress(input.applicationId, step, message) };
+  const ctx: Ctx = {
+    ...input, attempt: input.attempt ?? { submitMayHaveGone: false },
+    report: (step, message) => input.core.progress(input.applicationId, step, message),
+  };
   let outcome: ApplyOutcome;
   try {
     outcome = (await openForm(ctx)) ?? (await walk(ctx));
@@ -28,6 +31,7 @@ export async function runApply(input: ApplyContext): Promise<ApplyOutcome> {
   }
   // Whatever broke when the browser closed under a cancel, the reason is the cancel.
   if (input.signal?.aborted) outcome = { outcome: 'failed', error: 'Cancelled' };
+  outcome = settle(outcome, ctx.attempt);
   if (outcome.outcome !== 'alreadySubmitted') await ctx.core.result(ctx.applicationId, outcome);
   return outcome;
 }

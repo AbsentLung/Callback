@@ -3,7 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { type Field, type Variant, isVariant, stepsFor, widgetKinds } from './forms.js';
 import {
-  postingKinds, renderCaptchaWidget, renderDone, renderLogin, renderPosting, renderStep, type PostingKind,
+  postingKinds, renderCaptchaWidget, renderDone, renderLogin, renderPosting, renderSomethingWrong, renderStep, type PostingKind,
 } from './render.js';
 import { postedName } from './widgets.js';
 
@@ -17,11 +17,19 @@ export type FakeSubmission = {
 
 type Session = { variant: Variant; nextStep: number; values: Map<string, string> };
 
+// What the final Submit shows once the application is recorded. Real sites sometimes take it and then show
+// something that proves nothing, which Apply must report as unclear.
+export const afterSubmits = ['confirmation', 'blank', 'serverError', 'somethingWrong', 'stall'] as const;
+export type AfterSubmit = (typeof afterSubmits)[number];
+type Behavior = { afterSubmit: AfterSubmit };
+
 export type FakeAts = {
   url: string;
   submissions: FakeSubmission[];
   applyUrl(variant: Variant): string;
   postingUrl(kind: PostingKind): string;
+  // Tests set this; it stays until changed.
+  afterSubmit: AfterSubmit;
   close(): Promise<void>;
 };
 
@@ -51,11 +59,22 @@ function fieldError(f: Field, entry: FormDataEntryValue | null): string | null {
   return null;
 }
 
+function afterSubmit(reply: FastifyReply, what: AfterSubmit): FastifyReply | Promise<never> {
+  switch (what) {
+    case 'confirmation': return reply.redirect('/done', 303);
+    case 'blank': return html(reply, '');
+    case 'serverError': return reply.code(500).type('text/plain').send('Internal Server Error');
+    case 'somethingWrong': return html(reply, renderSomethingWrong());
+    // Never answers, as when the connection drops after the site got the form.
+    case 'stall': return new Promise<never>(() => undefined);
+  }
+}
+
 function html(reply: FastifyReply, body: string, status = 200): FastifyReply {
   return reply.code(status).type('text/html; charset=utf-8').send(body);
 }
 
-export function buildFakeAts(submissions: FakeSubmission[]): FastifyInstance {
+export function buildFakeAts(submissions: FakeSubmission[], behavior: Behavior = { afterSubmit: 'confirmation' }): FastifyInstance {
   const app = Fastify();
   const sessions = new Map<string, Session>();
   addFormParsers(app);
@@ -114,7 +133,7 @@ export function buildFakeAts(submissions: FakeSubmission[]): FastifyInstance {
     const { resume = '', coverLetter = '', ...answers } = Object.fromEntries(s.values);
     submissions.push({ variant: s.variant, answers, resumeFileName: resume, coverLetterFileName: coverLetter });
     sessions.delete(id);
-    return reply.redirect('/done', 303);
+    return afterSubmit(reply, behavior.afterSubmit);
   });
 
   app.get<{ Params: { kind: string } }>('/postings/:kind', (req, reply) => {
@@ -129,13 +148,17 @@ export function buildFakeAts(submissions: FakeSubmission[]): FastifyInstance {
 
 export async function startFakeAts(port = 0): Promise<FakeAts> {
   const submissions: FakeSubmission[] = [];
-  const app = buildFakeAts(submissions);
+  const behavior: Behavior = { afterSubmit: 'confirmation' };
+  const app = buildFakeAts(submissions, behavior);
   const url = await app.listen({ host: '127.0.0.1', port });
   return {
     url,
     submissions,
     applyUrl: (variant) => `${url}/jobs/${variant}/apply`,
     postingUrl: (kind) => `${url}/postings/${kind}`,
-    close: () => app.close(),
+    get afterSubmit() { return behavior.afterSubmit; },
+    set afterSubmit(what) { behavior.afterSubmit = what; },
+    // A stalled reply never ends, so don't wait for it.
+    close: () => { app.server.closeAllConnections(); return app.close(); },
   };
 }

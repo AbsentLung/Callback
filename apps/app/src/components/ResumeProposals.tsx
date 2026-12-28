@@ -6,10 +6,11 @@ import { colors } from '../theme';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 
-type Props = { proposals: ResumeParseResult; onDone: () => void };
+type Props = { proposals: ResumeParseResult; source: 'resume' | 'LinkedIn'; onDone: () => void };
 
-// What the resume suggests for the lists; nothing is added until "Add selected".
-export function ResumeProposals({ proposals, onDone }: Props) {
+// What the resume or LinkedIn export suggests for the lists; nothing is added until "Add selected".
+export function ResumeProposals({ proposals, source, onDone }: Props) {
+  const title = source === 'resume' ? 'From your resume' : 'From LinkedIn';
   const owned = new Set((useSkills().data ?? []).map((s) => s.name.toLowerCase()));
   const jobs = workHistory.useList().data ?? [];
   const schools = new Set((education.useList().data ?? []).map((e) => e.school.toLowerCase()));
@@ -55,8 +56,8 @@ export function ResumeProposals({ proposals, onDone }: Props) {
     });
 
   return (
-    <View style={styles.panel} accessibilityLabel="From your resume">
-      <Text style={styles.title}>From your resume</Text>
+    <View style={styles.panel} accessibilityLabel={title}>
+      <Text style={styles.title}>{title}</Text>
       <Text style={styles.muted}>Blank Basics were filled in above; check them, then Save. Pick what to add below.</Text>
       {proposals.truncated && <Text style={styles.muted}>The resume was long, so the end wasn’t read.</Text>}
       {proposals.dropped > 0 && (

@@ -2,7 +2,7 @@ import type { Page } from 'playwright';
 import { guardAttestation } from './attestations.js';
 import type { Ctx } from './context.js';
 import type { DraftAnswer } from './coreClient.js';
-import { type FormQuestion, type Screen, readScreen } from './formReader.js';
+import { type FormQuestion, readScreen } from './formReader.js';
 import { loadComboboxOptions } from './widgetFiller.js';
 
 export const maxScreens = 25;
@@ -50,14 +50,11 @@ export function answersOf(drafts: ReadonlyMap<string, DraftAnswer>): Map<string,
   return new Map([...drafts].flatMap(([name, d]) => (d.answer === null ? [] : [[name, d.answer] as const])));
 }
 
-export async function clickButton(page: Page, name: RegExp): Promise<void> {
+// afterSubmit does its own waiting: Submit must not hang on a page that never loads.
+export async function clickButton(page: Page, name: RegExp, noWaitAfter = false): Promise<void> {
   // The reader marks the form area, which may have no <form> tag.
-  await page.locator('[data-callback-form]').getByRole('button', { name }).first().click();
+  await page.locator('[data-callback-form]').getByRole('button', { name }).first().click({ noWaitAfter });
 }
 
 export const nextButton = /next|continue/i;
 export const submitButton = /submit|send application/i;
-
-export function isConfirmation(screen: Screen): boolean {
-  return screen.questions.length === 0 && !screen.blocker && screen.errors.length === 0;
-}
