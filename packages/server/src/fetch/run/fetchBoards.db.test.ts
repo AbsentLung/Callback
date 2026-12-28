@@ -97,8 +97,8 @@ describe('job boards', () => {
     const matched = async (profileId: number) =>
       (await db.select({ e: jobs.externalId }).from(matches).innerJoin(jobs, eq(jobs.id, matches.jobId))
         .where(eq(matches.searchProfileId, profileId))).map((r) => r.e).sort();
-    // r1 is a copy of gh-1, so only the career-page primary is a candidate.
-    expect(await matched(ids.noWatches)).toEqual(['r2', 'r3']);
+    // r1 is a copy of gh-1: the watcher gets the career-page primary, everyone else the copy.
+    expect(await matched(ids.noWatches)).toEqual(['r1', 'r2', 'r3']);
     expect(await matched(ids.watcher)).toEqual(['gh-1', 'r2', 'r3']);
   });
 
