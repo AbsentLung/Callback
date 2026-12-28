@@ -31,7 +31,7 @@ const T = {
   applications: ['id (PK)', 'matchId (FK)', 'mode (enum A | B | C)', 'handoff (enum, nullable)', 'resumeKey', 'resumeName', 'coverLetterKey (nullable)', 'coverLetterName (nullable)', 'appliedAt (null = unfinished)', 'endedAt (null = running)', 'cancelledAt (nullable)', 'error (nullable)', 'dismissedAt (nullable)', 'step (enum, nullable)', 'stepMessage (nullable)', 'stepAt (nullable)', 'title', 'companyName', 'url', 'workSetup (enum)', 'salaryMin (int)', 'salaryMax (int)', 'location', 'summary'],
   application_answers: ['id (PK)', 'applicationId (FK)', 'question', 'answer'],
   application_drafts: ['id (PK)', 'applicationId (FK)', 'question', 'answer (null = needs you)', 'source (enum, nullable)', 'confidence (enum, nullable)', 'saveToBank (bool, false)', 'required (bool, false)'],
-  user_answers: ['id (PK)', 'userId (FK)', 'question', 'answer', 'approved (bool)', 'firstUsedAt'],
+  user_answers: ['id (PK)', 'userId (FK)', 'question', 'answer', 'approved (bool)', 'firstUsedAt', 'createdAt'],
 };
 const rows = [
   ['user_work_history', 'user_education', 'user_questions', 'users', 'user_skills', 'skills', 'user_answers'],
@@ -86,7 +86,7 @@ d.text(ix, iy + 32, [
   'matches: unique (searchProfileId, jobId)',
   'matches: (searchProfileId, state, score), (jobId)',
   'applications: (matchId), (appliedAt); check: appliedAt or cancelledAt set ⇒ endedAt set',
-  'user_answers: (userId), trigram on question',
+  'user_answers: (userId), trigram on question and on answer',
   'job_locations, sp_locations: (locationId)',
   'locations: (parentId); location_ancestors: (descendantId)',
   
