@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../client.js';
 import { locationAncestors, locations } from '../schema/index.js';
 import { ancestorRows, type LocationKind } from './locationTree.js';
@@ -8,7 +8,9 @@ import { ancestorRows, type LocationKind } from './locationTree.js';
 export type GeoNamesFiles = { countryInfo: string; admin1: string; cities: string };
 
 // key: how children name this place as their parent (countries and states only).
-type Place = { geonameId: number; name: string; kind: LocationKind; parentKey: string; key?: string };
+type Place = { geonameId: number; name: string; kind: LocationKind; parentKey: string; key?: string; population: number | null };
+
+const population = (s: string | undefined) => (Number(s) > 0 ? Number(s) : null);
 
 const continentRegion: Record<string, string> = {
   NA: 'North America', SA: 'South America', EU: 'Europe', AS: 'Asia', AF: 'Africa', OC: 'Oceania', AN: 'Antarctica',
@@ -28,15 +30,20 @@ export function parseGeoNames(files: GeoNamesFiles): { countries: Place[]; state
   return {
     countries: countryRows.map((c) => ({
       geonameId: Number(c[16]), name: c[4]!, kind: 'country', parentKey: `region:${continentRegion[c[8]!]}`, key: `country:${c[0]}`,
+      population: population(c[7]),
     })),
     states: stateRows.map((a) => ({
       geonameId: Number(a[3]), name: a[1]!, kind: 'state', parentKey: `country:${a[0]!.split('.')[0]}`, key: `admin1:${a[0]}`,
+      population: null,
     })),
     cities: rows(files.cities)
       .filter((c) => !skippedCodes.has(c[7]!) && isos.has(c[8]!))
       .map((c) => {
         const admin1 = `${c[8]}.${c[10]}`;
-        return { geonameId: Number(c[0]), name: c[1]!, kind: 'city', parentKey: stateCodes.has(admin1) ? `admin1:${admin1}` : `country:${c[8]}` };
+        return {
+          geonameId: Number(c[0]), name: c[1]!, kind: 'city', parentKey: stateCodes.has(admin1) ? `admin1:${admin1}` : `country:${c[8]}`,
+          population: population(c[14]),
+        };
       }),
   };
 }
@@ -47,14 +54,17 @@ const chunk = 5000;
 
 async function insertLevel(tx: Tx, places: Place[], idByKey: Map<string, number>): Promise<{ id: number; parentId: number }[]> {
   const fresh = places
-    .map((p) => ({ name: p.name, kind: p.kind, geonameId: p.geonameId, parentId: idByKey.get(p.parentKey) }))
+    .map((p) => ({ name: p.name, kind: p.kind, geonameId: p.geonameId, population: p.population, parentId: idByKey.get(p.parentKey) }))
     .filter((p): p is typeof p & { parentId: number } => p.parentId !== undefined);
   const made: { id: number; parentId: number }[] = [];
   for (let i = 0; i < fresh.length; i += chunk) {
-    // A geonameId already present (a hand-made row, or an earlier import) is left as it is.
-    made.push(...(await tx.insert(locations).values(fresh.slice(i, i + chunk)).onConflictDoNothing({ target: locations.geonameId })
-      .returning({ id: locations.id, parentId: locations.parentId }))
-      .map((r) => ({ id: r.id, parentId: r.parentId! })));
+    // A geonameId already present (a hand-made row, or an earlier import) keeps its name and place
+    // in the tree; only its population is refreshed.
+    const rows = await tx.insert(locations).values(fresh.slice(i, i + chunk))
+      .onConflictDoUpdate({ target: locations.geonameId, set: { population: sql`excluded."population"` } })
+      // xmax = 0 only on a freshly inserted row.
+      .returning({ id: locations.id, parentId: locations.parentId, inserted: sql<boolean>`(xmax = 0)` });
+    made.push(...rows.filter((r) => r.inserted).map((r) => ({ id: r.id, parentId: r.parentId! })));
   }
   return made;
 }

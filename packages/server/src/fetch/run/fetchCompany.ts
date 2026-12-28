@@ -30,7 +30,7 @@ export type ResolveLocation = (raw: string) => ResolvedLocation;
 
 export async function loadLocationResolver(db: Db): Promise<ResolveLocation> {
   const rows = await db
-    .select({ id: locations.id, name: locations.name, kind: locations.kind, parentId: locations.parentId })
+    .select({ id: locations.id, name: locations.name, kind: locations.kind, population: locations.population, parentId: locations.parentId })
     .from(locations);
   return createLocationResolver(rows);
 }

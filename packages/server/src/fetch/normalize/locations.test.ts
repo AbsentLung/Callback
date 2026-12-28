@@ -44,3 +44,20 @@ describe('location resolver (seeded tree)', () => {
     expect(twin('Springfield').locationId).toBeNull();
   });
 });
+
+describe('location resolver (cities sharing a name)', () => {
+  const rows = [
+    { id: 1, name: 'United States', kind: 'country' as const, parentId: null },
+    { id: 2, name: 'Springfield', kind: 'city' as const, parentId: 1, population: 160_000 },
+    { id: 3, name: 'Springfield', kind: 'city' as const, parentId: 1, population: 15_000 },
+    { id: 4, name: 'Dover', kind: 'city' as const, parentId: 1, population: 39_000 },
+    { id: 5, name: 'Dover', kind: 'city' as const, parentId: 1, population: null },
+  ];
+  const resolve = createLocationResolver(rows);
+
+  it('picks the largest only at 10x the next, and never guesses without populations', () => {
+    expect(resolve('Springfield').locationId).toBe(2);
+    expect(resolve('Dover').locationId).toBeNull();
+    expect(createLocationResolver(rows.map((r) => (r.id === 3 ? { ...r, population: 16_001 } : r)))('Springfield').locationId).toBeNull();
+  });
+});
