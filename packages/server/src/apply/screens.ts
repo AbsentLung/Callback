@@ -33,6 +33,15 @@ export async function draftFor(ctx: Ctx, questions: FormQuestion[]): Promise<Map
   }));
 }
 
+/** Required questions with a null draft: Core couldn't answer them, so they need the user ("Needs you"). */
+export function needsYou(questions: FormQuestion[], drafts: ReadonlyMap<string, DraftAnswer>): FormQuestion[] {
+  return questions.filter((q) => q.required && q.kind !== 'file' && (drafts.get(q.name)?.answer ?? null) === null);
+}
+
+export function needsYouMessage(questions: FormQuestion[]): string {
+  return `Needs you: ${questions.map((q) => q.label).join('; ')}`;
+}
+
 // A null draft (Core couldn't answer) is left blank for the user to fill in.
 export function answersOf(drafts: ReadonlyMap<string, DraftAnswer>): Map<string, string> {
   return new Map([...drafts].flatMap(([name, d]) => (d.answer === null ? [] : [[name, d.answer] as const])));

@@ -12,6 +12,7 @@ import { registerAuthStub } from './authStub.js';
 import { maxDocumentBytes } from './documentUpload.js';
 import { registerErrorHandler } from './errors.js';
 import { internalRoutes } from './internal/internalRoutes.js';
+import { matchRoutes } from './jobs/matchRoutes.js';
 import { picklistRoutes } from './jobs/picklistRoutes.js';
 import { profileModule } from './profile/index.js';
 import { searchProfileRoutes } from './searchProfiles/routes.js';
@@ -37,6 +38,7 @@ export function buildApp(deps: CoreDeps): FastifyInstance {
       await api.register(picklistRoutes, { db: deps.db });
       await api.register(answerRoutes, { db: deps.db });
       await api.register(applicationReadRoutes, { db: deps.db });
+      await api.register(matchRoutes, { db: deps.db });
       await api.register(profileModule, { db: deps.db, storage: deps.storage, llm: deps.llm });
       await api.register(searchProfileRoutes, { db: deps.db, queue: deps.queue, llm: deps.llm });
       if (deps.serviceToken) {

@@ -31,7 +31,8 @@ export default function ApplicationsScreen() {
   // Drafts waiting means the stuck spot is review; otherwise Apply has to run again.
   const resume = (a: ApplicationListItem) => {
     if (a.handoff === null || a.handoff === 'newQuestions') return router.push(`/apply/${a.id}`);
-    retry.mutate(a.id, { onSuccess: () => router.push(`/apply/${a.id}`) });
+    // Retry starts a new attempt with its own id; open that one.
+    retry.mutate(a.id, { onSuccess: (next) => router.push(`/apply/${next.id}`) });
   };
 
   if (!wide && selected) {

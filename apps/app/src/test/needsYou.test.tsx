@@ -22,11 +22,14 @@ it('Resume on new questions opens the review', async () => {
   await screen.findByRole('header', { name: 'Apply · Acme · Software Engineer III' });
 });
 
-it('Resume after a sign-in handoff retries the apply and shows its progress', async () => {
+it('Resume after a sign-in handoff retries as a new attempt and opens that one', async () => {
   await openNeedsYou();
   await fireEvent.press(screen.getByRole('button', { name: 'Resume Linear' }));
   await screen.findByRole('header', { name: 'Apply · Linear · Backend Engineer' });
-  expect(db.applications.find((a) => a.id === 6)?.handoff).toBeNull();
+  const retried = db.applications.at(-1);
+  expect(retried).toMatchObject({ companyName: 'Linear', handoff: null });
+  expect(retried?.id).not.toBe(6);
+  expect(screen).toHavePathname(`/apply/${retried?.id}`);
 });
 
 it('Resume shows the error when the company is at its cap', async () => {
