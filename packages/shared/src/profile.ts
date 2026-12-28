@@ -70,6 +70,8 @@ export const resumeParseResultSchema = z.object({
   skills: z.array(parsedSkillSchema),
   workHistory: z.array(createWorkHistorySchema),
   education: z.array(createEducationSchema),
+  // LinkedIn import only: the home location when the place matches exactly one location, else null.
+  homeLocation: z.object({ id: idSchema, name: z.string() }).nullable().optional(),
   // Entries the model got wrong and were left out, so the UI can say so.
   dropped: z.number().int().min(0),
   // The resume was longer than the model can take, so the end wasn't read.
