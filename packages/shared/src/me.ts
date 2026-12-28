@@ -30,8 +30,11 @@ export const meViewSchema = meSchema.extend({
   homeLocation: locationSchema.nullable(),
   resumeName: z.string().nullable(),
   resumeUploadedAt: timestampSchema.nullable(),
+  // Null until first-launch setup is finished or skipped. Optional until Core returns it.
+  onboardedAt: timestampSchema.nullable().optional(),
 });
 export type MeView = z.infer<typeof meViewSchema>;
 
-export const patchMeSchema = patchOf(editableMe);
+// onboarded: true ends first-launch setup; Core sets onboardedAt to now.
+export const patchMeSchema = patchOf(editableMe.extend({ onboarded: z.literal(true) }));
 export type PatchMe = z.infer<typeof patchMeSchema>;
