@@ -88,9 +88,9 @@ Fetch pulls jobs only from companies a user watches that have at least one board
 ## Answers (your answer bank, user_answers)
 | Method | Path | What it does |
 |---|---|---|
-| GET | /answers?q= | Search saved answers (trigram on question) |
-| POST | /answers | Save an approved answer |
-| PATCH / DELETE | /answers/:id | Edit / remove |
+| GET | /answers?q=&cursor=&limit= | `{ items, nextCursor }` of saved answers, each with `createdAt`. Newest first; with `q`, matches questions and answers (trigram plus substring) ordered by relevance. Unapproved answers are listed too (`approved: false`) |
+| POST | /answers | Save an approved answer; returns it with `createdAt` |
+| PATCH / DELETE | /answers/:id | Edit / remove; `PATCH { approved: true }` approves one. PATCH returns the answer with `createdAt` |
 
 ## Internal (Apply Service → Core, service token, not public)
 Every /internal/* request carries `Authorization: Bearer <CORE_SERVICE_TOKEN>`. Core compares it in constant time (`crypto.timingSafeEqual`) and refuses any /internal/* request without the right token (401), and refuses to serve /internal/* at all if the token isn't configured.
