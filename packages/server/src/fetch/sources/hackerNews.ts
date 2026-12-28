@@ -28,6 +28,8 @@ const maxCommentsPerRun = 400;
 const maxFailuresInARow = 5;
 // About 10 s each on the local ~4B model; the rest wait for the next run.
 const maxLlmCallsPerRun = 40;
+// A stuck or missing Ollama: stop asking for this run instead of waiting out every timeout.
+const maxLlmFailuresInARow = 3;
 
 async function currentThread(http: JsonGetter): Promise<Item | null> {
   const { submitted } = userSchema.parse(await http.getJson(`${api}/user/whoishiring.json`));
@@ -68,6 +70,9 @@ export const hackerNews: BoardSource = {
     let failed = 0;
     let failedInARow = 0;
     let llmCalls = 0;
+    let llmFailed = 0;
+    let llmFailedInARow = 0;
+    let llmUnusable = 0;
     const fresh = (thread.kids ?? []).filter((id) => !seenItemIds.has(String(id))).slice(0, maxCommentsPerRun);
     for (const id of fresh) {
       let raw: unknown;
@@ -89,21 +94,29 @@ export const hackerNews: BoardSource = {
         itemsSeen.push(String(id));
         continue;
       }
-      let parsed: HnJobs | 'notAJob' | null = parseHnComment(item.data.text ?? '');
-      // Rules first; the LLM reads the rest (Q17). Left unseen when neither could, to retry next run.
-      if (!parsed && llm && llmCalls < maxLlmCallsPerRun) {
+      let parsed: HnJobs | 'notAJob' | 'unusable' | null = parseHnComment(item.data.text ?? '');
+      // Rules first; the LLM reads the rest (Q17). Unseen only when the model wasn't asked or
+      // its call failed: at temperature 0 an unusable reply would just come back the same.
+      if (!parsed && llm && llmCalls < maxLlmCallsPerRun && llmFailedInARow < maxLlmFailuresInARow) {
         llmCalls++;
-        parsed = await readHnCommentWithLlm(llm, item.data.text ?? '').catch(() => null);
+        try {
+          parsed = (await readHnCommentWithLlm(llm, item.data.text ?? '')) ?? 'unusable';
+          llmFailedInARow = 0;
+        } catch {
+          llmFailed++;
+          llmFailedInARow++;
+        }
       }
       if (!parsed) {
         unparsed++;
         continue;
       }
-      if (parsed !== 'notAJob') postings.push(...postingsOf(item.data, parsed, raw));
+      if (parsed === 'unusable') llmUnusable++;
+      if (parsed !== 'notAJob' && parsed !== 'unusable') postings.push(...postingsOf(item.data, parsed, raw));
       itemsSeen.push(String(id));
     }
     return {
-      postings, invalidCount, unparsed, failed, itemsSeen,
+      postings, invalidCount, unparsed, failed, llmFailed, llmUnusable, itemsSeen,
       // Jobs from older threads close; HN jobs are never closed by being "missing".
       complete: false,
       closePostedBefore: new Date(thread.time * 1000),

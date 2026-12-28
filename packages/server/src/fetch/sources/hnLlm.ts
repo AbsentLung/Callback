@@ -29,7 +29,7 @@ const squash = (s: string) => s.toLowerCase().replace(/\s+/g, ' ');
 
 export type LlmRead = HnJobs | 'notAJob' | null;
 
-// Jobs the model found, 'notAJob', or null when the reply can't be trusted (tried again next run).
+// Jobs the model found, 'notAJob', or null when the reply can't be used.
 export function readLlmReply(reply: string, text: string): LlmRead {
   let json: unknown;
   try {

@@ -20,6 +20,8 @@ export type FetchDeps = {
   boardSources?: Partial<Record<string, BoardSource>>;
   // Reads Hacker News comments the rules can't; without it those wait for a later run.
   llm?: LlmProvider;
+  // SCHEDULE_TZ, for once-per-window sources; defaults to the machine's zone.
+  timeZone?: string;
 };
 
 export type SourceFetchResult = SaveResult & { source: string; boards: number; failed: number; invalid: number };

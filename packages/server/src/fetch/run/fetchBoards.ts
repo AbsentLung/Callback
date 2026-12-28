@@ -6,18 +6,29 @@ import { boardSources } from '../sources/index.js';
 import type { BoardSource } from '../sources/types.js';
 import type { FetchDeps, ResolveLocation } from './fetchCompany.js';
 
+// Which scheduled window a moment falls in, by the local clock: "2026-12-28#2" is 12:00–18:00.
+// A fixed minimum gap would skip every other run whenever a run arrives a little early.
+export function windowOf(at: Date, timeZone: string, hours: number): string {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+  }).formatToParts(at).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day}#${Math.floor(Number(parts.hour) / hours)}`;
+}
+
 export type BoardFetchResult = BoardSaveResult & { source: string; invalid: number };
 
 // Fetches every board-kind source that has a fetcher, each as one feed across all companies.
 export async function fetchBoards(deps: FetchDeps, resolve: ResolveLocation): Promise<BoardFetchResult[]> {
   const available: Partial<Record<string, BoardSource>> = deps.boardSources ?? boardSources;
+  const timeZone = deps.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const rows = await deps.db.select().from(sources).where(eq(sources.kind, 'board'));
   const results: BoardFetchResult[] = [];
   for (const row of rows) {
     const source = available[row.name];
     if (!source) continue;
     const now = (deps.now ?? (() => new Date()))();
-    if (source.minIntervalHours && row.lastCalledAt && now.getTime() - row.lastCalledAt.getTime() < source.minIntervalHours * 3_600_000) {
+    if (source.oncePerWindowHours && row.lastCalledAt
+      && windowOf(row.lastCalledAt, timeZone, source.oncePerWindowHours) === windowOf(now, timeZone, source.oncePerWindowHours)) {
       deps.log('fetch.feedThrottled', { source: row.name, lastCalledAt: row.lastCalledAt.toISOString() });
       continue;
     }
@@ -46,7 +57,8 @@ export async function fetchBoards(deps: FetchDeps, resolve: ResolveLocation): Pr
     for (let i = 0; i < items.length; i += 1000) {
       await deps.db.insert(sourceItems).values(items.slice(i, i + 1000)).onConflictDoNothing();
     }
-    const result = { source: row.name, invalid: feed.invalidCount, unparsed: feed.unparsed ?? 0, failed: feed.failed ?? 0, ...saved };
+    const result = { source: row.name, invalid: feed.invalidCount, unparsed: feed.unparsed ?? 0, failed: feed.failed ?? 0,
+      llmFailed: feed.llmFailed ?? 0, llmUnusable: feed.llmUnusable ?? 0, ...saved };
     deps.log('fetch.feedSaved', result);
     results.push(result);
   }
