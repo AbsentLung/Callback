@@ -2,7 +2,7 @@ import { applicationTabs, applicationTabSchema, type ApplicationListItem, type A
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { useApplicationList, useDismiss, useRetry } from '../api/applications';
+import { useApplicationList, useDismiss, useResolve, useRetry } from '../api/applications';
 import { ApplicationDetailPane } from '../components/ApplicationDetailPane';
 import { ApplicationRow } from '../components/ApplicationRow';
 import { Button } from '../components/Button';
@@ -26,7 +26,8 @@ export default function ApplicationsScreen() {
   const selected = items.find((a) => a.id === chosenId) ?? (wide ? items[0] : undefined);
   const retry = useRetry();
   const dismiss = useDismiss();
-  const actionError = retry.error ?? dismiss.error;
+  const resolve = useResolve();
+  const actionError = retry.error ?? dismiss.error ?? resolve.error;
 
   // Drafts waiting means the stuck spot is review; otherwise Apply has to run again.
   const resume = (a: ApplicationListItem) => {
@@ -77,10 +78,11 @@ export default function ApplicationsScreen() {
               <NeedsYouRow
                 application={item}
                 selected={wide && item.id === selected?.id}
-                busy={retry.isPending || dismiss.isPending}
+                busy={retry.isPending || dismiss.isPending || resolve.isPending}
                 onSelect={() => setChosenId(item.id)}
                 onResume={() => resume(item)}
                 onDismiss={() => dismiss.mutate(item.id)}
+                onResolve={(submitted) => resolve.mutate({ id: item.id, submitted })}
               />
             ) : (
               <ApplicationRow application={item} selected={wide && item.id === selected?.id} onSelect={() => setChosenId(item.id)} />

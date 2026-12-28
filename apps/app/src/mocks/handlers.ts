@@ -1,4 +1,5 @@
 import {
+  resolveApplicationSchema,
   applicationsQuerySchema,
   applyRequestSchema,
   approveApplicationSchema,
@@ -130,6 +131,18 @@ export const handlers = [
     db.applications.push(next);
     pushStep(next.id, 'opening', 'Opening the form');
     return HttpResponse.json(toListItem(next), { status: 202 });
+  }),
+
+  // "It didn't" is a guess until Core's route lands: it stays in Needs you, where Resume retries (stand-in handoff).
+  http.post(`${API_URL}/applications/:id/resolve`, async ({ params, request }) => {
+    const app = db.applications.find((a) => a.id === Number(params.id));
+    if (!app) return notFound();
+    if (app.handoff !== 'unclear') return HttpResponse.json({ error: 'Nothing to settle' }, { status: 409 });
+    const body = resolveApplicationSchema.safeParse(await request.json());
+    if (!body.success) return HttpResponse.json({ error: 'Invalid request', issues: body.error.issues }, { status: 400 });
+    app.handoff = body.data.submitted ? null : 'unsupported';
+    if (body.data.submitted) app.appliedAt = new Date().toISOString();
+    return new HttpResponse(null, { status: 204 });
   }),
 
   http.post(`${API_URL}/applications/:id/dismiss`, ({ params }) => {

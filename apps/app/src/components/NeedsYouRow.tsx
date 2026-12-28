@@ -10,6 +10,7 @@ type Props = {
   onSelect: () => void;
   onResume: () => void;
   onDismiss: () => void;
+  onResolve: (submitted: boolean) => void;
 };
 
 // Why Apply stopped, in the row's words.
@@ -20,7 +21,7 @@ export function needsYouReason(a: ApplicationListItem): string {
     case 'unsupported':
       return 'Form not supported';
     case 'unclear':
-      return 'Not sure it went through';
+      return 'Not sure this went through. Check your email or the company’s site.';
     case 'newQuestions':
       return `New questions (${a.unansweredDrafts})`;
     case null:
@@ -28,7 +29,7 @@ export function needsYouReason(a: ApplicationListItem): string {
   }
 }
 
-export function NeedsYouRow({ application: a, selected, busy, onSelect, onResume, onDismiss }: Props) {
+export function NeedsYouRow({ application: a, selected, busy, onSelect, onResume, onDismiss, onResolve }: Props) {
   return (
     // Only the text selects: on web a button can't contain the Resume and Dismiss buttons.
     <View style={[styles.row, selected && styles.selected]}>
@@ -46,10 +47,18 @@ export function NeedsYouRow({ application: a, selected, busy, onSelect, onResume
           {needsYouReason(a)} · Mode {a.mode}
         </Text>
       </Pressable>
-      <View style={styles.buttons}>
-        <Button label="Resume" variant="primary" onPress={onResume} disabled={busy} accessibilityLabel={`Resume ${a.companyName}`} />
-        <Button label="Dismiss" onPress={onDismiss} disabled={busy} accessibilityLabel={`Dismiss ${a.companyName}`} />
-      </View>
+      {/* Resuming or dismissing before it's settled could apply twice or lose a real application. */}
+      {a.handoff === 'unclear' ? (
+        <View style={styles.buttons}>
+          <Button label="It went through" variant="primary" onPress={() => onResolve(true)} disabled={busy} accessibilityLabel={`${a.companyName}: it went through`} />
+          <Button label="It didn’t" onPress={() => onResolve(false)} disabled={busy} accessibilityLabel={`${a.companyName}: it didn’t go through`} />
+        </View>
+      ) : (
+        <View style={styles.buttons}>
+          <Button label="Resume" variant="primary" onPress={onResume} disabled={busy} accessibilityLabel={`Resume ${a.companyName}`} />
+          <Button label="Dismiss" onPress={onDismiss} disabled={busy} accessibilityLabel={`Dismiss ${a.companyName}`} />
+        </View>
+      )}
     </View>
   );
 }

@@ -109,3 +109,13 @@ export function useDismiss() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['applications'] }),
   });
 }
+
+// Settles an unclear attempt: the user checked their email or the company's site.
+export function useResolve() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, submitted }: { id: number; submitted: boolean }) =>
+      api(`/applications/${id}/resolve`, z.unknown(), { method: 'POST', body: JSON.stringify({ submitted }) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['applications'] }),
+  });
+}
