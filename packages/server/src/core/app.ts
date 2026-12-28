@@ -10,6 +10,7 @@ import { AttemptEvents } from './applications/attemptEvents.js';
 import { eventRoutes } from './applications/eventRoutes.js';
 import { fileRoutes } from './applications/fileRoutes.js';
 import { resolveRoutes } from './applications/resolveRoutes.js';
+import { StalledSweep } from './applications/stalledSweep.js';
 import { reviewRoutes } from './applications/reviewRoutes.js';
 import { readRoutes as applicationReadRoutes } from './applications/readRoutes.js';
 import { registerAuthStub } from './authStub.js';
@@ -31,6 +32,8 @@ export type CoreDeps = {
   userId: number;
   // Unset means /internal/* isn't served at all.
   serviceToken?: string;
+  // Set by main.ts; unset in tests, which call StalledSweep directly.
+  sweepEveryMs?: number;
 };
 
 export function buildApp(deps: CoreDeps): FastifyInstance {
@@ -63,5 +66,11 @@ export function buildApp(deps: CoreDeps): FastifyInstance {
     },
     { prefix: '/api/v1' },
   );
+  if (deps.sweepEveryMs) {
+    const sweep = new StalledSweep(deps.db, deps.queue, events, app.log);
+    let stop = () => {};
+    app.addHook('onReady', async () => { stop = sweep.start(deps.sweepEveryMs!); });
+    app.addHook('onClose', async () => stop());
+  }
   return app;
 }

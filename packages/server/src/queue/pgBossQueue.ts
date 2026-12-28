@@ -21,6 +21,10 @@ export async function createPgBossQueue(
   // Upserts, so every process can call this safely.
   for (const s of schedules) await boss.schedule(s.name, s.cron, {}, { tz: timeZone });
 
+  const openJobs = async <N extends QueueName>(name: N, match: Partial<QueuePayload<N>>) =>
+    (await boss.findJobs(name, { data: match }))
+      .filter((j) => j.state === 'created' || j.state === 'retry' || j.state === 'active');
+
   return {
     boss,
     async send<N extends QueueName>(name: N, data: QueuePayload<N>) {
@@ -35,10 +39,12 @@ export async function createPgBossQueue(
       });
     },
     async cancel<N extends QueueName>(name: N, match: Partial<QueuePayload<N>>) {
-      const open = (await boss.findJobs(name, { data: match }))
-        .filter((j) => j.state === 'created' || j.state === 'retry' || j.state === 'active');
+      const open = await openJobs(name, match);
       if (open.length === 0) return 0;
       return (await boss.cancel(name, open.map((j) => j.id))).affected;
+    },
+    async hasOpenJob<N extends QueueName>(name: N, match: Partial<QueuePayload<N>>) {
+      return (await openJobs(name, match)).length > 0;
     },
     async stop() {
       await boss.stop({ graceful: true });
