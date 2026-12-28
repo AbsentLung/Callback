@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
-  meViewSchema, namedExclusionsSchema, putSearchProfileSchema,
-  addUserSkillSchema, applicationsPageSchema, applicationsQuerySchema, applyResultSchema, approveApplicationSchema, handoffSchema, resolveApplicationSchema,
-  applicationDraftSchema, patchApplicationDraftSchema, cursorQuerySchema, exclusionsSchema, matchesPageSchema, progressEventSchema, patchMatchSchema, patchMeSchema, userQuestionsSchema,
+  meViewSchema, namedExclusionsSchema, putSearchProfileSchema, addUserSkillSchema, applicationsPageSchema,
+  applicationsQuerySchema, applyResultSchema, approveApplicationSchema, handoffSchema, resolveApplicationSchema,
+  answersPageSchema, answersQuerySchema, applicationDraftSchema, patchApplicationDraftSchema, cursorQuerySchema,
+  exclusionsSchema, matchesPageSchema, progressEventSchema, patchMatchSchema, patchMeSchema, userQuestionsSchema,
 } from './index.js';
 
 describe('API schemas', () => {
+  it('pages the answer bank with createdAt on each answer', () => {
+    const answer = { id: 1, question: 'Desired salary', answer: '$175,000', approved: false, firstUsedAt: null, createdAt: '2026-12-03T10:00:00Z' };
+    expect(answersPageSchema.parse({ items: [answer], nextCursor: 'abc' }).items[0]?.approved).toBe(false);
+    expect(answersPageSchema.safeParse({ items: [{ ...answer, createdAt: undefined }], nextCursor: null }).success).toBe(false);
+    expect(answersQuerySchema.parse({ q: ' salary ' })).toEqual({ q: 'salary', limit: 25 });
+  });
+
   it('reads /me with its home location and resume details', () => {
     const me = {
       id: 1, email: 'joey@example.com', fullName: 'Joey', phone: null, homeLocationId: 13, postalCode: '11206',

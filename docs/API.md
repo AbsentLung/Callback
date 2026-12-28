@@ -91,9 +91,9 @@ Core also sweeps at start and every 5 minutes for running attempts with no live 
 ## Answers (your answer bank, user_answers)
 | Method | Path | What it does |
 |---|---|---|
-| GET | /answers?q= | Search saved answers (trigram on question) |
-| POST | /answers | Save an approved answer |
-| PATCH / DELETE | /answers/:id | Edit / remove |
+| GET | /answers?q=&cursor=&limit= | `{ items, nextCursor }` of saved answers, each with `createdAt`. Newest first; with `q`, matches questions and answers (trigram plus substring) ordered by relevance. Unapproved answers are listed too (`approved: false`) |
+| POST | /answers | Save an approved answer; returns it with `createdAt` |
+| PATCH / DELETE | /answers/:id | Edit / remove; `PATCH { approved: true }` approves one. PATCH returns the answer with `createdAt` |
 
 ## Activity (what the workers did and why)
 
