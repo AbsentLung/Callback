@@ -1,5 +1,5 @@
 import type { Handoff } from '@callback/shared';
-import { afterSubmit, showsConfirmation } from './afterSubmit.js';
+import { afterSubmit, readPageBefore, showsConfirmation } from './afterSubmit.js';
 import { verdictOutcome } from './autoWalk.js';
 import { type ApplyOutcome, type Ctx, handoffFor, unclear } from './context.js';
 import { fillScreen } from './formFiller.js';
@@ -17,6 +17,7 @@ const blockerHelp: Record<Blocker, string> = {
 
 /** Hands the browser to the user and waits for them to move to the next screen. */
 async function waitForUser(ctx: Ctx, screen: Screen, message: string, onTimeout: ApplyOutcome): Promise<ApplyOutcome | null> {
+  if (screen.isFinal) ctx.attempt.pageBefore = await readPageBefore(ctx.page);
   await ctx.report('waitingForYou', message);
   // On the final screen the user may click Submit at any point, and Apply can't see whether they did.
   if (screen.isFinal) ctx.attempt.submitMayHaveGone = true;
@@ -66,17 +67,19 @@ async function stepB(ctx: Ctx, screen: Screen): Promise<ApplyOutcome | null> {
 export async function walkB(ctx: Ctx): Promise<ApplyOutcome> {
   for (let i = 0; i < maxScreens; i += 1) {
     const screen = await readScreen(ctx.page);
+    const before = await readPageBefore(ctx.page);
     const stop = await stepB(ctx, screen);
     if (stop) return stop;
     if (screen.isFinal) {
       // The user left the final screen. Rejected or blocked: they're fixing it, so keep walking.
-      const outcome = verdictOutcome(ctx, await afterSubmit(ctx.page, screen, ctx.confirmWaitMs ?? advanceWaitMs));
+      const asShown = ctx.attempt.pageBefore ?? before;
+      const outcome = verdictOutcome(ctx, await afterSubmit(ctx.page, screen, asShown, ctx.confirmWaitMs ?? advanceWaitMs));
       if (outcome.outcome === 'submitted' || outcome.outcome === 'unclear') return outcome;
       continue;
     }
     // A site may submit on what looked like Next.
     const now = await readScreen(ctx.page);
-    if (now.questions.length === 0 && !now.errors.length && (await showsConfirmation(ctx.page))) {
+    if (now.questions.length === 0 && !now.errors.length && (await showsConfirmation(ctx.page, before))) {
       return { outcome: 'submitted', appliedAt: new Date().toISOString() };
     }
   }

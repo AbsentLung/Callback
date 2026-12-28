@@ -1,4 +1,4 @@
-import { type Verdict, afterSubmit } from './afterSubmit.js';
+import { type Verdict, afterSubmit, readPageBefore } from './afterSubmit.js';
 import { type ApplyOutcome, type Ctx, handoffFor, unclear } from './context.js';
 import { fillScreen } from './formFiller.js';
 import { type FormQuestion, type Screen, readScreen } from './formReader.js';
@@ -37,9 +37,10 @@ async function submitAndConfirm(ctx: Ctx, screen: Screen): Promise<ApplyOutcome>
   } catch (err) {
     return { outcome: 'failed', error: `Could not tell Core before Submit, so it wasn't clicked: ${err instanceof Error ? err.message : 'unknown error'}`.slice(0, 2000) };
   }
+  const before = await readPageBefore(ctx.page);
   ctx.attempt.submitMayHaveGone = true;
   await clickButton(ctx.page, submitButton, true);
-  return verdictOutcome(ctx, await afterSubmit(ctx.page, screen, ctx.confirmWaitMs ?? advanceWaitMs));
+  return verdictOutcome(ctx, await afterSubmit(ctx.page, screen, before, ctx.confirmWaitMs ?? advanceWaitMs));
 }
 
 /** One screen with nobody watching the browser. Null means keep walking. */

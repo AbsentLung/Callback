@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import type { ApplyMode, ApplyResult, ApplyStep, Autopilot, Handoff, Id } from '@callback/shared';
 import type { CoreClient } from './coreClient.js';
+import type { PageBefore } from './afterSubmit.js';
 import type { Blocker } from './formReader.js';
 
 export type ApplyContext = {
@@ -26,7 +27,8 @@ export type ApplyContext = {
 
 // submitMayHaveGone: Submit was clicked (or, in mode B, the user was asked to click it) and the site hasn't
 // said no. From then on, anything short of a confirmation is unclear, so a retry can't apply twice.
-export type AttemptState = { submitMayHaveGone: boolean };
+// pageBefore (mode B): the final screen as the user got it, so only wording that appears after their Submit counts.
+export type AttemptState = { submitMayHaveGone: boolean; pageBefore?: PageBefore };
 
 export const unclear = (reason: string): ApplyResult => ({ outcome: 'unclear', reason: reason.slice(0, 2000) });
 

@@ -3,7 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { type Field, type Variant, isVariant, stepsFor, widgetKinds } from './forms.js';
 import {
-  postingKinds, renderCaptchaWidget, renderDone, renderLogin, renderPosting, renderSomethingWrong, renderStep, type PostingKind,
+  postingKinds, renderCaptchaWidget, renderDone, renderLogin, renderPosting, renderErrorWithDescription, renderSomethingWrong, renderStep, type PostingKind,
 } from './render.js';
 import { postedName } from './widgets.js';
 
@@ -19,7 +19,7 @@ type Session = { variant: Variant; nextStep: number; values: Map<string, string>
 
 // What the final Submit shows once the application is recorded. Real sites sometimes take it and then show
 // something that proves nothing, which Apply must report as unclear.
-export const afterSubmits = ['confirmation', 'blank', 'serverError', 'somethingWrong', 'stall'] as const;
+export const afterSubmits = ['confirmation', 'blank', 'serverError', 'somethingWrong', 'errorWithDescription', 'stall'] as const;
 export type AfterSubmit = (typeof afterSubmits)[number];
 type Behavior = { afterSubmit: AfterSubmit };
 
@@ -65,6 +65,7 @@ function afterSubmit(reply: FastifyReply, what: AfterSubmit): FastifyReply | Pro
     case 'blank': return html(reply, '');
     case 'serverError': return reply.code(500).type('text/plain').send('Internal Server Error');
     case 'somethingWrong': return html(reply, renderSomethingWrong());
+    case 'errorWithDescription': return html(reply, renderErrorWithDescription());
     // Never answers, as when the connection drops after the site got the form.
     case 'stall': return new Promise<never>(() => undefined);
   }
