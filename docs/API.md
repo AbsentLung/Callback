@@ -92,6 +92,12 @@ Fetch pulls jobs only from companies a user watches that have at least one board
 | POST | /answers | Save an approved answer |
 | PATCH / DELETE | /answers/:id | Edit / remove |
 
+## Activity (what the workers did and why)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /activity?kind=&cursor=&limit= | Newest first (`activityPageSchema`). Each item: `kind` (fetchRun, rescore, dailyPick, skipped, applyStep, applyEnded), `message` (the why, for display), `count` (jobs in that run, or null), `step`, `handoff`, the ids it points at (applicationId, searchProfileId, jobId, sourceId) and their display names (jobTitle, companyName, searchProfileName, sourceName). `skipped` is one row per search profile per run, with a count. Rows come from user_activity, written through `recordActivity` by Core and Fetch; a failed write is logged and never fails the work |
+
 ## Internal (Apply Service → Core, service token, not public)
 Every /internal/* request carries `Authorization: Bearer <CORE_SERVICE_TOKEN>`. Core compares it in constant time (`crypto.timingSafeEqual`) and refuses any /internal/* request without the right token (401), and refuses to serve /internal/* at all if the token isn't configured.
 

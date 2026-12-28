@@ -99,9 +99,9 @@ describe('GET /activity', () => {
   });
 
   it('keeps a row when the search profile it names is deleted', async () => {
-    await recordActivity(t.db, { userId: t.userId, kind: 'rescore', message: 'Rescored', searchProfileId: profileId }, onError);
-    await t.db.delete(matches);
-    await t.db.delete(searchProfiles).where(eq(searchProfiles.id, profileId));
+    const [gone] = await t.db.insert(searchProfiles).values({ userId: t.userId, name: 'Old', salaryFloor: 1 }).returning();
+    await recordActivity(t.db, { userId: t.userId, kind: 'rescore', message: 'Rescored', searchProfileId: gone!.id }, onError);
+    await t.db.delete(searchProfiles).where(eq(searchProfiles.id, gone!.id));
     expect((await list()).items[0]).toMatchObject({ searchProfileId: null, searchProfileName: null });
   });
 });

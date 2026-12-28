@@ -80,6 +80,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 
 - /me view (Joey, app-ui #80's contract): users.resumeUploadedAt is set on each upload; GET/PATCH /me and PUT /me/resume return meViewSchema (homeLocation { id, name, kind, path }, resumeName, resumeUploadedAt). Merging meSchema into meViewSchema is left to app-ui, as #80's comment says.
 
+- Activity (Joey): table user_activity (user_ prefix: it belongs to a user), typed columns plus a display-only message; written through db/activity.ts `recordActivity(db, events, onError)`, which never throws, so a failed write can't fail an apply or a fetch. Fetch writes its own rows (one fetchRun/rescore row per affected user; one skipped row per search profile per run, with a count). Paged by id, newest first. I wrote the shared contract (activity.ts); app-ui builds the screen from it.
+
 ## Stubs and limitations
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
 - docs/diagrams/2-data-model.png is not re-rendered (same tooling gap as in NOTES.md); d2.mjs is current.
@@ -93,3 +95,4 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - company_boards and companies are shared by all users, so any user can add or remove a board; fine for one user in v1, needs an admin role or per-user ownership in v3.
 - The anti-slop rules and thresholds are a first cut, untested against real qwen3:4b output; a rewrite adds a second LLM call inside Apply's 180 s draft budget.
 - Apply's engine.modeB "never ticks an attestation" test timed out once in a full run (897 s, 2026-12-28) and passed alone (13 s) and on the next full run: likely flaky under load, not investigated.
+- user_activity has no retention or pruning in v1; a few hundred rows a day for one user is fine.
