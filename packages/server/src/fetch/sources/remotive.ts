@@ -52,7 +52,7 @@ function toPosting(job: z.infer<typeof jobSchema>, raw: unknown): BoardPosting {
 
 export const remotive: BoardSource = {
   name: 'Remotive',
-  minIntervalHours: 6,
+  oncePerWindowHours: 6,
   async fetchFeed(http) {
     const feed = feedSchema.parse(await http.getJson(feedUrl));
     const postings: BoardPosting[] = [];

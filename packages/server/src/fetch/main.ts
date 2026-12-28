@@ -12,7 +12,7 @@ const config = loadConfig();
 const { db, pool } = createDb(config.databaseUrl);
 const queue = await createPgBossQueue(config.databaseUrl, config.scheduleTimeZone);
 const llm = createOllamaProvider(config.ollama);
-const deps = { db, http: createPoliteHttp(), log: jsonLog, llm };
+const deps = { db, http: createPoliteHttp(), log: jsonLog, llm, timeZone: config.scheduleTimeZone };
 
 await queue.work('fetch', (payload) => runFetch(deps, queue, payload));
 await queue.work('rescore', async ({ searchProfileId }) => {

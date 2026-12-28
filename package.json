@@ -21,7 +21,8 @@
     "test": "vitest run && npm test -w @callback/app",
     "db:generate": "npm run db:generate -w @callback/server",
     "db:migrate": "npm run db:migrate -w @callback/server",
-    "db:seed": "npm run db:seed -w @callback/server"
+    "db:seed": "npm run db:seed -w @callback/server",
+    "db:seed-geo": "npm run db:seed-geo -w @callback/server"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
