@@ -67,6 +67,9 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Approve writes a row for every draft (Joey): the request's answer if it has the question (matched like the bank), else the stored draft, else ''. Questions the request adds beyond the drafts are kept too.
 - Approve needs the attempt still open (mode A waiting for review: awaitingApproval keeps endedAt null); an ended attempt (handoff, failure, cancel) is a 409 and is resumed with retry. Note: the app's mock accepts approve on handoff rows and clears the handoff, which the real API doesn't.
 
+
+- Approve with a blank required answer (Joey) is a 400 naming the questions, and nothing is saved or sent. Alternative: send it and let the ATS reject it; rejected, that wastes an attempt.
+
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
