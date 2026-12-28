@@ -112,6 +112,8 @@ export const draftAnswersRequestSchema = z.object({
     question: z.string().trim().min(1).max(2000),
     // A select or radio question: the draft must be one of these.
     options: z.array(z.string().max(500)).max(200).optional(),
+    // As the form marks it; left out means optional.
+    required: z.boolean().optional(),
   })).min(1).max(100),
 });
 // A null answer (with null source and low confidence) means Core couldn't draft it: "Needs you".

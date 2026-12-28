@@ -133,6 +133,8 @@ export const applicationDrafts = pgTable(
     source: draftSourceEnum(),
     confidence: confidenceEnum(),
     saveToBank: boolean().notNull().default(false),
+    // As the form marks it; approve refuses a blank required answer.
+    required: boolean().notNull().default(false),
   },
   (t) => [index().on(t.applicationId)],
 );

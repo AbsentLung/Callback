@@ -44,7 +44,7 @@ beforeEach(async () => {
 });
 afterAll(() => t.close());
 
-const draft = async (questions: { question: string; options?: string[] }[]) => {
+const draft = async (questions: { question: string; options?: string[]; required?: boolean }[]) => {
   const res = await t.app.inject({
     method: 'POST', url: `/api/v1/internal/applications/${appId}/draft-answers`,
     headers: { authorization: `Bearer ${testServiceToken}` }, payload: { questions },
@@ -136,6 +136,13 @@ describe('POST /internal/applications/:id/draft-answers', () => {
     expect(res.json().answers.map((a: { answer: string }) => a.answer)).toEqual(['First draft', 'Platform']);
     expect(await stored()).toHaveLength(2);
     expect(llm.requests.at(-1)!.prompt).not.toContain('0. Why us?');
+  });
+
+  it('stores whether each question is required, optional when left out', async () => {
+    await draft([{ question: 'Gender', required: false }, { question: 'Last name', required: true }, { question: 'Phone' }]);
+    expect((await stored()).sort((a, b) => a.id - b.id).map((d) => [d.question, d.required])).toEqual([
+      ['Gender', false], ['Last name', true], ['Phone', false],
+    ]);
   });
 
   it('refuses an attempt that already ended', async () => {

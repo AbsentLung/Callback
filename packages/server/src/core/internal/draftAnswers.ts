@@ -10,7 +10,7 @@ import { normalizeQuestion } from '../answers/normalize.js';
 import { answerFromContact, type Contact, contactKind, loadContact } from './contactFacts.js';
 import { answerFromFacts, factKind } from './personalFacts.js';
 
-export type Question = { question: string; options?: string[] };
+export type Question = { question: string; options?: string[]; required?: boolean };
 type Draft = DraftAnswersResponse['answers'][number];
 type Proposal = Omit<Draft, 'question'>;
 type BankEntry = { id: number; answer: string; firstUsedAt: Date | null };
@@ -159,7 +159,7 @@ export async function draftAnswers(
       const p = proposals.get(key)!;
       await tx.insert(applicationDrafts).values({
         applicationId, question: q.question, answer: p.answer, source: p.source, confidence: p.confidence,
-        saveToBank: p.source === 'llm',
+        saveToBank: p.source === 'llm', required: q.required ?? false,
       });
       const used = fromSavedAnswer.has(key) ? bank.get(key) : undefined;
       if (used && !used.firstUsedAt) {
