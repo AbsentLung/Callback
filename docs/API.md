@@ -2,6 +2,8 @@
 
 Core Service is the only HTTP API. Fetch and Apply are queue workers with no endpoints. All routes are JSON under `/api/v1` and only ever touch the caller's own rows. In v1 there is no sign-in: Core listens on localhost only, one user is seeded, and an auth middleware stub sets that userId on every request. Real auth arrives in v3 by replacing the stub.
 
+CORS: only the Expo web dev origin (`http://localhost:8081` or `http://127.0.0.1:8081`) gets CORS headers. A write (POST, PUT, PATCH, DELETE) or preflight carrying any other `Origin` gets 403; requests with no `Origin` (the native app, Apply, curl) are unaffected.
+
 Table prefixes: `user_` = belongs to a user, `sp_` = belongs to a search profile, `sp_exc_` = a search profile's dealbreaker (exclusion).
 
 ## Me

@@ -9,6 +9,7 @@ import { applyRoutes } from './applications/applyRoutes.js';
 import { readRoutes as applicationReadRoutes } from './applications/readRoutes.js';
 import { registerAuthStub } from './authStub.js';
 import { maxDocumentBytes } from './documentUpload.js';
+import { registerCors } from './cors.js';
 import { registerErrorHandler } from './errors.js';
 import { internalRoutes } from './internal/internalRoutes.js';
 import { matchRoutes } from './jobs/matchRoutes.js';
@@ -28,6 +29,7 @@ export type CoreDeps = {
 
 export function buildApp(deps: CoreDeps): FastifyInstance {
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test' });
+  registerCors(app);
   registerAuthStub(app, deps.userId);
   registerErrorHandler(app);
   app.register(multipart, { limits: { fileSize: maxDocumentBytes, files: 1 } });
