@@ -48,7 +48,7 @@ it('Dismiss removes the attempt from Needs you and updates the counts', async ()
 });
 
 it('picks the reason and action in order: handoff first, then status', () => {
-  const base = { id: 1, title: 'T', companyName: 'C', mode: 'A' as const, appliedAt: null, location: null, salaryMin: null, salaryMax: null, unansweredDrafts: 0 };
+  const base = { id: 1, title: 'T', companyName: 'C', mode: 'A' as const, status: 'stopped' as const, error: null, appliedAt: null, location: null, salaryMin: null, salaryMax: null, unansweredDrafts: 0 };
   expect(needsYou({ ...base, handoff: 'unclear', status: 'stopped' }).action).toBe('resolve');
   expect(needsYou({ ...base, handoff: 'newQuestions', unansweredDrafts: 2 })).toEqual({ reason: 'New questions (2)', action: 'review' });
   expect(needsYou({ ...base, handoff: 'unsupported', status: 'stopped' })).toEqual({ reason: 'Form not supported', action: 'retry' });
@@ -56,8 +56,6 @@ it('picks the reason and action in order: handoff first, then status', () => {
   expect(needsYou({ ...base, handoff: null, status: 'running' })).toEqual({ reason: 'In progress', action: 'open' });
   expect(needsYou({ ...base, handoff: null, status: 'stopped', error: null })).toEqual({ reason: 'Stopped before submitting', action: 'retry' });
   expect(needsYou({ ...base, handoff: null, status: 'stopped', error: 'The form timed out' }).reason).toBe('The form timed out');
-  // Before Core sends status, no handoff still reads as ready for review.
-  expect(needsYou({ ...base, handoff: null }).action).toBe('review');
 });
 
 // Both used to read "Ready for review", and Resume opened a review with nothing to approve.

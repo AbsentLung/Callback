@@ -1,5 +1,5 @@
 import { companyNameKey } from '@callback/shared';
-import { and, eq, isNull, lt } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, or } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import { findOrCreateCompanies } from '../../db/companies.js';
 import { jobs } from '../../db/schema/index.js';
@@ -17,6 +17,10 @@ export type BoardSaveInput = {
   // source that isn't in it closes. Remotive: the full feed came back. Hacker News: the first
   // fetch of a new monthly thread, which closes the last thread's jobs.
   complete: boolean;
+  // Also close open jobs posted before this (Hacker News: the current thread's start).
+  closePostedBefore?: Date;
+  // Jobs still listed though their posting was invalid this time: kept open.
+  stillListed?: string[];
 };
 
 export type BoardSaveResult = SaveResult & { companies: number };
@@ -37,11 +41,17 @@ export async function saveBoardJobs(db: Db, input: BoardSaveInput): Promise<Boar
       total.inserted += r.inserted;
       total.updated += r.updated;
     }
-    if (!input.complete || input.jobs.length === 0) return total;
+    if (input.stillListed?.length) {
+      await tx.update(jobs).set({ lastSeen: input.fetchedAt })
+        .where(and(eq(jobs.sourceId, input.sourceId), inArray(jobs.externalId, input.stillListed)));
+    }
+    const missing = input.complete && input.jobs.length > 0 ? lt(jobs.lastSeen, input.fetchedAt) : undefined;
+    const old = input.closePostedBefore ? lt(jobs.postedAt, input.closePostedBefore) : undefined;
+    if (!missing && !old) return total;
     const closed = await tx
       .update(jobs)
       .set({ closedAt: input.fetchedAt })
-      .where(and(eq(jobs.sourceId, input.sourceId), isNull(jobs.closedAt), lt(jobs.lastSeen, input.fetchedAt)))
+      .where(and(eq(jobs.sourceId, input.sourceId), isNull(jobs.closedAt), or(missing, old)))
       .returning({ companyId: jobs.companyId, titleKey: jobs.titleKey });
     const titlesByCompany = new Map<number, Set<string>>();
     for (const c of closed) titlesByCompany.set(c.companyId, (titlesByCompany.get(c.companyId) ?? new Set()).add(c.titleKey));

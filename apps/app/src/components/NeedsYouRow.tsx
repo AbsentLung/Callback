@@ -32,7 +32,6 @@ export function needsYou(a: ApplicationListItem): { reason: string; action: Need
   }
   if (a.status === 'running') return { reason: 'In progress', action: 'open' };
   if (a.status === 'stopped') return { reason: a.error ?? 'Stopped before submitting', action: 'retry' };
-  // waitingForReview, or no status yet from an older Core.
   return { reason: a.unansweredDrafts > 0 ? `New questions (${a.unansweredDrafts})` : 'Ready for review', action: 'review' };
 }
 

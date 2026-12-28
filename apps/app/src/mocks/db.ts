@@ -1,14 +1,11 @@
 import type {
-  ApplicationDetail, ApplicationDraft, ApplicationStatus, Education, Location, Match, MeView, SearchProfileView, UserQuestions, UserSkill, WatchedCompany, WorkHistory,
+  ApplicationDetail, ApplicationDraft, Education, Location, Match, MeView, SearchProfileView, UserQuestions, UserSkill, WatchedCompany, WorkHistory,
 } from '@callback/shared';
 import { manhattan, nyc, us, williamsburg } from './picklists';
 
 // Stored fields only; handlers derive unansweredDrafts and capUsed like Core would.
-// status and error are always set here, as Core will return them.
-export type MockApplication = Omit<ApplicationDetail, 'drafts' | 'unansweredDrafts' | 'capUsed' | 'status' | 'error'> & {
+export type MockApplication = Omit<ApplicationDetail, 'drafts' | 'unansweredDrafts' | 'capUsed'> & {
   dismissedAt: string | null;
-  status: ApplicationStatus;
-  error: string | null;
 };
 export type MockDraft = ApplicationDraft & { applicationId: number };
 

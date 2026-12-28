@@ -8,6 +8,7 @@ import { HttpError, notFound } from '../errors.js';
 import type { AttemptEvents } from './attemptEvents.js';
 import { loadListItem } from './readRoutes.js';
 import { startApply } from './startApply.js';
+import { endedFields, unclearBecause } from './unclear.js';
 
 type Deps = { db: Db; queue: JobQueue; events: AttemptEvents };
 
@@ -40,7 +41,7 @@ export async function applyRoutes(api: FastifyInstance, { db, queue, events }: D
     // endedAt IS NULL guards against Apply finishing it between the read and this write.
     const updated = await db
       .update(applications)
-      .set({ cancelledAt: now, endedAt: now })
+      .set({ cancelledAt: now, endedAt: now, ...endedFields(unclearBecause.cancelled) })
       .where(and(eq(applications.id, id), isNull(applications.endedAt)))
       .returning({ id: applications.id });
     if (updated.length === 0) throw new HttpError(409, 'This application has already finished');

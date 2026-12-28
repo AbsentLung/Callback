@@ -18,7 +18,10 @@ export const applicationListItemSchema = z.object({
   title: z.string(),
   companyName: z.string(),
   mode: applyModeSchema,
+  status: applicationStatusSchema,
   handoff: handoffSchema.nullable(),
+  // Why it stopped: Apply's error, the unclear reason, or the user's answer to resolve.
+  error: z.string().nullable(),
   appliedAt: timestampSchema.nullable(),
   location: z.string().nullable(),
   salaryMin: z.number().int().nullable(),
@@ -26,9 +29,6 @@ export const applicationListItemSchema = z.object({
   // Drafts with no answer: "New questions (n)" on a Needs you row.
   // Blank required drafts only; a blank optional one doesn't block approve.
   unansweredDrafts: z.number().int().nonnegative(),
-  // Optional until Core returns them. error: why an ended attempt stopped, e.g. "It didn't" on an unclear one.
-  status: applicationStatusSchema.optional(),
-  error: z.string().nullable().optional(),
 });
 export type ApplicationListItem = z.infer<typeof applicationListItemSchema>;
 
