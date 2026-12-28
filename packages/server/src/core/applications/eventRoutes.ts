@@ -42,12 +42,17 @@ export async function eventRoutes(api: FastifyInstance, { db, events }: Deps): P
     // Writing to the raw response skips Fastify's headers, so the CORS ones from onRequest are copied here.
     reply.hijack();
     const raw = reply.raw;
+    const fastifyHeaders = Object.entries(reply.getHeaders()).filter(
+      (h): h is [string, string | number | string[]] => h[1] !== undefined,
+    );
     raw.writeHead(200, {
-      ...reply.getHeaders(),
+      ...Object.fromEntries(fastifyHeaders),
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-cache',
       connection: 'keep-alive',
     });
+    // Send the headers now; otherwise a client waits until the first event, which may be minutes away.
+    raw.flushHeaders();
     const heartbeat = setInterval(() => raw.write(': keep-alive\n\n'), heartbeatMs);
     const close = () => {
       clearInterval(heartbeat);
