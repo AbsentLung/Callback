@@ -25,6 +25,8 @@ export const schedules: { name: QueueName; cron: string }[] = [
 // notes on a small local model can outlast pg-boss's 15-minute default.
 export const queueOptions: Partial<Record<QueueName, { expireInSeconds: number }>> = {
   dailyPick: { expireInSeconds: 2 * 60 * 60 },
+  // A new Hacker News thread is ~320 comments at 1.5 s each, plus every company board.
+  fetch: { expireInSeconds: 2 * 60 * 60 },
 };
 
 export type SendOptions = { retryLimit: number; expireInSeconds: number; heartbeatSeconds: number };
@@ -48,5 +50,7 @@ export interface JobQueue {
   ): Promise<void>;
   /** Cancels queued or running jobs whose payload contains `match`; returns how many. */
   cancel<N extends QueueName>(name: N, match: Partial<QueuePayload<N>>): Promise<number>;
+  /** Whether a queued, retrying or running job's payload contains `match`. */
+  hasOpenJob<N extends QueueName>(name: N, match: Partial<QueuePayload<N>>): Promise<boolean>;
   stop(): Promise<void>;
 }

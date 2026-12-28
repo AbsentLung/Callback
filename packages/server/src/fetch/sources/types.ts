@@ -1,3 +1,4 @@
+import type { LlmProvider } from '../../llm/llm.js';
 import type { employmentTypes, workSetups } from '@callback/shared';
 import type { JsonGetter } from './http.js';
 
@@ -63,11 +64,27 @@ export type FeedResult = {
   invalidCount: number;
   // True only when this is the board's whole current list, so missing jobs can close.
   complete: boolean;
+  // Open jobs on this source posted before this close (Hacker News: when the current thread began).
+  closePostedBefore?: Date;
+  // Items fully handled this run, so later runs skip them (see source_items).
+  itemsSeen?: string[];
+  // Items that held no job in a shape the rules read; they're tried again next run.
+  unparsed?: number;
+  // Items whose request failed; skipped this run and tried again next run.
+  failed?: number;
+  // Ids of invalid postings that could still be read: those jobs are still listed, so they
+  // don't block closing the rest (Joey, 2026-12-28). Only an unreadable id blocks it.
+  invalidIds?: string[];
 };
+
+// llm: for sources whose items need reading (Hacker News comments the rules can't parse).
+export type FeedContext = { seenItemIds: ReadonlySet<string>; llm?: LlmProvider };
 
 export interface BoardSource {
   name: BoardName;
-  fetchFeed(http: JsonGetter): Promise<FeedResult>;
+  // Skip the call when the last one was this recent, counting manual refreshes too.
+  minIntervalHours?: number;
+  fetchFeed(http: JsonGetter, ctx: FeedContext): Promise<FeedResult>;
 }
 
 export function parseDate(value: string | number | null | undefined): Date | null {
