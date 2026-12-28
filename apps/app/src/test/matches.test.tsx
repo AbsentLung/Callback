@@ -1,4 +1,6 @@
 import { fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
+import { http, HttpResponse } from 'msw/http';
+import { API_URL } from '../api/client';
 import { db, match } from '../mocks/db';
 import { server } from '../mocks/server';
 import { renderApp } from './renderApp';
@@ -82,4 +84,10 @@ it('loads the next page through the cursor when the list reaches its end', async
   await fireEvent(screen.getByLabelText('Matches'), 'endReached');
   await waitFor(() => expect(urls.some((url) => url.includes('cursor=25'))).toBe(true));
   server.events.removeListener('request:start', listener);
+});
+
+it('says so when the search profiles fail to load', async () => {
+  server.use(http.get(`${API_URL}/search-profiles`, () => HttpResponse.json({ error: 'Core is down' }, { status: 500 })));
+  await renderApp(routes, '/matches');
+  await screen.findByText('Couldn’t load search profiles: Core is down');
 });
