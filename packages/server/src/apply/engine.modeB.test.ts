@@ -91,14 +91,27 @@ describe('mode B', () => {
     await closeAll(page);
   });
 
-  it('asks the user for a required answer it does not have, then carries on', async () => {
-    const c = core(fullBank.filter(([q]) => q !== 'Why do you want to work here?'));
+  it('waits for the user on a required question Core could not answer (null draft), then carries on', async () => {
+    const c = core();
+    c.override('Why do you want to work here?', { answer: null, source: null, confidence: 'low' });
     const { page, run } = await start('standard', c);
     await yourTurn(c);
-    expect(c.events.at(-1)?.message).toContain('Why do you want to work here?');
+    expect(c.events.at(-1)?.message)
+      .toBe('Fill these in the browser, then click Next. Needs you: Why do you want to work here?');
+    expect(await page.getByLabel('Why do you want to work here?').inputValue()).toBe('');
     await page.getByLabel('Why do you want to work here?').fill('Typed by me.');
     await page.getByRole('button', { name: 'Next' }).click();
     expect(await run).toEqual({ outcome: 'dryRun' });
+    expect(c.results).toEqual([]);
+    await closeAll(page);
+  });
+
+  it('leaves an optional null draft blank without stopping', async () => {
+    const c = core([...fullBank, ['How did you hear about us?', 'unused']]);
+    c.override('How did you hear about us?', { answer: null, source: null, confidence: 'low' });
+    const { page, run } = await start('standard', c);
+    expect(await run).toEqual({ outcome: 'dryRun' });
+    expect(c.events.filter((e) => e.step === 'waitingForYou')).toEqual([]);
     await closeAll(page);
   });
 

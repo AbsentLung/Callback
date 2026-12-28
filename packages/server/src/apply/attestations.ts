@@ -8,7 +8,10 @@ export function isAttestation(q: FormQuestion): boolean {
   return q.kind === 'checkbox' && attestationLabel.test(q.label);
 }
 
-/** Attestations are ticked only from a saved answer, never from a generated draft, in every mode. */
+/**
+ * Attestations are ticked only from a saved answer, never from a generated draft, in every mode.
+ * A generated one becomes a null draft, so it needs the user like any question Core couldn't answer.
+ */
 export function guardAttestation(q: FormQuestion, draft: DraftAnswer): DraftAnswer {
-  return isAttestation(q) && draft.source !== 'answerBank' ? { ...draft, answer: '' } : draft;
+  return isAttestation(q) && draft.source !== 'answerBank' ? { ...draft, answer: null } : draft;
 }
