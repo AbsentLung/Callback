@@ -49,6 +49,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - CORS is a ~20-line onRequest hook (core/cors.ts) instead of @fastify/cors, to avoid a new dependency; allowed origins are the two Expo web dev URLs, hardcoded. Writes and preflights from any other Origin (including "null") get 403, so a web page can't drive the localhost API; requests without Origin pass.
 - Watched companies (Joey asked for list/add/remove; shape mine, in shared): POST takes `{ companyId }` or `{ name }`, since a company only exists once jobs are fetched and jobs need a board; a name matches an existing company case-insensitively. Alternative: a separate POST /companies; rejected as one more call for the same step.
 - Boards are limited to Greenhouse, Lever and Ashby (Fetch's adapters, `boardSourceNames` in shared). Adding a board doesn't queue a fetch; the 6-hourly schedule picks it up.
+- Anti-slop (Q31, Joey: regenerate once, then null): free-text LLM answers are checked for banned phrases, more than one em dash, generic openers ("As a…", "I'm excited…") and 4+ sentences within 3 words of each other; failures go back in one rewrite call listing each problem; still failing (or the rewrite call fails) → Needs you. Option answers aren't checked (they're the form's wording). The system prompt also asks for short answers, varied sentences, no em dashes.
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
@@ -63,3 +64,4 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Core can't tell an optional EEO question from a required one (the request has no `required` flag), so an unanswered EEO draft returns null and shows in review as Needs you; Apply leaves optional ones blank.
 - Fact detection matches known question shapes; an oddly worded fact question can still reach the model, which is told to return null for personal facts.
 - company_boards and companies are shared by all users, so any user can add or remove a board; fine for one user in v1, needs an admin role or per-user ownership in v3.
+- The anti-slop rules and thresholds are a first cut, untested against real qwen3:4b output; a rewrite adds a second LLM call inside Apply's 180 s draft budget.
