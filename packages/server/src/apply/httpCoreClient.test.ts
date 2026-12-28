@@ -13,7 +13,8 @@ beforeAll(async () => {
     if (req.headers.authorization !== `Bearer ${token}`) return reply.code(401).send({ error: 'Unauthorized' });
   });
   const base = '/api/v1/internal/applications/:id';
-  core.get(base, async () => ({ mode: 'B', url: 'https://jobs.acme.com/1', resumeKey: 'resumes/1.pdf', resumeName: 'My CV.pdf', autopilot: 'confident' }));
+  core.get(base, async () => ({ mode: 'B', url: 'https://jobs.acme.com/1', resumeKey: 'resumes/1.pdf', resumeName: 'My CV.pdf', autopilot: 'confident',
+    source: 'Greenhouse', externalId: '1', boardToken: 'acme' }));
   core.get(`${base}/answers`, async () => ({ appliedAt: null, answers: [{ question: 'Why us?', answer: 'Mine.' }] }));
   core.post(`${base}/draft-answers`, async (req) => {
     const { questions } = req.body as { questions: { question: string }[] };
@@ -31,7 +32,8 @@ describe('HttpCoreClient', () => {
   const client = () => new HttpCoreClient(url, token);
 
   it('reads the application and its approved answers', async () => {
-    expect(await client().getApplication(7)).toEqual({ mode: 'B', url: 'https://jobs.acme.com/1', resumeKey: 'resumes/1.pdf', resumeName: 'My CV.pdf', autopilot: 'confident' });
+    expect(await client().getApplication(7)).toEqual({ mode: 'B', url: 'https://jobs.acme.com/1', resumeKey: 'resumes/1.pdf', resumeName: 'My CV.pdf', autopilot: 'confident',
+    source: 'Greenhouse', externalId: '1', boardToken: 'acme' });
     expect((await client().approvedAnswers(7)).answers).toEqual([{ question: 'Why us?', answer: 'Mine.' }]);
   });
 
@@ -47,6 +49,11 @@ describe('HttpCoreClient', () => {
     await client().result(7, { outcome: 'handoff', handoff: 'login' });
     expect(received.at(-2)).toMatchObject({ path: 'progress', body: { step: 'drafting', message: 'Filled 3 of 4 fields' } });
     expect(received.at(-1)).toEqual({ path: 'result', body: { outcome: 'handoff', handoff: 'login' } });
+  });
+
+  it('sends a dry run as a result, so Core ends the attempt', async () => {
+    await client().result(7, { outcome: 'dryRun' });
+    expect(received.at(-1)).toEqual({ path: 'result', body: { outcome: 'dryRun' } });
   });
 
   it('checks bodies before they leave', async () => {

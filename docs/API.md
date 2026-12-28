@@ -2,6 +2,8 @@
 
 Core Service is the only HTTP API. Fetch and Apply are queue workers with no endpoints. All routes are JSON under `/api/v1` and only ever touch the caller's own rows. In v1 there is no sign-in: Core listens on localhost only, one user is seeded, and an auth middleware stub sets that userId on every request. Real auth arrives in v3 by replacing the stub.
 
+CORS: only the Expo web dev origin (`http://localhost:8081` or `http://127.0.0.1:8081`) gets CORS headers. A write (POST, PUT, PATCH, DELETE) or preflight carrying any other `Origin` gets 403; requests with no `Origin` (the native app, Apply, curl) are unaffected.
+
 Table prefixes: `user_` = belongs to a user, `sp_` = belongs to a search profile, `sp_exc_` = a search profile's dealbreaker (exclusion).
 
 ## Me
@@ -48,6 +50,18 @@ Search profile detail (GET /search-profiles/:id, and the body POST and PUT retur
 | GET | /companies?q= | Search companies |
 | GET | /markets, /company-sizes, /sources | Full lists |
 
+## Watched companies and boards (what Fetch fetches)
+
+Fetch pulls jobs only from companies a user watches that have at least one board. Shapes are in `packages/shared/src/watchedCompanies.ts`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /me/watched-companies | `[{ id, name, boards: [{ sourceId, sourceName, boardToken }] }]`, by name |
+| POST | /me/watched-companies | `{ companyId }` or `{ name }` (an existing company is reused, case-insensitive; else created) → 201 the watched company; 404 unknown id, 409 already watched |
+| DELETE | /me/watched-companies/:companyId | Stop watching (the company and its boards stay) → 204; 404 if not watched |
+| POST | /companies/:id/boards | `{ sourceId, boardToken }` → 201 the board. Only Greenhouse, Lever and Ashby have boards (else 400); token is letters, digits, `.`, `-`, `_`; 409 if that source's token is already a board (of any company) |
+| DELETE | /companies/:id/boards/:sourceId/:boardToken | Remove a board → 204; 404 if missing |
+
 ## Matches (jobs found for you)
 | Method | Path | What it does |
 |---|---|---|
@@ -59,16 +73,16 @@ Search profile detail (GET /search-profiles/:id, and the body POST and PUT retur
 ## Applications
 | Method | Path | What it does |
 |---|---|---|
-| POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C, default users.defaultMode) → 201 `{ id }`. 409 if: no resume, job closed, an attempt at that company is running, or the company cap is reached (submitted attempts only) |
+| POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C, default users.defaultMode) → 201 with the application list item (`applicationListItemSchema`). 409 if: no resume, job closed, an attempt at that company is running, or the company cap is reached (submitted attempts only) |
 | GET | /applications?tab=needsYou\|applied&q=&cursor= | List: title, company, mode, handoff, appliedAt, location, salaryMin/Max, unansweredDrafts. `needsYou` = not yet submitted (appliedAt null) and not dismissed; `applied` (default) = submitted, newest first. `q` matches title or company name, case-insensitive. Response has `counts` { needsYou, applied } across all tabs, ignoring `q` |
 | GET | /applications/:id | Detail: job as applied, answers sent, `resumeName` (original filename), `capUsed` (submitted applications to the same company, by companyId through match → job, within the user's cap window). While `appliedAt` is null it also returns `drafts` from application_drafts: { id, question, answer (null = needs you), source (answerBank \| llm \| null), confidence (high \| medium \| low \| null), saveToBank } |
 | GET | /applications/:id/events | SSE: live progress from Apply. Each event is { step, message, at }; `step` is one of opening, reading, drafting, waitingForYou, submitting |
 | PUT | /applications/:id/cover-letter | Upload a cover letter for this application (multipart), sets coverLetterKey |
 | PATCH | /applications/:id/drafts/:draftId | Save for later: { answer?, saveToBank? } updates one application_drafts row (a blank answer is stored as null, i.e. needs you); returns the updated draft. 409 once appliedAt is set |
-| POST | /applications/:id/approve | Review mode: approve drafted answers (each with saveToBank), let Apply submit |
+| POST | /applications/:id/approve | Review mode: `{ answers: [{ question, answer, saveToBank }] }` replaces this attempt's application_answers, with a row for every draft (the request's answer, else the stored draft, else ''); each non-blank answer with saveToBank is saved to user_answers (approved), updating an existing answer for the same question (case-insensitive) rather than adding one; then re-sends apply for the same id so Apply's mode A fills and submits. 202, no body. 400 if a required draft's answer is blank. 409 once the attempt has ended or was submitted (an ended attempt is resumed with retry) |
 | POST | /applications/:id/cancel | Stop a queued or running apply: sets cancelledAt and endedAt, cancels the pg-boss job → 204; 409 if it already ended |
-| POST | /applications/:id/retry | Needs you → Resume: re-sends apply with the same applicationId in its mode. Re-checks the company cap (409 if at cap) and 409 if an attempt is already running. 202 with the list item |
-| POST | /applications/:id/dismiss | Sets dismissedAt, so it leaves Needs you; a running attempt is cancelled first. 204 |
+| POST | /applications/:id/retry | Needs you → Resume: creates a new application row (same match, mode, resume, cover letter and job snapshot), copies its drafts, sets the old row's dismissedAt (it stays as history) and sends apply for the new id. 409 if the old attempt is still running or was submitted, if another attempt at that company is running, or at the company cap. 202 with the new list item |
+| POST | /applications/:id/dismiss | Sets dismissedAt, so it leaves Needs you; a running attempt is cancelled first (cancelledAt, endedAt, pg-boss cancel). 204; repeat dismisses are no-ops; 409 once submitted |
 | GET | /applications/:id/resume | Download the resume that was sent |
 
 ## Answers (your answer bank, user_answers)
@@ -83,9 +97,9 @@ Every /internal/* request carries `Authorization: Bearer <CORE_SERVICE_TOKEN>`. 
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | /internal/applications/:id | `{ mode, url, resumeKey, resumeName, autopilot }` (`applyTargetSchema`): what the Apply worker needs to start; `resumeName` is the uploaded file name (null if unknown), `autopilot` the user's setting |
+| GET | /internal/applications/:id | `{ mode, url, resumeKey, resumeName, autopilot, source, externalId, boardToken }` (`applyTargetSchema`): what the Apply worker needs to start; `resumeName` is the uploaded file name (null if unknown), `autopilot` the user's setting; `source` and `externalId` say where the job came from; `boardToken` is the company's board on that source, null if it has none or more than one |
 | GET | /internal/applications/:id/answers | `{ appliedAt, answers: [{ question, answer }] }` from application_answers (Core writes them on approve). Mode A: answers present and appliedAt null → approved pass; no answers → review pass |
-| POST | /internal/applications/:id/draft-answers | Form questions (with options for select/radio) in → one draft per question, in order. A saved answer is reused word for word only on an exact match (ignoring case, whitespace, punctuation) → source answerBank, confidence high; otherwise the LLM drafts (source llm, confidence medium or low). `answer` and `source` are null (confidence low) when Core can't answer: "Needs you". Writes new questions to application_drafts; repeat calls return existing drafts unchanged. 409 once the attempt has ended |
+| POST | /internal/applications/:id/draft-answers | Form questions (with options for select/radio, and `required` as the form marks it; left out = optional) in → one draft per question, in order. A saved answer is reused word for word only on an exact match (ignoring case, whitespace, punctuation) → source answerBank, confidence high; otherwise the LLM drafts (source llm, confidence medium or low); a free-text draft that fails the anti-slop check (Q31) is rewritten once, then becomes null. `answer` and `source` are null (confidence low) when Core can't answer: "Needs you". Writes new questions to application_drafts; repeat calls return existing drafts unchanged. 409 once the attempt has ended |
 | POST | /internal/applications/:id/progress | Apply reports a step (opening \| reading \| drafting \| waitingForYou \| submitting); Core fans it out over SSE |
 | POST | /internal/applications/:id/result | Submitted / failed / handoff (login, newQuestions, unsupported) / awaitingApproval (mode A drafts ready for review) / dryRun (stopped before the final Submit: sets endedAt only, so the attempt stops blocking its company and isn't counted as submitted) |
 

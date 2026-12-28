@@ -1,3 +1,4 @@
+import { applicationListItemSchema } from '@callback/shared';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -60,6 +61,10 @@ describe('POST /matches/:id/apply', () => {
     const res = await apply(matchId);
     expect(res.statusCode).toBe(201);
     const { id } = res.json();
+    expect(applicationListItemSchema.parse(res.json())).toEqual({
+      id, title: 'Engineer', companyName: 'Acme', mode: 'A', handoff: null, appliedAt: null,
+      location: 'Brooklyn', salaryMin: 150000, salaryMax: null, unansweredDrafts: 0,
+    });
     expect(await attempt(id)).toMatchObject({
       mode: 'A', title: 'Engineer', companyName: 'Acme', workSetup: 'hybrid', salaryMin: 150000,
       summary: 'Build things', location: 'Brooklyn', resumeKey: 'resumes/1/cv.pdf',

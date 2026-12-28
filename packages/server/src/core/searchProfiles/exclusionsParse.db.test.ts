@@ -76,11 +76,11 @@ describe('POST /search-profiles/:id/exclusions/parse', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       keywords: ['on-call', 'Coinbase', 'php'],
-      companyIds: [acme!.id],
-      skillIds: [await idByName(skills, 'Go')],
-      marketIds: [await idByName(markets, 'Crypto')],
-      companySizeIds: [enterprise!.id],
-      sourceIds: [await idByName(sources, 'LinkedIn')],
+      companies: [{ id: acme!.id, name: 'Acme Corp' }],
+      skills: [{ id: await idByName(skills, 'Go'), name: 'Go' }],
+      markets: [{ id: await idByName(markets, 'Crypto'), name: 'Crypto' }],
+      companySizes: [{ id: enterprise!.id, name: 'Enterprise' }],
+      sources: [{ id: await idByName(sources, 'LinkedIn'), name: 'LinkedIn' }],
     });
 
     const prompt = llm.requests[0]!;

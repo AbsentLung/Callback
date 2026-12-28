@@ -89,6 +89,13 @@ async function capUsed(db: Db, userId: number, applicationId: number): Promise<n
   return row!.n;
 }
 
+// One row in list shape: what apply and retry return, so the app can add it to the list as-is.
+export async function loadListItem(db: Db, userId: number, id: number): Promise<ApplicationListItem> {
+  const [row] = await usersApplications(db).where(and(eq(applications.id, id), eq(searchProfiles.userId, userId)));
+  if (!row) throw notFound('Application');
+  return toItem(row);
+}
+
 async function loadDetail(db: Db, userId: number, id: number): Promise<ApplicationDetail> {
   const [row] = await db
     .select({

@@ -1,7 +1,7 @@
-import { eq } from 'drizzle-orm';
+import { eq, ne } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  applicationAnswers, applications, companies, jobs, matches, searchProfiles, sources, users,
+  applicationAnswers, applications, companies, companyBoards, jobs, matches, searchProfiles, sources, users,
 } from '../../db/schema/index.js';
 import { buildApp } from '../app.js';
 import { createTestApp, noLlm, resetDb, type TestApp, testServiceToken } from '../testApp.js';
@@ -11,6 +11,8 @@ import { companyRow } from '../../db/companies.js';
 let t: TestApp;
 let appId: number;
 let matchId: number;
+let companyId: number;
+let source: typeof sources.$inferSelect;
 beforeAll(async () => {
   t = await createTestApp();
 });
@@ -20,6 +22,8 @@ beforeEach(async () => {
   const [p] = await t.db.insert(searchProfiles).values({ userId: t.userId, name: 'SWE', salaryFloor: 1 }).returning();
   const [c] = await t.db.insert(companies).values(companyRow('Acme')).returning();
   const [s] = await t.db.select().from(sources).limit(1);
+  source = s!;
+  companyId = c!.id;
   const [j] = await t.db.insert(jobs).values({
     companyId: c!.id, sourceId: s!.id, externalId: 'e1', url: 'https://example.com/j',
     title: 'Engineer', titleKey: 'engineer', raw: {},
@@ -67,10 +71,21 @@ describe('GET /internal/applications/:id', () => {
   it('returns what Apply needs to start, with the user’s autopilot setting', async () => {
     expect((await internal('GET', '')).json()).toEqual({
       mode: 'A', url: 'https://example.com/j', resumeKey: 'resumes/1/x.pdf',
-      resumeName: 'Joey CV.pdf', autopilot: 'confident',
+      resumeName: 'Joey CV.pdf', autopilot: 'confident', source: source.name, externalId: 'e1', boardToken: null,
     });
     const res = await t.app.inject({ method: 'GET', url: '/api/v1/internal/applications/999999', headers: bearer });
     expect(res.statusCode).toBe(404);
+  });
+
+  it('gives the board token only when the company has exactly one board on the job’s source', async () => {
+    const token = async () => (await internal('GET', '')).json().boardToken;
+    const [other] = await t.db.select().from(sources).where(ne(sources.id, source.id)).limit(1);
+    await t.db.insert(companyBoards).values({ companyId, sourceId: other!.id, boardToken: 'acme-elsewhere' });
+    expect(await token()).toBeNull();
+    await t.db.insert(companyBoards).values({ companyId, sourceId: source.id, boardToken: 'acme' });
+    expect(await token()).toBe('acme');
+    await t.db.insert(companyBoards).values({ companyId, sourceId: source.id, boardToken: 'acme-eu' });
+    expect(await token()).toBeNull();
   });
 
   it('returns approved answers in order, and appliedAt', async () => {

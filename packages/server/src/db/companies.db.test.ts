@@ -21,7 +21,7 @@ describe('company name keys', () => {
   afterAll(() => pool.end());
 
   it('the migration backfill computes the same key as companyNameKey', async () => {
-    const migration = readFileSync(join(migrationsFolder, '0004_source_kind_company_key.sql'), 'utf8');
+    const migration = readFileSync(join(migrationsFolder, '0005_source_kind_company_key.sql'), 'utf8');
     const expr = /\/\* nameKey:start \*\/(.+)\/\* nameKey:end \*\//.exec(migration)![1]!;
     const values = sql.join(names.map((n) => sql`(${n})`), sql`, `);
     const { rows } = await db.execute<{ name: string; key: string }>(

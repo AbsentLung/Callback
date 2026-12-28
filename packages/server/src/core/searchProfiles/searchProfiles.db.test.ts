@@ -1,3 +1,4 @@
+import { searchProfileListItemSchema, searchProfileViewSchema } from '@callback/shared';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -24,6 +25,7 @@ const call = (method: Method, url: string, payload?: object) =>
 const noExclusions = {
   keywords: [], companyIds: [], skillIds: [], marketIds: [], companySizeIds: [], sourceIds: [],
 };
+const noNamed = { keywords: [], companies: [], skills: [], markets: [], companySizes: [], sources: [] };
 
 async function createProfile(): Promise<number> {
   const res = await call('POST', '/search-profiles', { name: 'Senior SWE', salaryFloor: 180000 });
@@ -40,7 +42,7 @@ describe('search profiles', () => {
     const detail = (await call('GET', `/search-profiles/${id}`)).json();
     expect(detail).toMatchObject({
       name: 'Senior SWE', salaryCeiling: null, remoteOk: true, partTimeOk: false,
-      jobTitles: [], locations: [], exclusions: noExclusions,
+      jobTitles: [], locations: [], exclusions: noNamed,
     });
     expect(t.queue.sent).toEqual([{ name: 'fetch', data: { searchProfileId: id } }]);
     expect((await call('GET', '/search-profiles')).json()).toHaveLength(1);
@@ -80,16 +82,19 @@ describe('search profiles', () => {
     const id = await createProfile();
     const [company] = await t.db.insert(companies).values(companyRow('Crypto Co')).returning();
     const [source] = await t.db.select().from(sources).limit(1);
-    const marketId = (await t.db.select().from(markets).limit(1))[0]!.id;
+    const [market] = await t.db.select().from(markets).limit(1);
     const exclusions = {
       ...noExclusions, keywords: ['crypto', 'Crypto', 'web3'], companyIds: [company!.id],
-      marketIds: [marketId], sourceIds: [source!.id],
+      marketIds: [market!.id], sourceIds: [source!.id],
     };
     const res = await call('PUT', `/search-profiles/${id}/exclusions`, exclusions);
-    expect(res.json().exclusions).toEqual({ ...exclusions, keywords: ['crypto', 'web3'] });
+    expect(res.json().exclusions).toEqual({
+      ...noNamed, keywords: ['crypto', 'web3'], companies: [{ id: company!.id, name: 'Crypto Co' }],
+      markets: [{ id: market!.id, name: market!.name }], sources: [{ id: source!.id, name: source!.name }],
+    });
 
     await call('PUT', `/search-profiles/${id}/exclusions`, noExclusions);
-    expect((await call('GET', `/search-profiles/${id}`)).json().exclusions).toEqual(noExclusions);
+    expect((await call('GET', `/search-profiles/${id}`)).json().exclusions).toEqual(noNamed);
 
     const bad = await call('PUT', `/search-profiles/${id}/exclusions`, { ...noExclusions, skillIds: [999999] });
     expect(bad.json()).toEqual({ error: 'Unknown skill' });
@@ -135,5 +140,55 @@ describe('search profiles', () => {
 
     expect((await call('POST', '/search-profiles', { name: 'No floor' })).statusCode).toBe(400);
     expect((await call('PATCH', `/search-profiles/${id}`, {})).statusCode).toBe(400);
+  });
+});
+
+describe('screen 8', () => {
+  const full = (overrides: object = {}) => ({
+    name: 'Staff SWE', salaryFloor: 200000, salaryCeiling: null, remoteOk: true, hybridOk: false, onsiteOk: false,
+    fullTimeOk: true, partTimeOk: false, contractOk: true, internOk: false,
+    jobTitles: ['Staff Engineer', 'staff engineer', 'Principal Engineer'], locationIds: [], exclusions: noExclusions,
+    ...overrides,
+  });
+
+  it('lists each profile with its locations', async () => {
+    const id = await createProfile();
+    const brooklyn = await idOf(locations, 'Brooklyn');
+    await call('PUT', `/search-profiles/${id}/locations`, { locationIds: [brooklyn] });
+    const [item] = (await call('GET', '/search-profiles')).json();
+    expect(searchProfileListItemSchema.parse(item).locations.map((l) => l.id)).toEqual([brooklyn]);
+  });
+
+  it('PUT saves the whole profile in one go and queues one rescore', async () => {
+    const id = await createProfile();
+    const brooklyn = await idOf(locations, 'Brooklyn');
+    const [company] = await t.db.insert(companies).values(companyRow('Crypto Co')).returning();
+    t.queue.sent.length = 0;
+
+    const res = await call('PUT', `/search-profiles/${id}`, full({
+      locationIds: [brooklyn, brooklyn], exclusions: { ...noExclusions, keywords: ['web3'], companyIds: [company!.id] },
+    }));
+    expect(res.statusCode).toBe(200);
+    const view = searchProfileViewSchema.parse(res.json());
+    expect(view).toMatchObject({
+      name: 'Staff SWE', salaryFloor: 200000, hybridOk: false, contractOk: true,
+      jobTitles: ['Staff Engineer', 'Principal Engineer'],
+      exclusions: { ...noNamed, keywords: ['web3'], companies: [{ id: company!.id, name: 'Crypto Co' }] },
+    });
+    expect(view.locations.map((l) => l.id)).toEqual([brooklyn]);
+    expect(t.queue.sent).toEqual([{ name: 'rescore', data: { searchProfileId: id } }]);
+  });
+
+  it('PUT writes nothing when any part is invalid, and needs every field', async () => {
+    const id = await createProfile();
+    await call('PUT', `/search-profiles/${id}/job-titles`, { titles: ['Keep me'] });
+    t.queue.sent.length = 0;
+    const bad = await call('PUT', `/search-profiles/${id}`, full({ exclusions: { ...noExclusions, skillIds: [999999] } }));
+    expect(bad.json()).toEqual({ error: 'Unknown skill' });
+    expect((await call('PUT', `/search-profiles/${id}`, { name: 'Only a name' })).statusCode).toBe(400);
+    const detail = (await call('GET', `/search-profiles/${id}`)).json();
+    expect(detail).toMatchObject({ name: 'Senior SWE', jobTitles: ['Keep me'] });
+    expect(t.queue.sent).toEqual([]);
+    expect((await call('PUT', '/search-profiles/999999', full())).statusCode).toBe(404);
   });
 });

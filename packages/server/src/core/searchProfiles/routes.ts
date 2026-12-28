@@ -1,6 +1,6 @@
 import {
   createSearchProfileSchema, exclusionsSchema, idParamsSchema, parseExclusionsSchema,
-  patchSearchProfileSchema, putJobTitlesSchema, putLocationsSchema,
+  patchSearchProfileSchema, putJobTitlesSchema, putLocationsSchema, putSearchProfileSchema,
 } from '@callback/shared';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -11,7 +11,9 @@ import type { JobQueue } from '../../queue/jobQueue.js';
 import { HttpError } from '../errors.js';
 import { listProfiles, loadDetail, ownProfile } from './detail.js';
 import { parseExclusions } from './exclusionsParse.js';
-import { replaceExclusions, replaceJobTitles, replaceLocations } from './replace.js';
+import {
+  checkExclusions, checkLocations, writeExclusions, writeJobTitles, writeLocations,
+} from './replace.js';
 
 type Deps = { db: Db; queue: JobQueue; llm: LlmProvider };
 
@@ -60,6 +62,22 @@ export async function searchProfileRoutes(api: FastifyInstance, { db, queue, llm
     return saved(req.userId, id);
   });
 
+  // The whole form in one save: all or nothing, and one rescore rather than four.
+  api.put('/search-profiles/:id', async (req) => {
+    const { id } = await own(req);
+    const { jobTitles, locationIds, exclusions, ...fields } = putSearchProfileSchema.parse(req.body);
+    const locationsToSave = await checkLocations(db, locationIds);
+    const exclusionsToSave = await checkExclusions(db, exclusions);
+    await db.transaction(async (tx) => {
+      await tx.update(searchProfiles).set(fields)
+        .where(and(eq(searchProfiles.id, id), eq(searchProfiles.userId, req.userId)));
+      await writeJobTitles(tx, id, jobTitles);
+      await writeLocations(tx, id, locationsToSave);
+      await writeExclusions(tx, id, exclusionsToSave);
+    });
+    return saved(req.userId, id);
+  });
+
   // Applications are history and keep their match, so a profile that has them can't go.
   api.delete('/search-profiles/:id', async (req, reply) => {
     const { id } = await own(req);
@@ -72,19 +90,22 @@ export async function searchProfileRoutes(api: FastifyInstance, { db, queue, llm
 
   api.put('/search-profiles/:id/job-titles', async (req) => {
     const { id } = await own(req);
-    await replaceJobTitles(db, id, putJobTitlesSchema.parse(req.body).titles);
+    const { titles } = putJobTitlesSchema.parse(req.body);
+    await db.transaction((tx) => writeJobTitles(tx, id, titles));
     return saved(req.userId, id);
   });
 
   api.put('/search-profiles/:id/locations', async (req) => {
     const { id } = await own(req);
-    await replaceLocations(db, id, putLocationsSchema.parse(req.body).locationIds);
+    const ids = await checkLocations(db, putLocationsSchema.parse(req.body).locationIds);
+    await db.transaction((tx) => writeLocations(tx, id, ids));
     return saved(req.userId, id);
   });
 
   api.put('/search-profiles/:id/exclusions', async (req) => {
     const { id } = await own(req);
-    await replaceExclusions(db, id, exclusionsSchema.parse(req.body));
+    const ex = await checkExclusions(db, exclusionsSchema.parse(req.body));
+    await db.transaction((tx) => writeExclusions(tx, id, ex));
     return saved(req.userId, id);
   });
 

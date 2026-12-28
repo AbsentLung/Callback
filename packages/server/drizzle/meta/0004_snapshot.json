@@ -1,5 +1,5 @@
 {
-  "id": "172f42dc-67cf-464a-9c9b-399e0e2f2a49",
+  "id": "306c2120-7b8d-44d0-bfde-c86e7d783646",
   "prevId": "fb95c7ea-a60e-40be-8541-bc62e2841fe9",
   "version": "7",
   "dialect": "postgresql",
@@ -27,12 +27,6 @@
         },
         "name": {
           "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nameKey": {
-          "name": "nameKey",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -73,13 +67,6 @@
           "nullsNotDistinct": false,
           "columns": [
             "name"
-          ]
-        },
-        "companies_nameKey_unique": {
-          "name": "companies_nameKey_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "nameKey"
           ]
         }
       },
@@ -498,13 +485,6 @@
         "name": {
           "name": "name",
           "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "source_kind",
-          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         }
@@ -1898,6 +1878,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "required": {
+          "name": "required",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -2794,14 +2781,6 @@
         "americanIndianOrAlaskaNative",
         "twoOrMore",
         "declined"
-      ]
-    },
-    "public.source_kind": {
-      "name": "source_kind",
-      "schema": "public",
-      "values": [
-        "careerPage",
-        "board"
       ]
     },
     "public.veteran": {
