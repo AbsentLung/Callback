@@ -1,5 +1,5 @@
 {
-  "id": "96420bf1-ddef-422e-980e-f47281b085ce",
+  "id": "fb7d1cbd-84a4-4217-811c-88f9487a434c",
   "prevId": "aacf6447-e205-47d1-960d-9bf23884880a",
   "version": "7",
   "dialect": "postgresql",
@@ -635,13 +635,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {
@@ -665,21 +658,6 @@
           "columns": [
             {
               "expression": "\"question\" gin_trgm_ops",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        },
-        "user_answers_answer_trgm_idx": {
-          "name": "user_answers_answer_trgm_idx",
-          "columns": [
-            {
-              "expression": "\"answer\" gin_trgm_ops",
               "asc": true,
               "isExpression": true,
               "nulls": "last"
@@ -2862,7 +2840,8 @@
       "values": [
         "login",
         "newQuestions",
-        "unsupported"
+        "unsupported",
+        "unclear"
       ]
     },
     "public.job_level": {

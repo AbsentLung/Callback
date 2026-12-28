@@ -134,6 +134,13 @@ describe('POST /internal/applications/:id/result', () => {
     expect(m!.state).toBe('new');
   });
 
+  it('stores an unclear result as the unclear handoff, with its reason, not as submitted', async () => {
+    const reason = "The page didn't change after Submit";
+    expect((await internal('POST', '/result', { outcome: 'unclear', reason })).statusCode).toBe(204);
+    expect(await attempt()).toMatchObject({ handoff: 'unclear', error: reason, appliedAt: null });
+    expect((await attempt()).endedAt).not.toBeNull();
+  });
+
   it('keeps an attempt running while it waits for review', async () => {
     expect((await internal('POST', '/result', { outcome: 'awaitingApproval' })).statusCode).toBe(204);
     expect(await attempt()).toMatchObject({ endedAt: null, step: 'waitingForYou' });
