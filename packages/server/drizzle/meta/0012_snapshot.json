@@ -1,5 +1,5 @@
 {
-  "id": "8c112b4d-0136-414e-bf72-e17fab95e621",
+  "id": "fb7d1cbd-84a4-4217-811c-88f9487a434c",
   "prevId": "aacf6447-e205-47d1-960d-9bf23884880a",
   "version": "7",
   "dialect": "postgresql",
@@ -346,12 +346,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
-        },
-        "geonameId": {
-          "name": "geonameId",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -387,15 +381,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "locations_geonameId_unique": {
-          "name": "locations_geonameId_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "geonameId"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2854,7 +2840,8 @@
       "values": [
         "login",
         "newQuestions",
-        "unsupported"
+        "unsupported",
+        "unclear"
       ]
     },
     "public.job_level": {

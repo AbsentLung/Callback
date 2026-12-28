@@ -1,3 +1,4 @@
+import { answersPageSchema } from '@callback/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { users } from '../../db/schema/index.js';
 import { buildApp } from '../app.js';
@@ -13,6 +14,12 @@ afterAll(() => t.close());
 const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
   t.app.inject({ method, url: `/api/v1${url}`, payload });
 
+const items = async (query = '') => {
+  const res = await call('GET', `/answers${query}`);
+  expect(res.statusCode).toBe(200);
+  return answersPageSchema.parse(res.json()).items;
+};
+
 const save = async (question: string, answer = 'Yes.') => {
   const res = await call('POST', '/answers', { question, answer });
   expect(res.statusCode).toBe(201);
@@ -23,9 +30,9 @@ describe('/answers', () => {
   it('saves as approved and lists newest first', async () => {
     const first = await save('Are you authorized to work in the US?');
     expect(first).toMatchObject({ approved: true, firstUsedAt: null });
+    expect(Date.parse(first.createdAt)).toBeGreaterThan(Date.now() - 60_000);
     await save('Why do you want to work here?', 'I use the product daily.');
-    const list = (await call('GET', '/answers')).json();
-    expect(list.map((a: { id: number }) => a.id)).toEqual([first.id + 1, first.id]);
+    expect((await items()).map((a) => a.id)).toEqual([first.id + 1, first.id]);
   });
 
   it('finds questions by similar wording, closest first, including typos and substrings', async () => {
@@ -33,13 +40,41 @@ describe('/answers', () => {
     await save('Will you now or in the future require visa sponsorship?');
     await save('What is your desired salary?');
 
-    const hits = (await call('GET', `/answers?q=${encodeURIComponent('authorised to work')}`)).json();
-    expect(hits[0].question).toMatch(/legally authorized/);
-    expect(hits.some((a: { question: string }) => /salary/.test(a.question))).toBe(false);
+    const hits = await items(`?q=${encodeURIComponent('authorised to work')}`);
+    expect(hits[0]!.question).toMatch(/legally authorized/);
+    expect(hits.some((a) => /salary/.test(a.question))).toBe(false);
 
-    const sub = (await call('GET', '/answers?q=sponsor')).json();
-    expect(sub).toHaveLength(1);
-    expect((await call('GET', '/answers?q=100%25')).json()).toEqual([]);
+    expect(await items('?q=sponsor')).toHaveLength(1);
+    expect(await items('?q=100%25')).toEqual([]);
+  });
+
+  it('searches answers too, not just questions', async () => {
+    await save('Tell us about a project you led', 'I rebuilt our Kafka consumer fleet.');
+    await save('Why us?', 'Your API docs are great.');
+    expect((await items('?q=kafka')).map((a) => a.question)).toEqual(['Tell us about a project you led']);
+    expect((await items('?q=kafak%20consumer')).map((a) => a.question)).toEqual(['Tell us about a project you led']);
+  });
+
+  it('pages lists and search results without skipping or repeating', async () => {
+    for (let i = 0; i < 5; i++) await save(`Question ${i}?`, `Answer about pipelines ${i}`);
+    await save('Unrelated?', 'Nothing here');
+    const walk = async (query: string) => {
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const res = await call('GET', `/answers?limit=2${query}${cursor ? `&cursor=${cursor}` : ''}`);
+        const page = answersPageSchema.parse(res.json());
+        seen.push(...page.items.map((a) => a.question));
+        cursor = page.nextCursor;
+      } while (cursor);
+      return seen;
+    };
+    const all = await walk('');
+    expect(all).toHaveLength(6);
+    expect(new Set(all).size).toBe(6);
+    const found = await walk('&q=pipelines');
+    expect(found.sort()).toEqual(['Question 0?', 'Question 1?', 'Question 2?', 'Question 3?', 'Question 4?']);
+    expect((await call('GET', '/answers?cursor=nope')).statusCode).toBe(400);
   });
 
   it('refuses a second answer to the same question, ignoring case', async () => {
@@ -61,7 +96,7 @@ describe('/answers', () => {
       otherApp.inject({ method, url: `/api/v1${url}`, payload: method === 'PATCH' ? { answer: 'x' } : undefined });
     expect((await theirs(`/answers/${a.id}`, 'PATCH')).statusCode).toBe(404);
     expect((await theirs(`/answers/${a.id}`, 'DELETE')).statusCode).toBe(404);
-    expect((await theirs('/answers', 'GET')).json()).toEqual([]);
+    expect((await theirs('/answers', 'GET')).json()).toEqual({ items: [], nextCursor: null });
     await otherApp.close();
 
     expect((await call('DELETE', `/answers/${a.id}`)).statusCode).toBe(204);

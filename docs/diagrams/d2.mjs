@@ -32,11 +32,12 @@ const T = {
   applications: ['id (PK)', 'matchId (FK)', 'mode (enum A | B | C)', 'handoff (enum, nullable)', 'resumeKey', 'resumeName', 'coverLetterKey (nullable)', 'coverLetterName (nullable)', 'appliedAt (null = unfinished)', 'endedAt (null = running)', 'cancelledAt (nullable)', 'error (nullable)', 'dismissedAt (nullable)', 'step (enum, nullable)', 'stepMessage (nullable)', 'stepAt (nullable)', 'title', 'companyName', 'url', 'workSetup (enum)', 'salaryMin (int)', 'salaryMax (int)', 'location', 'summary'],
   application_answers: ['id (PK)', 'applicationId (FK)', 'question', 'answer'],
   application_drafts: ['id (PK)', 'applicationId (FK)', 'question', 'answer (null = needs you)', 'source (enum, nullable)', 'confidence (enum, nullable)', 'saveToBank (bool, false)', 'required (bool, false)'],
-  user_answers: ['id (PK)', 'userId (FK)', 'question', 'answer', 'approved (bool)', 'firstUsedAt'],
+  user_activity: ['id (PK)', 'userId (FK)', 'at', 'kind (enum)', 'message', 'count (int, nullable)', 'step (enum, nullable)', 'handoff (enum, nullable)', 'applicationId (FK, nullable)', 'searchProfileId (FK, nullable)', 'jobId (FK, nullable)', 'sourceId (FK, nullable)'],
+  user_answers: ['id (PK)', 'userId (FK)', 'question', 'answer', 'approved (bool)', 'firstUsedAt', 'createdAt'],
 };
 const rows = [
   ['user_work_history', 'user_education', 'user_questions', 'users', 'user_skills', 'skills', 'user_answers'],
-  [null, null, 'sp_job_titles', 'search_profiles', 'sp_locations', null, 'user_watch_companies'],
+  [null, 'user_activity', 'sp_job_titles', 'search_profiles', 'sp_locations', null, 'user_watch_companies'],
   ['sp_exc_keywords', 'sp_exc_sources', 'sp_exc_markets', 'matches', 'sp_exc_companies', 'sp_exc_skills', 'sp_exc_company_sizes'],
   [null, 'sources', 'markets', 'applications', 'jobs', 'companies', 'company_sizes'],
   [null, 'source_items', 'application_drafts', 'application_answers', null, 'company_boards', 'locations'],
@@ -79,6 +80,7 @@ L('matches', 'applications'); L('matches', 'jobs'); L('companies', 'jobs'); L('l
 L('applications', 'application_answers'); L('applications', 'application_drafts');
 L('users', 'user_watch_companies'); L('companies', 'user_watch_companies'); L('companies', 'company_boards'); L('sources', 'company_boards'); L('sources', 'source_items');
 over('users', 'user_answers', 18, 260);
+L('users', 'user_activity');
 const ix = 40, iy = S.application_answers.y;
 d.text(ix, iy, 'indexes', { size: 19 });
 d.text(ix, iy + 32, [
@@ -87,7 +89,8 @@ d.text(ix, iy + 32, [
   'matches: unique (searchProfileId, jobId)',
   'matches: (searchProfileId, state, score), (jobId)',
   'applications: (matchId), (appliedAt); check: appliedAt or cancelledAt set ⇒ endedAt set',
-  'user_answers: (userId), trigram on question',
+  'user_activity: (userId, id), (userId, kind, id)',
+  'user_answers: (userId), trigram on question and on answer',
   'job_locations, sp_locations: (locationId)',
   'locations: (parentId); location_ancestors: (descendantId)',
   

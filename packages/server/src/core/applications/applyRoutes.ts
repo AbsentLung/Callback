@@ -5,9 +5,10 @@ import type { Db } from '../../db/client.js';
 import { applications, matches, searchProfiles } from '../../db/schema/index.js';
 import type { JobQueue } from '../../queue/jobQueue.js';
 import { HttpError, notFound } from '../errors.js';
-import type { AttemptEvents } from './attemptEvents.js';
+import { type AttemptEvents, endedBecause, endedBy } from './attemptEvents.js';
 import { loadListItem } from './readRoutes.js';
 import { startApply } from './startApply.js';
+import { endedFields, unclearBecause } from './unclear.js';
 
 type Deps = { db: Db; queue: JobQueue; events: AttemptEvents };
 
@@ -38,13 +39,13 @@ export async function applyRoutes(api: FastifyInstance, { db, queue, events }: D
     if (attempt.endedAt) throw new HttpError(409, 'This application has already finished');
     const now = new Date();
     // endedAt IS NULL guards against Apply finishing it between the read and this write.
-    const updated = await db
+    const [updated] = await db
       .update(applications)
-      .set({ cancelledAt: now, endedAt: now })
+      .set({ cancelledAt: now, endedAt: now, ...endedFields(unclearBecause.cancelled) })
       .where(and(eq(applications.id, id), isNull(applications.endedAt)))
-      .returning({ id: applications.id });
-    if (updated.length === 0) throw new HttpError(409, 'This application has already finished');
-    events.ended(id, now);
+      .returning({ handoff: applications.handoff });
+    if (!updated) throw new HttpError(409, 'This application has already finished');
+    await events.ended(id, endedBy(updated.handoff, endedBecause.cancelled, unclearBecause.cancelled), now);
     await queue.cancel('apply', { applicationId: id });
     return reply.status(204).send();
   });
