@@ -25,7 +25,7 @@ export async function draftFor(ctx: Ctx, questions: FormQuestion[]): Promise<Map
   const askable = questions.filter((q) => q.kind !== 'file');
   if (askable.length === 0) return new Map();
   const drafts = await ctx.core.draftAnswers(ctx.applicationId, askable.map((q) => ({
-    question: q.label, ...(q.options.length ? { options: q.options } : {}),
+    question: q.label, required: q.required, ...(q.options.length ? { options: q.options } : {}),
   })));
   return new Map(askable.flatMap((q, i) => {
     const d = drafts[i];
