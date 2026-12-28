@@ -1,5 +1,5 @@
 import {
-  type Location, type MeView, patchMeSchema, type PatchMe, userQuestionsSchema, type UserQuestions,
+  type Location, type MeView, type ResumeBasics, patchMeSchema, type PatchMe, userQuestionsSchema, type UserQuestions,
 } from '@callback/shared';
 import { useState } from 'react';
 import { parseMoney } from './profileDraft';
@@ -63,9 +63,19 @@ export function toSaveBodies(d: AboutYouDraft): { basics: PatchMe; questions: Us
   return { problem: problems.find(([field]) => failed.has(field))?.[1] ?? 'Check your answers.' };
 }
 
+// The resume only fills fields still blank, so nothing the user typed is overwritten.
+export function fillBlankBasics(d: AboutYouDraft, basics: ResumeBasics): AboutYouDraft {
+  const fill = (current: string, proposed: string | null) => (current.trim() === '' && proposed ? proposed : current);
+  return {
+    ...d,
+    fullName: fill(d.fullName, basics.fullName), email: fill(d.email, basics.email), phone: fill(d.phone, basics.phone),
+    linkedinUrl: fill(d.linkedinUrl, basics.linkedinUrl), githubUrl: fill(d.githubUrl, basics.githubUrl),
+  };
+}
+
 export function useAboutYouDraft(me: MeView, questions: UserQuestions) {
   const [draft, setDraft] = useState(() => toAboutYouDraft(me, questions));
   const set = <K extends keyof AboutYouDraft>(key: K, value: AboutYouDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
-  return { draft, set };
+  return { draft, set, fillFromResume: (basics: ResumeBasics) => setDraft((d) => fillBlankBasics(d, basics)) };
 }

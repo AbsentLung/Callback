@@ -10,7 +10,7 @@ const resumeTypes = ['application/pdf', 'application/vnd.openxmlformats-officedo
 const uploadedOn = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 // Uploading saves straight away; it isn't part of the page's Save.
-export function ResumeRow({ me }: { me: MeView }) {
+export function ResumeRow({ me, onFirstUpload }: { me: MeView; onFirstUpload: () => void }) {
   const upload = useUploadResume();
   const pick = async () => {
     const result = await DocumentPicker.getDocumentAsync({ type: resumeTypes, copyToCacheDirectory: true });
@@ -18,7 +18,8 @@ export function ResumeRow({ me }: { me: MeView }) {
     if (!asset) return;
     // Web gives a File; native gives a local uri that fetch can read as a Blob.
     const blob = asset.file ?? (await (await fetch(asset.uri)).blob());
-    upload.mutate({ blob, name: asset.name });
+    const first = !me.hasResume;
+    upload.mutate({ blob, name: asset.name }, { onSuccess: () => first && onFirstUpload() });
   };
   return (
     <View style={styles.wrap}>
