@@ -86,12 +86,13 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Activity (Joey): table user_activity (user_ prefix: it belongs to a user), typed columns plus a display-only message; written through db/activity.ts `recordActivity(db, events, onError)`, which never throws, so a failed write can't fail an apply or a fetch. Fetch writes its own rows (one fetchRun/rescore row per affected user; one skipped row per search profile per run, with a count). Paged by id, newest first. I wrote the shared contract (activity.ts); app-ui builds the screen from it.
 
 - Core's Activity writes: AttemptEvents (the SSE hub) also records an applyStep row per progress report (and waitingForYou on review) and an applyEnded row with the reason for each way an attempt ends (result, cancel, dismiss, failed queue send), so every place that emits to SSE also records. Messages live in one table (endedBecause) so they read the same everywhere. The write is awaited but can't throw.
+- Answer bank (app-ui #114's contract): user_answers.createdAt (existing rows get the migration time). GET /answers pages with a cursor: newest first by id, or with q by relevance = greatest(word_similarity to question, to answer), plus substring matches on either; the cursor carries the score as float8 so it round-trips exactly. Adds a trigram index on answer. Merging answerSchema into bankAnswerSchema is left to app-ui, as its comment says.
 
 ## Stubs and limitations
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
 - docs/diagrams/2-data-model.png is not re-rendered (same tooling gap as in NOTES.md); d2.mjs is current.
 - Exclusions parse is tested with a fake LLM only; prompt quality with qwen3:4b is unverified.
-- Answer search doesn't use the GIN trigram index (word_similarity with a custom threshold isn't indexable); fine at one user's scale.
+- Answer search doesn't use the GIN trigram indexes (word_similarity with a custom threshold isn't indexable); fine at one user's scale.
 - draft-answers is tested with a fake LLM only; drafting quality and the 180 s budget with qwen3:4b are unverified.
 - The matches list doesn't hide duplicate jobs (`duplicateOf`) or closed ones; assumption: Fetch only matches canonical jobs.
 - pgBossQueue "aborts a running apply when it is cancelled" failed once in a full run (163 s, 2026-12-27) and passed alone and on the next full run: likely flaky under load, not investigated yet.

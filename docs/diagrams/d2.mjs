@@ -33,7 +33,7 @@ const T = {
   application_answers: ['id (PK)', 'applicationId (FK)', 'question', 'answer'],
   application_drafts: ['id (PK)', 'applicationId (FK)', 'question', 'answer (null = needs you)', 'source (enum, nullable)', 'confidence (enum, nullable)', 'saveToBank (bool, false)', 'required (bool, false)'],
   user_activity: ['id (PK)', 'userId (FK)', 'at', 'kind (enum)', 'message', 'count (int, nullable)', 'step (enum, nullable)', 'handoff (enum, nullable)', 'applicationId (FK, nullable)', 'searchProfileId (FK, nullable)', 'jobId (FK, nullable)', 'sourceId (FK, nullable)'],
-  user_answers: ['id (PK)', 'userId (FK)', 'question', 'answer', 'approved (bool)', 'firstUsedAt'],
+  user_answers: ['id (PK)', 'userId (FK)', 'question', 'answer', 'approved (bool)', 'firstUsedAt', 'createdAt'],
 };
 const rows = [
   ['user_work_history', 'user_education', 'user_questions', 'users', 'user_skills', 'skills', 'user_answers'],
@@ -89,8 +89,8 @@ d.text(ix, iy + 32, [
   'matches: unique (searchProfileId, jobId)',
   'matches: (searchProfileId, state, score), (jobId)',
   'applications: (matchId), (appliedAt); check: appliedAt or cancelledAt set ⇒ endedAt set',
-  'user_answers: (userId), trigram on question',
   'user_activity: (userId, id), (userId, kind, id)',
+  'user_answers: (userId), trigram on question and on answer',
   'job_locations, sp_locations: (locationId)',
   'locations: (parentId); location_ancestors: (descendantId)',
   
