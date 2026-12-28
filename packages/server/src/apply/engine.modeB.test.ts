@@ -47,7 +47,8 @@ describe('mode B', () => {
     const { page, run } = await start('standard', c);
     expect(await run).toEqual({ outcome: 'dryRun' });
     expect(h.ats.submissions.length).toBe(before);
-    expect(c.results).toEqual([]);
+    // Core ends the attempt; appliedAt stays null.
+    expect(c.results).toEqual([{ outcome: 'dryRun' }]);
     expect(c.events.map((e) => e.step)).toEqual([
       'reading', 'drafting', 'reading', 'drafting', 'reading', 'drafting', 'submitting',
     ]);
@@ -102,7 +103,7 @@ describe('mode B', () => {
     await page.getByLabel('Why do you want to work here?').fill('Typed by me.');
     await page.getByRole('button', { name: 'Next' }).click();
     expect(await run).toEqual({ outcome: 'dryRun' });
-    expect(c.results).toEqual([]);
+    expect(c.results).toEqual([{ outcome: 'dryRun' }]);
     await closeAll(page);
   });
 

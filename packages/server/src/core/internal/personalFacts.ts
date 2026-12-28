@@ -4,7 +4,7 @@ export type FactKind =
   | 'gender' | 'race' | 'veteran' | 'disability' | 'sponsorship' | 'workAuthorized' | 'authorizedNoSponsor'
   | 'salary' | 'startDate' | 'notice' | 'relocation' | 'commute'
   // Personal, but no saved fact answers them: only an exact saved answer, else Needs you.
-  | 'currentSalary' | 'pronouns' | 'authorizedElsewhere';
+  | 'currentSalary' | 'pronouns' | 'authorizedElsewhere' | 'citizenship';
 
 // Whole question shapes, not single words, so "race condition" or "Visa payment APIs" aren't facts.
 // Checked in order: the more specific shape first.
@@ -14,6 +14,7 @@ const shapes: [FactKind, RegExp][] = [
   ['race', /^(race|ethnicity|race (and |or )?ethnicity)$|\byour (race|ethnicity|racial|ethnic)\b|\bare you hispanic (or )?latin[oax]\b|\bhispanic or latin[oax]\b|\b(racial|ethnic) (background|identity|group|origin)\b/],
   ['veteran', /\bveteran status\b|\bprotected veteran\b|\bare you a (us |u s )?veteran\b|\bserved in the (us |u s )?(military|armed forces)\b/],
   ['disability', /\bdisability status\b|\b(do|did) you have (or have had )?a disability\b|\bhave (had )?a disability\b/],
+  ['citizenship', /\bare you an? (\w+ ){0,3}citizen\b|\b(your|country of) citizenship\b|^citizenship( status)?$|\bcitizenship status\b/],
   ['authorizedNoSponsor', /\b(authori[sz]ed|eligible|permitted|able) to work\b.*\bwithout\b.*\bsponsor/],
   ['sponsorship', /\b(require|need)\b.*\bsponsor|\bsponsorship\b.*\b(require|need)|\b(require|need) a (work )?visa\b/],
   ['workAuthorized', /\b(authori[sz]ed|eligible|permitted) to work\b|\bright to work\b|\bwork authori[sz]ation\b|\blegally (able|allowed) to work\b/],
@@ -33,6 +34,15 @@ const notPlace = /^(the )?(future|role|position|order|office)\b|^this (role|posi
 function namesOtherPlace(text: string): boolean {
   return [...text.matchAll(/\b(?:in|within) (.+?)(?= for | without | now |$)/g)]
     .some(([, place]) => !usPlace.test(place!) && !notPlace.test(place!));
+}
+
+// Filler around a commute place: "our Austin office 3 days a week" names just "austin".
+const commuteFiller = /\b(to|into|in|at|near|our|the|your|an?|this|that|office|offices|location|site|campus|hq|headquarters|workplace|work|daily|each|every|on|for|days?|weeks?|times?|per|hybrid|basis|regularly|onsite|\d+)\b/g;
+
+// The place a commute question names, or null for "Can you commute to the office?".
+export function commutePlace(question: string): string | null {
+  const rest = /\bcommut\w*\b(.*)$/.exec(words(question))?.[1] ?? '';
+  return rest.replace(commuteFiller, ' ').replace(/\s+/g, ' ').trim() || null;
 }
 
 // Punctuation becomes a space here, so "Race/Ethnicity" is still two words.
@@ -106,6 +116,6 @@ export function answerFromFacts(kind: FactKind, facts: UserQuestions | null, opt
     case 'salary': return free(facts.desiredSalary === null ? null : String(facts.desiredSalary), options);
     case 'startDate': return free(facts.startDate, options);
     case 'notice': return free(facts.noticeDays === null ? null : `${facts.noticeDays} days`, options);
-    case 'currentSalary': case 'pronouns': case 'authorizedElsewhere': return null;
+    case 'currentSalary': case 'pronouns': case 'authorizedElsewhere': case 'citizenship': return null;
   }
 }

@@ -40,12 +40,25 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Personal facts (Joey): questions are matched by whole question shapes (not single words) for salary, work authorization, sponsorship, authorized-without-sponsorship, start date, notice, relocation, commute and EEO; answered from user_questions (source answerBank, confidence high), else an exact approved saved answer, else null (Needs you); never the LLM or a similar saved answer. The model prompt also says to return null rather than guess any personal fact.
 - "Authorized without sponsorship" (Joey): Yes only if workAuthorized is true and needsSponsorship false; No if either rules it out; else Needs you.
 - Saved work-authorization facts cover the US only (Joey): an authorization or sponsorship question naming any other place ("in Canada", "in the country where this job is located") is Needs you unless an exact saved answer exists. Alternative: a country list; rejected because the seeded locations hold only four countries.
+- Citizenship (Joey): "Are you a US citizen?" is a personal question with no saved fact: exact saved answer or Needs you, never the model.
+- Commute (Joey): canCommute answers only when no place is named or the place is near home. Near = inside the home's metro (or city if no metro), found by name once and placed with location_ancestors; a state, country or unknown place is Needs you. Alternative: distance by coordinates; rejected, locations have none.
+- Assumption (unconfirmed): a commute place matching several locations by name counts as near if any of them is.
 - Current salary and pronouns are never filled from desiredSalary or gender (Joey): exact saved answer or Needs you.
 - Fact select/radio options are mapped by rules checked in order (declined and "not" first), so "Female" never matches "Male" and "not a protected veteran" never matches "protected veteran"; a free-text fact (salary, start date, notice) against options that don't contain it is null. Salary is sent as plain digits, notice as "N days".
 - Fact classification splits on punctuation ("Race/Ethnicity" → two words); bank matching keeps `normalizeQuestion`, which drops punctuation so "U.S." still equals "US".
 - Contact questions (Joey): name, first/last name, email, phone, LinkedIn, GitHub, postal code and location are filled from users (location = home location plus its nearest state, else country, via location_ancestors), else an exact saved answer, else Needs you; never the LLM. Matched by anchored label shapes ("Email", "What is your email address"), so "Which email clients have you supported?" is an ordinary question.
 - Assumption (unconfirmed): first name = first word of fullName, last name = the rest; a one-word fullName leaves last name as Needs you. Alternative: separate firstName/lastName columns on users.
 - Preferred name is never filled from fullName: exact saved answer or Needs you.
+- CORS is a ~20-line onRequest hook (core/cors.ts) instead of @fastify/cors, to avoid a new dependency; allowed origins are the two Expo web dev URLs, hardcoded. Writes and preflights from any other Origin (including "null") get 403, so a web page can't drive the localhost API; requests without Origin pass.
+- Watched companies (Joey asked for list/add/remove; shape mine, in shared): POST takes `{ companyId }` or `{ name }`, since a company only exists once jobs are fetched and jobs need a board; a name matches an existing company case-insensitively. Alternative: a separate POST /companies; rejected as one more call for the same step.
+- Boards are limited to Greenhouse, Lever and Ashby (Fetch's adapters, `boardSourceNames` in shared). Adding a board doesn't queue a fetch; the 6-hourly schedule picks it up.
+- Anti-slop (Q31, Joey: regenerate once, then null): free-text LLM answers are checked for banned phrases, more than one em dash, generic openers ("As a…", "I'm excited…") and 4+ sentences within 3 words of each other; failures go back in one rewrite call listing each problem; still failing (or the rewrite call fails) → Needs you. Option answers aren't checked (they're the form's wording). The system prompt also asks for short answers, varied sentences, no em dashes.
+- Screen 8 (app-ui #53): profile detail and exclusions/parse return exclusions as { id, name } lists (sorted by name; company sizes by label) via one `nameExclusions` helper; list items carry `locations`; `searchProfileDetailSchema` (ids) is removed from shared now that Core returns `searchProfileViewSchema`.
+- PUT /search-profiles/:id validates every id first (400 before any write), then updates fields, titles, locations and exclusions in one transaction and queues one rescore. The per-part PUTs share the same check/write helpers and stay for now.
+
+- Apply target (Joey): GET /internal/applications/:id adds source (sources.name), externalId and boardToken; boardToken is null with no board or more than one on the job's source, since boards aren't linked to jobs.
+
+- Draft `required` (Joey): optional on the draft-answers request, stored on application_drafts (not null, default false), so a question Apply doesn't flag counts as optional. Alternative: nullable "unknown"; rejected, approve would then have to guess.
 - Retry (Joey): a new applications row copying the old one's match, mode, resumeKey/resumeName, coverLetterKey and job snapshot, plus its drafts (answer, source, confidence, saveToBank); same cap and running checks as apply, under the same advisory lock. Retry keeps the old resume rather than the user's current one, since it resumes that attempt.
 - Retry (Joey): sets dismissedAt on the old row in the same transaction that creates the new one, so only the new attempt shows in Needs you; the old row stays as history. Alternative: list only the latest attempt per match.
 - Retry doesn't need the user's current resume (it reuses the attempt's); a closed job is still a 409.
@@ -54,7 +67,6 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Approve writes a row for every draft (Joey): the request's answer if it has the question (matched like the bank), else the stored draft, else ''. Questions the request adds beyond the drafts are kept too.
 - Approve needs the attempt still open (mode A waiting for review: awaitingApproval keeps endedAt null); an ended attempt (handoff, failure, cancel) is a 409 and is resumed with retry. Note: the app's mock accepts approve on handoff rows and clears the handoff, which the real API doesn't.
 
-- Draft `required` (Joey): optional on the draft-answers request, stored on application_drafts (not null, default false), so a question Apply doesn't flag counts as optional. Alternative: nullable "unknown"; rejected, approve would then have to guess.
 
 - Approve with a blank required answer (Joey) is a 400 naming the questions, and nothing is saved or sent. Alternative: send it and let the ATS reject it; rejected, that wastes an attempt.
 
@@ -70,4 +82,6 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - pgBossQueue "aborts a running apply when it is cancelled" failed once in a full run (163 s, 2026-12-27) and passed alone and on the next full run: likely flaky under load, not investigated yet.
 - An unanswered optional EEO draft still returns null and shows in review as Needs you; Apply leaves optional ones blank, and approve sends '' for it.
 - Fact detection matches known question shapes; an oddly worded fact question can still reach the model, which is told to return null for personal facts.
+- company_boards and companies are shared by all users, so any user can add or remove a board; fine for one user in v1, needs an admin role or per-user ownership in v3.
+- The anti-slop rules and thresholds are a first cut, untested against real qwen3:4b output; a rewrite adds a second LLM call inside Apply's 180 s draft budget.
 - Core can't tell "waiting for review" from "Apply's first pass still running" (awaitingApproval stores nothing), so an approve during the first pass would queue a second apply job for the same id.
