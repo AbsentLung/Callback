@@ -17,7 +17,7 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - Added optional `options` to the draft-answers request; alternative: Apply maps free-text drafts onto options itself; Core can't draft a valid select/radio answer without the choices.
 - Exported `ApplyMode` and `Handoff` types from @callback/shared next to their schemas.
 - `APPLY_DRY_RUN` defaults to true and only the exact value `false` turns it off; anything else fails config validation.
-- Dry run returns outcome `dryRun` and sends Core progress only, no result; alternative: a `dryRun` result outcome; the application stays unfinished (appliedAt null, no handoff), which is what it is.
+- Dry run sends Core a `dryRun` result (#63), so the attempt ends (endedAt set, appliedAt null, no handoff); alternative: progress only, no result; that left the attempt open forever (audit).
 - Mode B waits for the user (sign-in, CAPTCHA, unsupported field, unanswered required field, final Submit) up to `APPLY_HUMAN_WAIT_MINUTES` (default 30), then hands off; closing the window = failed.
 - A CAPTCHA that isn't cleared is handoff `login` (Joey); alternative: add `captcha` to the enum; both mean a person has to finish it in the browser, so no schema change.
 - Mode B never fills a sign-in form (no passwords are stored); the user signs in.
