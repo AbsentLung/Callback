@@ -219,6 +219,19 @@ describe('POST /applications/:id/approve', () => {
     expect(res.json()).toMatchObject({ id });
   });
 
+  it('races retry on the same ended attempt without deadlocking: one wins, the other 409s', async () => {
+    for (let i = 0; i < 5; i++) {
+      const oldId = await startAttempt();
+      await end(oldId);
+      const [a, r] = await Promise.all([
+        approve(oldId, []), inject('POST', `/applications/${oldId}/retry`),
+      ]);
+      expect([a.statusCode, r.statusCode].sort()).toEqual([202, 409]);
+      const winner = a.statusCode === 202 ? a : r;
+      await end(winner.json().id);
+    }
+  });
+
   it('409s once submitted, saving nothing', async () => {
     const id = await startAttempt();
     await end(id, { appliedAt: new Date() });

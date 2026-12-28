@@ -111,6 +111,7 @@ export async function startApply(
 
 // A new attempt with the old one's snapshot and drafts; the old row stays as history. Retry keeps the mode.
 export async function copyAttempt(tx: Tx, userId: number, oldId: number, mode?: ApplyMode): Promise<number> {
+  // Re-entrant: approve already holds it when it calls this.
   await tx.execute(sql`SELECT pg_advisory_xact_lock(${userId})`);
   const [old] = await tx
     .select({ attempt: applications })
