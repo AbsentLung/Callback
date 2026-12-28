@@ -8,8 +8,9 @@ import {
 import type { LlmProvider } from '../../llm/llm.js';
 import { normalizeQuestion } from '../answers/normalize.js';
 import { answerFromContact, type Contact, contactKind, loadContact } from './contactFacts.js';
-import { answerFromFacts, factKind } from './personalFacts.js';
 import { slopProblems } from './slop.js';
+import { nearHome } from './commute.js';
+import { answerFromFacts, commutePlace, factKind } from './personalFacts.js';
 
 export type Question = { question: string; options?: string[] };
 type Draft = DraftAnswersResponse['answers'][number];
@@ -171,11 +172,17 @@ export async function draftAnswers(
     const key = normalizeQuestion(q.question);
     if (!known.has(key) && !fresh.has(key)) fresh.set(key, q);
   }
+  // canCommute only covers places near home; a commute question naming somewhere else isn't a saved fact.
+  const farCommutes = new Set<string>();
+  for (const [key, q] of fresh) {
+    const place = factKind(q.question) === 'commute' ? commutePlace(q.question) : null;
+    if (place && !(await nearHome(db, userId, place))) farCommutes.add(key);
+  }
   const proposals = new Map<string, Proposal>();
   const fromSavedAnswer = new Set<string>();
   const forLlm: [string, Question][] = [];
   for (const [key, q] of fresh) {
-    const fact = fromFacts(personal, q);
+    const fact = farCommutes.has(key) ? null : fromFacts(personal, q);
     const banked = fact ? null : fromBank(bank.get(key), q);
     if (banked) fromSavedAnswer.add(key);
     const answered = fact ?? banked ?? (isPersonal(q) ? needsYou : null);

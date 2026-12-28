@@ -194,6 +194,32 @@ describe('POST /internal/applications/:id/draft-answers', () => {
     expect(llm.requests).toHaveLength(0);
   });
 
+  it('never sends citizenship to the model: an exact saved answer or Needs you', async () => {
+    await t.db.insert(userQuestions).values({ userId: t.userId, workAuthorized: true, needsSponsorship: false });
+    const first = await draft([{ question: 'Are you a US citizen?', options: ['Yes', 'No'] }]);
+    expect(first.json().answers[0]).toEqual({ question: 'Are you a US citizen?', answer: null, source: null, confidence: 'low' });
+    await bank('Citizenship status', 'Permanent resident');
+    const second = await draft([{ question: 'Citizenship status' }]);
+    expect(second.json().answers[0].answer).toBe('Permanent resident');
+    expect(llm.requests).toHaveLength(0);
+  });
+
+  it('answers commute from canCommute only for no place or a place near home', async () => {
+    const [brooklyn] = await t.db.select().from(locations).where(eq(locations.name, 'Brooklyn'));
+    await t.db.update(users).set({ homeLocationId: brooklyn!.id }).where(eq(users.id, t.userId));
+    await t.db.insert(userQuestions).values({ userId: t.userId, canCommute: true });
+    await bank('Can you commute to our Berlin office?', 'No');
+    const res = await draft([
+      { question: 'Are you able to commute to the office 3 days a week?' },
+      { question: 'Can you commute to our Manhattan office?', options: ['Yes', 'No'] },
+      { question: 'Can you commute to our Austin office?', options: ['Yes', 'No'] },
+      { question: 'Can you commute to our San Francisco office?' },
+      { question: 'Can you commute to our Berlin office?' },
+    ]);
+    expect(res.json().answers.map((a: { answer: string | null }) => a.answer)).toEqual(['Yes', 'Yes', null, null, 'No']);
+    expect(llm.requests).toHaveLength(0);
+  });
+
   it('sends look-alike technical questions to the model as ordinary questions', async () => {
     llmSays([{ index: 0, answer: 'A lock ordering bug in our job queue.', confidence: 'medium' }]);
     const res = await draft([{ question: 'Describe a race condition you fixed' }]);
