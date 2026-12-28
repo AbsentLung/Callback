@@ -63,6 +63,7 @@ describe('fake ATS server', () => {
     expect(ats.submissions.slice(before)).toEqual([{
       variant: 'standard',
       resumeFileName: 'resume.pdf',
+      coverLetterFileName: '',
       answers: expect.objectContaining({ email: 'joey@example.com', years: '6-9', consent: 'yes' }),
     }]);
   });

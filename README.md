@@ -41,7 +41,7 @@ Callback searches the job boards I care about, ranks what it finds against my pr
 - Jobs keeps every posting we've seen, even after it's taken down.
 - Matches is the per-search-profile view of a job
 - Applications records every application: the mode, what was sent, and the job as it looked
-- Locations are a tree (region → country → state → metro → city → borough → neighborhood) put together in location_ancestors. Seeded from GeoNames plus hand-made regions/metros.
+- Locations are a tree (region → country → state → metro → city → borough → neighborhood) put together in location_ancestors. Seeded from GeoNames plus hand-made regions/metros (`npm run db:seed-geo` downloads and loads it). Place data from [GeoNames](https://www.geonames.org/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Finding and applying to jobs
 - Jobs are fetched every 6 hours (or on demand with Refresh), and the day's top ~10 picks are ready at 5am.

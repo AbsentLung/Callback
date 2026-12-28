@@ -45,7 +45,7 @@ Job search and auto-apply app. v1 is local and single-user (Joey). Read these be
 ## Commands
 - `npm install`, then `cp .env.example .env`, then `npx playwright install chromium` (Apply and its tests)
 - `docker compose up -d db` (Postgres on host port 5433; override with `DB_PORT`)
-- `npm run db:migrate` / `npm run db:seed` (`npm run db:generate` after schema changes)
+- `npm run db:migrate` / `npm run db:seed` (`npm run db:generate` after schema changes); `npm run db:seed-geo` loads GeoNames places (downloads once into data/geonames, needs `unzip`)
 - `npm run dev` (Expo web + Core on 127.0.0.1:4000), `npm run dev:fetch`, `npm run dev:apply`
 - `npm run lint`, `npm run typecheck`, `npm test` (tests need the db container; they use a throwaway `callback_test` database)
 - Config comes from `.env` (see .env.example): Ollama URL, model and timeout, blob dir, and `SCHEDULE_TZ` for the 6-hourly fetch and 5 AM pick (defaults to the machine's time zone).

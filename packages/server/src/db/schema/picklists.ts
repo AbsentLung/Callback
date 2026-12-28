@@ -1,4 +1,4 @@
-import { type AnyPgColumn, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, index, integer, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 import { locationKindEnum, sourceKindEnum } from './enums.js';
 
 export const skills = pgTable('skills', {
@@ -15,6 +15,8 @@ export const sources = pgTable('sources', {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   name: text().notNull().unique(),
   kind: sourceKindEnum().notNull(),
+  // When Fetch last called this board's feed, to space calls (Remotive: 4 a day at most).
+  lastCalledAt: timestamp({ withTimezone: true }),
 });
 
 export const companySizes = pgTable('company_sizes', {
@@ -40,6 +42,8 @@ export const locations = pgTable(
     name: text().notNull(),
     kind: locationKindEnum().notNull(),
     parentId: integer().references((): AnyPgColumn => locations.id),
+    // GeoNames id; null for hand-made places (regions, metros, most neighborhoods).
+    geonameId: integer().unique(),
   },
   (t) => [index().on(t.parentId)],
 );
@@ -63,4 +67,16 @@ export const companyBoards = pgTable(
     boardToken: text().notNull(),
   },
   (t) => [primaryKey({ columns: [t.sourceId, t.boardToken] }), index().on(t.companyId)],
+);
+
+// Feed items a board source already handled (a Hacker News comment id), so later fetches skip
+// them, including comments that held no job.
+export const sourceItems = pgTable(
+  'source_items',
+  {
+    sourceId: integer().notNull().references(() => sources.id, { onDelete: 'cascade' }),
+    itemId: text().notNull(),
+    seenAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.sourceId, t.itemId] })],
 );

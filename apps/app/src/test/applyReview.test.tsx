@@ -78,7 +78,8 @@ it('opens the attempt approve returns when its id is new', async () => {
   server.use(
     http.post(`${API_URL}/applications/5/approve`, () =>
       HttpResponse.json({
-        id: 7, title: 'Software Engineer III', companyName: 'Acme', mode: 'A', handoff: null, appliedAt: null,
+        id: 7, title: 'Software Engineer III', companyName: 'Acme', mode: 'A', status: 'running', handoff: null,
+        error: null, appliedAt: null,
         location: null, salaryMin: null, salaryMax: null, unansweredDrafts: 0,
       }, { status: 202 })),
   );
@@ -134,4 +135,24 @@ it('reopening a saved review shows the saved edits', async () => {
   await openReview();
   expect(screen.getByLabelText(onCallQuestion).props.value).toBe('Yes, saved earlier');
   expect(screen.getByRole('button', { name: 'Approve & submit' })).toBeEnabled();
+});
+
+it('refetches the application when Core says the attempt ended', async () => {
+  const listeners = new Map<string, (m: { data: string }) => void>();
+  class OneSource {
+    addEventListener(name: string, l: (m: { data: string }) => void) {
+      listeners.set(name, l);
+    }
+    close() {}
+  }
+  Object.assign(globalThis, { EventSource: OneSource });
+  try {
+    await openReview();
+    const app = db.applications.find((a) => a.id === 5)!;
+    app.appliedAt = '2026-12-27T10:05:00Z';
+    listeners.get('ended')?.({ data: JSON.stringify({ at: '2026-12-27T10:05:00Z' }) });
+    await screen.findByText('No questions to review.');
+  } finally {
+    Reflect.deleteProperty(globalThis, 'EventSource');
+  }
 });

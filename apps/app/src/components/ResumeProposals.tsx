@@ -12,6 +12,7 @@ type Props = { proposals: ResumeParseResult; onDone: () => void };
 export function ResumeProposals({ proposals, onDone }: Props) {
   const owned = new Set((useSkills().data ?? []).map((s) => s.name.toLowerCase()));
   const jobs = workHistory.useList().data ?? [];
+  const schools = new Set((education.useList().data ?? []).map((e) => e.school.toLowerCase()));
   const items = [
     ...proposals.skills
       .filter((s) => !owned.has(s.name.toLowerCase()))
@@ -19,7 +20,8 @@ export function ResumeProposals({ proposals, onDone }: Props) {
     ...proposals.workHistory
       .filter((w) => !jobs.some((j) => j.company === w.company && j.title === w.title))
       .map((w) => ({ key: `job:${w.company}:${w.title}`, label: `Experience: ${w.company} · ${w.title}`, add: { kind: 'job' as const, value: w } })),
-    ...proposals.education.map((e) => ({ key: `school:${e.school}`, label: `Education: ${e.school}`, add: { kind: 'school' as const, value: e } })),
+    // Everything already on the profile is left out, so retrying after a partial failure adds nothing twice.
+    ...proposals.education.filter((e) => !schools.has(e.school.toLowerCase())).map((e) => ({ key: `school:${e.school}`, label: `Education: ${e.school}`, add: { kind: 'school' as const, value: e } })),
   ];
   const [chosen, setChosen] = useState(() => new Set(items.map((i) => i.key)));
   const putSkill = usePutSkill();

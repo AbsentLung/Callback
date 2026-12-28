@@ -23,6 +23,7 @@ describe('pg-boss queue', () => {
     const again = await createPgBossQueue(testDatabaseUrl, 'Europe/Berlin');
     await again.stop();
     expect((await queue.boss.getQueue('dailyPick'))?.expireInSeconds).toBe(7200);
+    expect((await queue.boss.getQueue('fetch'))?.expireInSeconds).toBe(7200);
     await queue.send('dailyPick', {});
     const [job] = await queue.boss.findJobs('dailyPick');
     expect(job?.expireInSeconds).toBe(7200);
@@ -64,6 +65,14 @@ describe('pg-boss queue', () => {
       expect(other?.state).toBe('created');
       await queue.cancel('apply', { applicationId: 103 });
       expect(await queue.cancel('apply', { applicationId: 999 })).toBe(0);
+    });
+
+    it('reports an open apply job until it is cancelled', async () => {
+      expect(await queue.hasOpenJob('apply', { applicationId: 105 })).toBe(false);
+      await queue.send('apply', { applicationId: 105 });
+      expect(await queue.hasOpenJob('apply', { applicationId: 105 })).toBe(true);
+      await queue.cancel('apply', { applicationId: 105 });
+      expect(await queue.hasOpenJob('apply', { applicationId: 105 })).toBe(false);
     });
 
     it('aborts a running apply when it is cancelled', async () => {

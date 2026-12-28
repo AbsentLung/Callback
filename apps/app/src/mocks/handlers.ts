@@ -1,4 +1,5 @@
 import {
+  resolveApplicationSchema,
   applicationsQuerySchema,
   applyRequestSchema,
   approveApplicationSchema,
@@ -14,7 +15,7 @@ import {
 import { http, HttpResponse } from 'msw/http';
 import { API_URL } from '../api/client';
 import { application, db, draftsFor, type MockApplication, type MockDraft } from './db';
-import { pushStep } from './progress';
+import { pushEnded, pushStep } from './progress';
 import { profileHandlers } from './profileHandlers';
 import { searchProfileHandlers } from './searchProfileHandlers';
 import { watchedCompanyHandlers } from './watchedCompanyHandlers';
@@ -28,9 +29,9 @@ function findMatch(id: string | readonly string[] | undefined) {
 }
 
 function toListItem(a: MockApplication): ApplicationListItem {
-  const { id, title, companyName, mode, handoff, appliedAt, location, salaryMin, salaryMax } = a;
+  const { id, title, companyName, mode, status, handoff, error, appliedAt, location, salaryMin, salaryMax } = a;
   const unansweredDrafts = db.drafts.filter((d) => d.applicationId === id && d.answer === null && d.required).length;
-  return { id, title, companyName, mode, handoff, appliedAt, location, salaryMin, salaryMax, unansweredDrafts };
+  return { id, title, companyName, mode, status, handoff, error, appliedAt, location, salaryMin, salaryMax, unansweredDrafts };
 }
 
 // Core counts by companyId; the mock has only names. Window is the user's cap window back from now.
@@ -113,6 +114,7 @@ export const handlers = [
     if (blank.length > 0) return HttpResponse.json({ error: `Answer the required questions: ${blank.map((d) => d.question).join(', ')}` }, { status: 400 });
     app.answers = body.data.answers.map((a, i) => ({ id: i + 1, question: a.question, answer: a.answer }));
     app.handoff = null;
+    app.status = 'running';
     pushStep(app.id, 'submitting', 'Submitting your application');
     return HttpResponse.json(toListItem(app), { status: 202 });
   }),
@@ -125,17 +127,32 @@ export const handlers = [
       return HttpResponse.json({ error: `${app.companyName}: 3 of 3 applications in the last 90 days` }, { status: 409 });
     }
     // Like Core, a retry is a new attempt with its own id. Assumed: the old one leaves Needs you.
-    const next: MockApplication = { ...app, id: Math.max(...db.applications.map((a) => a.id)) + 1, handoff: null, answers: [] };
+    const next: MockApplication = { ...app, id: Math.max(...db.applications.map((a) => a.id)) + 1, handoff: null, answers: [], status: 'running', error: null };
     app.dismissedAt = new Date().toISOString();
     db.applications.push(next);
     pushStep(next.id, 'opening', 'Opening the form');
     return HttpResponse.json(toListItem(next), { status: 202 });
   }),
 
+  // Like Core: "It didn't" clears the handoff and keeps the attempt ended, with the reason in error.
+  http.post(`${API_URL}/applications/:id/resolve`, async ({ params, request }) => {
+    const app = db.applications.find((a) => a.id === Number(params.id));
+    if (!app) return notFound();
+    if (app.handoff !== 'unclear') return HttpResponse.json({ error: 'Nothing to settle' }, { status: 409 });
+    const body = resolveApplicationSchema.safeParse(await request.json());
+    if (!body.success) return HttpResponse.json({ error: 'Invalid request', issues: body.error.issues }, { status: 400 });
+    app.handoff = null;
+    app.status = 'stopped';
+    if (body.data.submitted) app.appliedAt = new Date().toISOString();
+    else app.error = 'You checked and it didn’t go through.';
+    return HttpResponse.json(toListItem(app));
+  }),
+
   http.post(`${API_URL}/applications/:id/dismiss`, ({ params }) => {
     const app = db.applications.find((a) => a.id === Number(params.id));
     if (!app) return notFound();
     app.dismissedAt = new Date().toISOString();
+    pushEnded(app.id);
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -145,6 +162,7 @@ export const handlers = [
     if (!app) return notFound();
     db.applications = db.applications.filter((a) => a.id !== id);
     db.drafts = db.drafts.filter((d) => d.applicationId !== id);
+    pushEnded(id);
     const m = findMatch(String(app.matchId));
     if (m) m.state = 'new';
     return new HttpResponse(null, { status: 204 });
@@ -218,6 +236,7 @@ export const handlers = [
       salaryMax: m.job.salaryMax,
       location: m.job.locations[0]?.name ?? null,
       summary: m.summary,
+      status: 'waitingForReview',
     });
     db.applications.push(created);
     db.drafts.push(...draftsFor(created.id, company));
