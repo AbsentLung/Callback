@@ -9,3 +9,4 @@ export * from './applications.js';
 export * from './answers.js';
 export * from './watchedCompanies.js';
 export * from './companies.js';
+export * from './activity.js';
