@@ -1,10 +1,11 @@
-import type { employmentTypes, jobLevels, workSetups } from '@callback/shared';
+import type { employmentTypes, jobLevels, locationKinds, workSetups } from '@callback/shared';
 import type { SkillMatcher } from './skills.js';
 import { mentions } from './skills.js';
 
 type WorkSetup = (typeof workSetups)[number];
 type EmploymentType = (typeof employmentTypes)[number];
 type JobLevel = (typeof jobLevels)[number];
+type LocationKind = (typeof locationKinds)[number];
 
 export type ProfileContext = {
   salaryFloor: number;
@@ -13,15 +14,18 @@ export type ProfileContext = {
   titleKeys: string[];
   levels: Set<JobLevel>;
   locationIds: Set<number>;
+  homeLocationId: number | null;
   excludedCompanyIds: Set<number>;
   excludedSourceIds: Set<number>;
   excludedCompanySizeIds: Set<number>;
+  excludedMarketIds: Set<number>;
   excludedKeywords: string[];
   excludedSkills: string[];
   userSkills: Set<string>;
   userYears: number | null;
   // Every ancestor of a location, itself included.
   ancestorsOf: (locationId: number) => Set<number>;
+  kindOf: (locationId: number) => LocationKind | undefined;
   skillsIn: SkillMatcher;
   now: Date;
 };
@@ -30,6 +34,8 @@ export type JobForScoring = {
   companyId: number;
   sourceId: number;
   companySizeId: number | null;
+  // The company's markets; empty until known, and an unknown market never excludes a job.
+  marketIds: number[];
   title: string;
   titleKey: string;
   summary: string;
@@ -75,6 +81,7 @@ export function dealbreaker(job: JobForScoring, ctx: ProfileContext): string | n
   if (ctx.excludedCompanyIds.has(job.companyId)) return 'company';
   if (ctx.excludedSourceIds.has(job.sourceId)) return 'source';
   if (job.companySizeId !== null && ctx.excludedCompanySizeIds.has(job.companySizeId)) return 'companySize';
+  if (job.marketIds.some((m) => ctx.excludedMarketIds.has(m))) return 'market';
   if (job.workSetup !== 'unknown' && !ctx.setupOk[job.workSetup]) return 'workSetup';
   // Most postings never say; full-time is the default (review).
   const employment = job.employmentType === 'unknown' ? 'fullTime' : job.employmentType;
@@ -119,10 +126,26 @@ function yearsPart(job: JobForScoring, ctx: ProfileContext): number {
   return short <= 0 ? 1 : short <= 2 ? 0.5 : 0;
 }
 
+// A job place wider than the profile's might not be near it ("United States" for a NYC profile),
+// so it earns less the wider it is. Relative to the profile, not absolute size (Joey, PR 6).
+const widerCredit: Partial<Record<LocationKind, number>> = { borough: 0.8, city: 0.6, metro: 0.4, state: 0.2 };
+
+// The user's own area: their home, or the profile's places when no home is set.
+const userPlaces = (ctx: ProfileContext) => (ctx.homeLocationId !== null ? new Set([ctx.homeLocationId]) : ctx.locationIds);
+
+function placeCredit(place: JobForScoring['locations'][number], ctx: ProfileContext, profileAncestors: Set<number>): number {
+  if ([...ctx.ancestorsOf(place.locationId)].some((a) => ctx.locationIds.has(a))) return 1;
+  if (!profileAncestors.has(place.locationId)) return 0;
+  // Remote work open across an area the user lives in is as good as a job next door.
+  if (place.remote && [...userPlaces(ctx)].some((u) => ctx.ancestorsOf(u).has(place.locationId))) return 1;
+  return widerCredit[ctx.kindOf(place.locationId) ?? 'region'] ?? 0;
+}
+
 // Remote with no known place stays neutral: "Remote, Japan" may simply not be in the tree yet.
 function locationPart(job: JobForScoring, ctx: ProfileContext): number {
-  const match = placeMatches(job, ctx);
-  return match === null ? neutral : match ? 1 : 0;
+  if (placeMatches(job, ctx) === null) return neutral;
+  const profileAncestors = new Set([...ctx.locationIds].flatMap((id) => [...ctx.ancestorsOf(id)]));
+  return Math.max(...job.locations.map((l) => placeCredit(l, ctx, profileAncestors)));
 }
 
 // Full marks for 3 days, then down to nothing at 30 days old.

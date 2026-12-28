@@ -1,8 +1,9 @@
-import { type ApplyOutcome, type Ctx, handoffFor } from './context.js';
+import { type Verdict, afterSubmit, readPageBefore } from './afterSubmit.js';
+import { type ApplyOutcome, type Ctx, handoffFor, unclear } from './context.js';
 import { fillScreen } from './formFiller.js';
 import { type FormQuestion, type Screen, readScreen } from './formReader.js';
 import {
-  advanceWaitMs, clickButton, isConfirmation, maxScreens, nextButton, submitButton, waitForScreen,
+  advanceWaitMs, clickButton, maxScreens, nextButton, submitButton, waitForScreen,
 } from './screens.js';
 
 // needsYou: required questions Core couldn't draft (null answers), which only the user can fill.
@@ -18,15 +19,28 @@ export type AutoWalkOptions = {
   atFinal: ApplyOutcome | null;
 };
 
+/** The outcome of a Submit: once the site has said no, nothing was submitted and a retry is safe. */
+export function verdictOutcome(ctx: Ctx, verdict: Verdict): ApplyOutcome {
+  if (verdict.kind === 'rejected' || verdict.kind === 'blocked') ctx.attempt.submitMayHaveGone = false;
+  switch (verdict.kind) {
+    case 'confirmed': return { outcome: 'submitted', appliedAt: new Date().toISOString() };
+    case 'rejected': return { outcome: 'failed', error: `Submit was rejected: ${verdict.errors.join('; ')}`.slice(0, 2000) };
+    case 'blocked': return { outcome: 'handoff', handoff: handoffFor[verdict.blocker] };
+    case 'unclear': return unclear(verdict.reason);
+  }
+}
+
 async function submitAndConfirm(ctx: Ctx, screen: Screen): Promise<ApplyOutcome> {
-  await ctx.report('submitting', 'Clicking Submit');
-  await clickButton(ctx.page, submitButton);
-  const next = await waitForScreen(ctx.page, screen.fingerprint, advanceWaitMs, true);
-  if (!next) return { outcome: 'failed', error: 'Submit did not go through' };
-  if (next.blocker) return { outcome: 'handoff', handoff: handoffFor[next.blocker] };
-  if (next.errors.length) return { outcome: 'failed', error: `Submit was rejected: ${next.errors.join('; ')}`.slice(0, 2000) };
-  if (isConfirmation(next)) return { outcome: 'submitted', appliedAt: new Date().toISOString() };
-  return { outcome: 'failed', error: 'Unexpected screen after Submit' };
+  // Core must have saved the submitting step first, so an attempt that stops after the click shows it got that far.
+  try {
+    await ctx.report('submitting', 'Clicking Submit');
+  } catch (err) {
+    return { outcome: 'failed', error: `Could not tell Core before Submit, so it wasn't clicked: ${err instanceof Error ? err.message : 'unknown error'}`.slice(0, 2000) };
+  }
+  const before = await readPageBefore(ctx.page);
+  ctx.attempt.submitMayHaveGone = true;
+  await clickButton(ctx.page, submitButton, true);
+  return verdictOutcome(ctx, await afterSubmit(ctx.page, screen, before, ctx.confirmWaitMs ?? advanceWaitMs));
 }
 
 /** One screen with nobody watching the browser. Null means keep walking. */

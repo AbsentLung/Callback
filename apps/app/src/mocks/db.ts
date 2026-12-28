@@ -1,5 +1,5 @@
 import type {
-  ApplicationDetail, ApplicationDraft, Education, Location, Match, MeView, SearchProfileView, UserQuestions, UserSkill, WatchedCompany, WorkHistory,
+  ApplicationDetail, ApplicationDraft, BankAnswer, Education, Location, Match, MeView, SearchProfileView, UserQuestions, UserSkill, WatchedCompany, WorkHistory,
 } from '@callback/shared';
 import { manhattan, nyc, us, williamsburg } from './picklists';
 
@@ -175,7 +175,20 @@ function seed() {
     // Companies already at the cap (3 per 90 days), so apply is refused.
     cappedCompanies: ['Plaid'],
     watchedCompanies: watched(),
+    answerBank: answerBank(),
   };
+}
+
+// Oldest first here; the handlers sort. One unapproved, as a draft saved but not yet approved would be.
+function answerBank(): BankAnswer[] {
+  const rows: [string, string, boolean, string][] = [
+    ['Are you authorized to work in the US?', 'Yes', true, '2026-12-03T15:00:00Z'],
+    ['Desired salary', '$185,000', true, '2026-12-03T15:05:00Z'],
+    ['Why are you leaving your current role?', 'I’m between roles and looking for a growing team where I can own a backend system end to end.', true, '2026-12-10T15:00:00Z'],
+    ['Tell us about a project you led.', 'At Northwind Labs I led the SMS inbox integration: queues, flush jobs and round-robin rate limiting.', true, '2026-12-12T15:00:00Z'],
+    ['Are you comfortable with on-call?', 'Yes, one week a month is fine.', false, '2026-12-20T15:00:00Z'],
+  ];
+  return rows.map(([question, answer, approved, createdAt], i) => ({ id: i + 1, question, answer, approved, createdAt, firstUsedAt: null }));
 }
 
 export let db = seed();

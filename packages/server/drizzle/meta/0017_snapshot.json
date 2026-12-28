@@ -1,5 +1,5 @@
 {
-  "id": "48c4b935-5773-43f8-91c6-13b8e75fc73f",
+  "id": "bfedfd42-b553-4542-9c60-c7d7b9a22448",
   "prevId": "f4250e33-6097-4490-8f05-b0f49ab12337",
   "version": "7",
   "dialect": "postgresql",
@@ -46,6 +46,12 @@
         "summary": {
           "name": "summary",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "detailsCheckedAt": {
+          "name": "detailsCheckedAt",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }
@@ -161,6 +167,82 @@
           "columns": [
             "sourceId",
             "boardToken"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.company_markets": {
+      "name": "company_markets",
+      "schema": "",
+      "columns": {
+        "companyId": {
+          "name": "companyId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "marketId": {
+          "name": "marketId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "company_markets_marketId_index": {
+          "name": "company_markets_marketId_index",
+          "columns": [
+            {
+              "expression": "marketId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "company_markets_companyId_companies_id_fk": {
+          "name": "company_markets_companyId_companies_id_fk",
+          "tableFrom": "company_markets",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "companyId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "company_markets_marketId_markets_id_fk": {
+          "name": "company_markets_marketId_markets_id_fk",
+          "tableFrom": "company_markets",
+          "tableTo": "markets",
+          "columnsFrom": [
+            "marketId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "company_markets_companyId_marketId_pk": {
+          "name": "company_markets_companyId_marketId_pk",
+          "columns": [
+            "companyId",
+            "marketId"
           ]
         }
       },
@@ -1215,12 +1297,6 @@
         },
         "resumeUploadedAt": {
           "name": "resumeUploadedAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "onboardedAt": {
-          "name": "onboardedAt",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

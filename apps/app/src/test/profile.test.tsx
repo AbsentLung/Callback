@@ -106,3 +106,47 @@ it('retrying Add selected after a failure does not add a school twice', async ()
   await screen.findByText('Some weren’t added: Core is down');
   expect(db.education.filter((e) => e.school === 'First University')).toHaveLength(1);
 });
+
+describe('Import from LinkedIn', () => {
+  const pickZip = (name = 'Basic_LinkedInDataExport.zip') => {
+    const file = new File(['PK'], name, { type: 'application/zip' });
+    getDocument.mockResolvedValueOnce({ canceled: false, assets: [{ name: file.name, uri: 'blob:x', mimeType: file.type, size: file.size, lastModified: 0, file }] });
+  };
+
+  it('fills blank Basics, including the home location, and offers what to add', async () => {
+    Object.assign(db.me, { homeLocation: null, homeLocationId: null });
+    pickZip();
+    await openProfile();
+    await fireEvent.press(screen.getByRole('button', { name: 'Import from LinkedIn' }));
+    await screen.findByText('From LinkedIn');
+    expect(screen.getByLabelText('LinkedIn').props.value).toBe('https://www.linkedin.com/in/joey-example');
+    expect(screen.getByLabelText('Full name').props.value).toBe('Joey');
+    expect(screen.getByText('Brooklyn · New York City')).toBeTruthy();
+    // TypeScript and the Contoso job are already on the profile.
+    expect(screen.getAllByRole('checkbox').map((c) => c.props.accessibilityLabel)).toEqual([
+      'Skill: PostgreSQL', 'Experience: Fabrikam · Software Engineering Intern', 'Education: Harbor Point Community College',
+    ]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Add selected' }));
+    await waitFor(() => expect(screen.queryByText('From LinkedIn')).toBeNull());
+    expect(db.education.map((e) => e.school)).toContain('Harbor Point Community College');
+    // Basics wait for Save, like the resume prefill.
+    expect(db.me.linkedinUrl).toBeNull();
+  });
+
+  it('keeps a home location that is already set', async () => {
+    pickZip();
+    await openProfile();
+    await fireEvent.press(screen.getByRole('button', { name: 'Import from LinkedIn' }));
+    await screen.findByText('From LinkedIn');
+    expect(screen.getByText('Williamsburg · Brooklyn')).toBeTruthy();
+    expect(screen.queryByText('Brooklyn · New York City')).toBeNull();
+  });
+
+  it('shows Core’s error for a file that isn’t a ZIP', async () => {
+    pickZip('resume.pdf');
+    await openProfile();
+    await fireEvent.press(screen.getByRole('button', { name: 'Import from LinkedIn' }));
+    await screen.findByText('Couldn’t import that file: Upload the ZIP file from LinkedIn’s data export');
+    expect(screen.queryByText('From LinkedIn')).toBeNull();
+  });
+});

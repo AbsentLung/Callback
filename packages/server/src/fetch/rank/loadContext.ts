@@ -1,9 +1,9 @@
 import { eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import {
-  companies, jobLocations, jobs, locationAncestors, searchProfiles, skills, spExcCompanies,
-  spExcCompanySizes, spExcKeywords, spExcSkills, spExcSources, spJobTitles, spLocations, userSkills,
-  userWorkHistory,
+  companies, companyMarkets, jobLocations, jobs, locationAncestors, locations, searchProfiles, skills, spExcCompanies,
+  spExcCompanySizes, spExcKeywords, spExcMarkets, spExcSkills, spExcSources, spJobTitles, spLocations, userSkills,
+  users, userWorkHistory,
 } from '../../db/schema/index.js';
 import { detectLevel, titleKey } from '../normalize/title.js';
 import { yearsOfExperience } from './experience.js';
@@ -25,6 +25,14 @@ async function loadAncestors(db: Db, locationIds: number[]): Promise<(id: number
   return (id) => new Set([id, ...(byDescendant.get(id) ?? [])]);
 }
 
+async function loadKinds(db: Db, locationIds: number[]): Promise<ProfileContext['kindOf']> {
+  const rows = locationIds.length
+    ? await db.select({ id: locations.id, kind: locations.kind }).from(locations).where(inArray(locations.id, locationIds))
+    : [];
+  const kinds = new Map(rows.map((r) => [r.id, r.kind]));
+  return (id) => kinds.get(id);
+}
+
 // Jobs from any job board or a watched company's career page, one per opening (see visibleTo).
 async function candidateJobs(db: Db, userId: number) {
   const rows = await db
@@ -41,20 +49,29 @@ async function candidateJobs(db: Db, userId: number) {
   const places = rows.length
     ? await db.select().from(jobLocations).where(inArray(jobLocations.jobId, rows.map((r) => r.id)))
     : [];
+  const companyIds = [...new Set(rows.map((r) => r.companyId))];
+  const marketRows = companyIds.length
+    ? await db.select().from(companyMarkets).where(inArray(companyMarkets.companyId, companyIds))
+    : [];
   const byJob = new Map<number, { locationId: number; remote: boolean }[]>();
   for (const p of places) byJob.set(p.jobId, [...(byJob.get(p.jobId) ?? []), { locationId: p.locationId, remote: p.remote }]);
-  return rows.map((r) => ({ ...r, summary: r.summary ?? '', locations: byJob.get(r.id) ?? [] }));
+  const byCompany = new Map<number, number[]>();
+  for (const m of marketRows) byCompany.set(m.companyId, [...(byCompany.get(m.companyId) ?? []), m.marketId]);
+  return rows.map((r) => ({
+    ...r, summary: r.summary ?? '', locations: byJob.get(r.id) ?? [], marketIds: byCompany.get(r.companyId) ?? [],
+  }));
 }
 
 export async function loadScoringInput(db: Db, searchProfileId: number, now: Date): Promise<ScoringInput | null> {
   const [profile] = await db.select().from(searchProfiles).where(eq(searchProfiles.id, searchProfileId));
   if (!profile) return null;
-  const [titles, places, exCompanies, exSources, exSizes, exKeywords, exSkills, mySkills, history, allSkills] = await Promise.all([
+  const [titles, places, exCompanies, exSources, exSizes, exMarkets, exKeywords, exSkills, mySkills, history, allSkills] = await Promise.all([
     db.select().from(spJobTitles).where(eq(spJobTitles.searchProfileId, searchProfileId)),
     db.select().from(spLocations).where(eq(spLocations.searchProfileId, searchProfileId)),
     db.select().from(spExcCompanies).where(eq(spExcCompanies.searchProfileId, searchProfileId)),
     db.select().from(spExcSources).where(eq(spExcSources.searchProfileId, searchProfileId)),
     db.select().from(spExcCompanySizes).where(eq(spExcCompanySizes.searchProfileId, searchProfileId)),
+    db.select().from(spExcMarkets).where(eq(spExcMarkets.searchProfileId, searchProfileId)),
     db.select().from(spExcKeywords).where(eq(spExcKeywords.searchProfileId, searchProfileId)),
     db.select({ name: skills.name }).from(spExcSkills).innerJoin(skills, eq(skills.id, spExcSkills.skillId)).where(eq(spExcSkills.searchProfileId, searchProfileId)),
     db.select({ name: skills.name }).from(userSkills).innerJoin(skills, eq(skills.id, userSkills.skillId)).where(eq(userSkills.userId, profile.userId)),
@@ -62,7 +79,12 @@ export async function loadScoringInput(db: Db, searchProfileId: number, now: Dat
     db.select({ name: skills.name }).from(skills),
   ]);
   const candidates = await candidateJobs(db, profile.userId);
-  const locationIds = [...new Set([...places.map((p) => p.locationId), ...candidates.flatMap((j) => j.locations.map((l) => l.locationId))])];
+  const [user] = await db.select({ homeLocationId: users.homeLocationId }).from(users).where(eq(users.id, profile.userId));
+  const homeLocationId = user?.homeLocationId ?? null;
+  const locationIds = [...new Set([
+    ...places.map((p) => p.locationId), ...candidates.flatMap((j) => j.locations.map((l) => l.locationId)),
+    ...(homeLocationId === null ? [] : [homeLocationId]),
+  ])];
   const levels = new Set(titles.map((t) => detectLevel(t.title)).filter((l) => l !== 'unknown'));
 
   const ctx: ProfileContext = {
@@ -74,14 +96,17 @@ export async function loadScoringInput(db: Db, searchProfileId: number, now: Dat
     titleKeys: titles.map((t) => titleKey(t.title)).filter(Boolean),
     levels,
     locationIds: ids(places, (p) => p.locationId),
+    homeLocationId,
     excludedCompanyIds: ids(exCompanies, (r) => r.companyId),
     excludedSourceIds: ids(exSources, (r) => r.sourceId),
     excludedCompanySizeIds: ids(exSizes, (r) => r.companySizeId),
+    excludedMarketIds: ids(exMarkets, (r) => r.marketId),
     excludedKeywords: exKeywords.map((k) => k.keyword),
     excludedSkills: exSkills.map((s) => s.name),
     userSkills: new Set(mySkills.map((s) => s.name.toLowerCase())),
     userYears: yearsOfExperience(history, now),
     ancestorsOf: await loadAncestors(db, locationIds),
+    kindOf: await loadKinds(db, locationIds),
     skillsIn: createSkillMatcher(allSkills.map((s) => s.name)),
     now,
   };

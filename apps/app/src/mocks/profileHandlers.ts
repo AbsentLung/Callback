@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw/http';
 import { z } from 'zod';
 import { API_URL } from '../api/client';
 import { db } from './db';
-import { picklists } from './picklists';
+import { brooklyn, picklists } from './picklists';
 
 const invalid = (issues: unknown) => HttpResponse.json({ error: 'Invalid request', issues }, { status: 400 });
 const notFound = (what: string) => HttpResponse.json({ error: `${what} not found` }, { status: 404 });
@@ -19,6 +19,20 @@ export const parsedResume: ResumeParseResult = {
   workHistory: [{ company: 'Northwind Labs', title: 'Senior Software Engineer', startDate: '2018-04-01', endDate: '2024-09-30' }],
   education: [],
   dropped: 1,
+  truncated: false,
+};
+
+// What Core reads from a LinkedIn export: Profile.csv's place matched Brooklyn; Contoso is already on the profile.
+export const linkedinExport: ResumeParseResult = {
+  basics: { fullName: 'Joey Bennett', email: 'joey@example.com', phone: null, linkedinUrl: 'https://www.linkedin.com/in/joey-example', githubUrl: null },
+  skills: [{ name: 'TypeScript', years: null }, { name: 'PostgreSQL', years: null }],
+  workHistory: [
+    { company: 'Contoso', title: 'Software Engineer', startDate: '2014-06-01', endDate: '2018-03-31' },
+    { company: 'Fabrikam', title: 'Software Engineering Intern', startDate: '2013-06-01', endDate: '2013-08-01' },
+  ],
+  education: [{ school: 'Harbor Point Community College', degree: 'associate', fieldOfStudy: null, startDate: '2008-09-01', endDate: '2010-05-01', gpa: null }],
+  homeLocation: brooklyn,
+  dropped: 0,
   truncated: false,
 };
 
@@ -83,6 +97,12 @@ export const profileHandlers = [
     if (!name) return HttpResponse.json({ error: 'Attach a file' }, { status: 400 });
     Object.assign(db.me, { hasResume: true, resumeName: name, resumeUploadedAt: new Date().toISOString() });
     return HttpResponse.json(db.me);
+  }),
+  // Like Core: 400 unless it's a ZIP. The mock goes by the file name; Core reads the ZIP itself.
+  http.post(`${API_URL}/me/linkedin-import`, async ({ request }) => {
+    const name = /name="file"; filename="([^"]+)"/.exec(await request.text())?.[1];
+    if (!name?.toLowerCase().endsWith('.zip')) return HttpResponse.json({ error: 'Upload the ZIP file from LinkedIn’s data export' }, { status: 400 });
+    return HttpResponse.json(linkedinExport);
   }),
   http.post(`${API_URL}/me/resume/parse`, () =>
     db.me.hasResume ? HttpResponse.json(parsedResume) : notFound('Resume')),

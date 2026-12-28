@@ -10,6 +10,7 @@ import { Button } from './Button';
 import { Chip } from './Chip';
 import { Choice, yesNo } from './Choice';
 import { LocationPicker, placeLabel } from './LocationPicker';
+import { LinkedinImportButton } from './LinkedinImportButton';
 import { ResumeProposals } from './ResumeProposals';
 import { ResumeRow } from './ResumeRow';
 
@@ -38,13 +39,16 @@ function saveMessage(error: Error): string {
 export function AboutYouForm({ me, questions, onSectionLayout }: Props) {
   const { draft, set, fillFromResume } = useAboutYouDraft(me, questions);
   const parse = useParseResume();
-  const [proposals, setProposals] = useState<ResumeParseResult | null>(null);
+  const [proposals, setProposalState] = useState<{ result: ResumeParseResult; source: 'resume' | 'LinkedIn'; run: number } | null>(null);
+  // Each new set of proposals gets its own run, so the panel starts with fresh choices.
+  const setProposals = (next: { result: ResumeParseResult; source: 'resume' | 'LinkedIn' } | null) =>
+    setProposalState((p) => next && { ...next, run: (p?.run ?? 0) + 1 });
   // The first upload prefills: blank Basics in the form, and list entries to pick from.
   const prefill = () =>
     parse.mutate(undefined, {
       onSuccess: (result) => {
         fillFromResume(result.basics);
-        setProposals(result);
+        setProposals({ result, source: 'resume' });
       },
     });
   const save = useSaveProfile();
@@ -85,7 +89,15 @@ export function AboutYouForm({ me, questions, onSectionLayout }: Props) {
           <ResumeRow me={me} onFirstUpload={prefill} />
           {parse.isPending && <Text style={styles.muted}>Reading your resume…</Text>}
           {parse.error && <Text style={styles.error}>Couldn’t read your resume: {parse.error.message}</Text>}
-          {proposals && <ResumeProposals proposals={proposals} onDone={() => setProposals(null)} />}
+          <LinkedinImportButton
+            onImported={({ proposals: result, home }) => {
+              fillFromResume(result.basics, home);
+              setProposals({ result, source: 'LinkedIn' });
+            }}
+          />
+          {proposals && (
+            <ResumeProposals key={proposals.run} proposals={proposals.result} source={proposals.source} onDone={() => setProposals(null)} />
+          )}
         </>
       ))}
 
