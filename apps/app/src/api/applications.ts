@@ -45,12 +45,12 @@ export function useApplication(id: number) {
 
 type ApproveBody = z.infer<typeof approveApplicationSchema>;
 
-// Neither route's response body is specified yet, so the app only relies on success.
+// Approve returns the attempt that will submit, which may have a new id.
 export function useApprove(id: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: ApproveBody) =>
-      api(`/applications/${id}/approve`, z.unknown(), { method: 'POST', body: JSON.stringify(body) }),
+      api(`/applications/${id}/approve`, applicationListItemSchema, { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['applications'] }),
   });
 }
