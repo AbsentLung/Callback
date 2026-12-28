@@ -29,6 +29,8 @@ export const handoffs = ['login', 'newQuestions', 'unsupported', 'unclear'] as c
 export const draftSources = ['answerBank', 'llm'] as const;
 export const confidences = ['high', 'medium', 'low'] as const;
 // Apply reports these, in order, as SSE progress steps.
+// Worked out from endedAt, mode and step, never stored: stopped once ended, waitingForReview for mode A's review.
+export const applicationStatuses = ['running', 'waitingForReview', 'stopped'] as const;
 export const applySteps = ['opening', 'reading', 'drafting', 'waitingForYou', 'submitting'] as const;
 
 export const planSchema = z.enum(plans);
@@ -49,6 +51,8 @@ export const handoffSchema = z.enum(handoffs);
 export const draftSourceSchema = z.enum(draftSources);
 export const confidenceSchema = z.enum(confidences);
 export const applyStepSchema = z.enum(applySteps);
+export const applicationStatusSchema = z.enum(applicationStatuses);
+export type ApplicationStatus = z.infer<typeof applicationStatusSchema>;
 
 export type ApplyMode = z.infer<typeof applyModeSchema>;
 export type Handoff = z.infer<typeof handoffSchema>;

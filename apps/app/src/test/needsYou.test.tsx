@@ -48,7 +48,7 @@ it('Dismiss removes the attempt from Needs you and updates the counts', async ()
 });
 
 it('labels every handoff', () => {
-  const base = { id: 1, title: 'T', companyName: 'C', mode: 'A' as const, appliedAt: null, location: null, salaryMin: null, salaryMax: null };
+  const base = { id: 1, title: 'T', companyName: 'C', mode: 'A' as const, status: 'stopped' as const, error: null, appliedAt: null, location: null, salaryMin: null, salaryMax: null };
   expect(needsYouReason({ ...base, handoff: 'unsupported', unansweredDrafts: 0 })).toBe('Form not supported');
   expect(needsYouReason({ ...base, handoff: null, unansweredDrafts: 0 })).toBe('Ready for review');
   expect(needsYouReason({ ...base, handoff: null, unansweredDrafts: 2 })).toBe('New questions (2)');

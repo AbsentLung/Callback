@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { cursorQuerySchema, idSchema, pageSchema, timestampSchema } from './common.js';
 import {
+  applicationStatusSchema,
   applyModeSchema,
   applyStepSchema,
   autopilotSchema,
@@ -17,7 +18,10 @@ export const applicationListItemSchema = z.object({
   title: z.string(),
   companyName: z.string(),
   mode: applyModeSchema,
+  status: applicationStatusSchema,
   handoff: handoffSchema.nullable(),
+  // Why it stopped: Apply's error, the unclear reason, or the user's answer to resolve.
+  error: z.string().nullable(),
   appliedAt: timestampSchema.nullable(),
   location: z.string().nullable(),
   salaryMin: z.number().int().nullable(),
