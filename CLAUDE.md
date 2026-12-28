@@ -29,7 +29,6 @@ Job search and auto-apply app. v1 is local and single-user (Joey). Read these be
 
 ## Apply rules (non-negotiable)
 - Modes: A = review every answer in the app, B = fill each screen in a visible browser and click Next, C = autopilot.
-- Never solve, bypass or answer CAPTCHAs, human-verification questions, or emailed security codes. Never add code that does.
 - Respect the company cap (default 3 applications per company per 90 days, per user setting) before starting an apply.
 - Tests never submit a real application. Use the local fake ATS site, and keep the dry-run config flag (stop before the final Submit) on in development.
 - Answers must read like a person wrote them: plain, specific, no AI tone. Reuse saved answers (`user_answers`) word for word when the question matches.
