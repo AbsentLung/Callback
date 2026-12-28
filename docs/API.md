@@ -61,7 +61,7 @@ Search profile detail (GET /search-profiles/:id, and the body POST and PUT retur
 ## Applications
 | Method | Path | What it does |
 |---|---|---|
-| POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C, default users.defaultMode) → 201 `{ id }`. 409 if: no resume, job closed, an attempt at that company is running, or the company cap is reached (submitted attempts only) |
+| POST | /matches/:id/apply | Create application, enqueue apply job (mode A / B / C, default users.defaultMode) → 201 with the application list item (`applicationListItemSchema`). 409 if: no resume, job closed, an attempt at that company is running, or the company cap is reached (submitted attempts only) |
 | GET | /applications?tab=needsYou\|applied&q=&cursor= | List: title, company, mode, handoff, appliedAt, location, salaryMin/Max, unansweredDrafts. `needsYou` = not yet submitted (appliedAt null) and not dismissed; `applied` (default) = submitted, newest first. `q` matches title or company name, case-insensitive. Response has `counts` { needsYou, applied } across all tabs, ignoring `q` |
 | GET | /applications/:id | Detail: job as applied, answers sent, `resumeName` (original filename), `capUsed` (submitted applications to the same company, by companyId through match → job, within the user's cap window). While `appliedAt` is null it also returns `drafts` from application_drafts: { id, question, answer (null = needs you), source (answerBank \| llm \| null), confidence (high \| medium \| low \| null), saveToBank } |
 | GET | /applications/:id/events | SSE: live progress from Apply. Each event is { step, message, at }; `step` is one of opening, reading, drafting, waitingForYou, submitting |
