@@ -28,7 +28,7 @@ export async function draftFor(ctx: Ctx, questions: FormQuestion[]): Promise<Map
   // Core can only draft a valid dropdown answer if it sees the choices.
   await loadComboboxOptions(ctx.page, askable);
   const drafts = await ctx.core.draftAnswers(ctx.applicationId, askable.map((q) => ({
-    question: q.label, ...(q.options.length ? { options: q.options } : {}),
+    question: q.label, required: q.required, ...(q.options.length ? { options: q.options } : {}),
   })));
   return new Map(askable.flatMap((q, i) => {
     const d = drafts[i];

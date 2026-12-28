@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from '../client.js';
 import { testDatabaseUrl } from '../testDb.js';
 import { applications, companies, jobs, matches, searchProfiles, sources, users } from './index.js';
+import { companyRow } from '../companies.js';
 
 const { db, pool } = createDb(testDatabaseUrl);
 let matchId: number;
@@ -15,8 +16,8 @@ beforeAll(async () => {
     .insert(searchProfiles)
     .values({ userId: user!.id, name: 'SWE', salaryFloor: 1 })
     .returning();
-  const [source] = await db.insert(sources).values({ name: 'AttemptSource' }).returning();
-  const [company] = await db.insert(companies).values({ name: 'AttemptCo' }).returning();
+  const [source] = await db.insert(sources).values({ name: 'AttemptSource', kind: 'board' }).returning();
+  const [company] = await db.insert(companies).values(companyRow('AttemptCo')).returning();
   const [job] = await db
     .insert(jobs)
     .values({

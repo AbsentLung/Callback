@@ -10,7 +10,7 @@ import {
   users,
 } from '../schema/index.js';
 import { ancestorRows, locationTree, type LocationNode } from './locationTree.js';
-import { companySizeRows, marketNames, seedUser, skillNames, sourceNames } from './picklists.js';
+import { companySizeRows, marketNames, seedUser, skillNames, sourceRows } from './picklists.js';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -42,7 +42,7 @@ async function seedLocations(tx: Tx, nodes: LocationNode[], ancestors: number[])
 // Safe to run repeatedly: every insert skips rows that already exist.
 export async function seed(db: Db): Promise<void> {
   await db.transaction(async (tx) => {
-    await tx.insert(sources).values(byName(sourceNames)).onConflictDoNothing();
+    await tx.insert(sources).values([...sourceRows]).onConflictDoNothing();
     await tx.insert(markets).values(byName(marketNames)).onConflictDoNothing();
     await tx.insert(skills).values(byName(skillNames)).onConflictDoNothing();
     await tx.insert(companySizes).values(companySizeRows).onConflictDoNothing();

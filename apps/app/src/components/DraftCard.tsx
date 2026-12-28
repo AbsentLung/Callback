@@ -25,6 +25,7 @@ export function DraftCard({ number, draft, value, onChangeAnswer, onToggleSave }
       <View style={styles.header}>
         <Text style={styles.question}>
           {number}. {draft.question}
+          {draft.required && <Text style={styles.required} accessibilityLabel="Required"> · Required</Text>}
         </Text>
         <Pressable
           onPress={tag.toggles ? onToggleSave : undefined}
@@ -54,6 +55,7 @@ const styles = StyleSheet.create({
   card: { gap: 8 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   question: { fontSize: 16, color: colors.text, flexShrink: 1 },
+  required: { fontSize: 13, color: colors.muted },
   tag: { borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 4 },
   tagText: { fontSize: 13, color: colors.text },
   input: {

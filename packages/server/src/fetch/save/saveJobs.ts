@@ -93,19 +93,22 @@ async function closeMissing(tx: Tx, input: SaveInput) {
     .returning({ titleKey: jobs.titleKey });
 }
 
-// Saves everything one company has on one source, in one transaction.
-export async function saveJobs(db: Db, input: SaveInput): Promise<SaveResult> {
+// One company's jobs on one source, inside the caller's transaction.
+export async function saveCompanyJobs(tx: Tx, input: SaveInput): Promise<SaveResult> {
   // The same id twice in one insert would make ON CONFLICT touch a row twice.
   const byExternalId = new Map(input.jobs.map((j) => [j.externalId, j]));
   const list = [...byExternalId.values()];
-  return db.transaction(async (tx) => {
-    const saved = await upsertJobs(tx, input, list);
-    await replaceLocations(tx, saved, byExternalId);
-    // An empty board is treated as a glitch (an empty 200), never as "every job closed".
-    const closed = input.complete && list.length > 0 ? await closeMissing(tx, input) : [];
-    const touchedTitles = new Set([...list.map((j) => j.titleKey), ...closed.map((c) => c.titleKey)]);
-    await dedupeTitles(tx, input.companyId, [...touchedTitles]);
-    const inserted = saved.filter((s) => s.inserted).length;
-    return { inserted, updated: saved.length - inserted, closed: closed.length };
-  });
+  const saved = await upsertJobs(tx, input, list);
+  await replaceLocations(tx, saved, byExternalId);
+  // An empty board is treated as a glitch (an empty 200), never as "every job closed".
+  const closed = input.complete && list.length > 0 ? await closeMissing(tx, input) : [];
+  const touchedTitles = new Set([...list.map((j) => j.titleKey), ...closed.map((c) => c.titleKey)]);
+  await dedupeTitles(tx, input.companyId, [...touchedTitles]);
+  const inserted = saved.filter((s) => s.inserted).length;
+  return { inserted, updated: saved.length - inserted, closed: closed.length };
+}
+
+// Saves everything one company has on one source, in one transaction.
+export async function saveJobs(db: Db, input: SaveInput): Promise<SaveResult> {
+  return db.transaction((tx) => saveCompanyJobs(tx, input));
 }
