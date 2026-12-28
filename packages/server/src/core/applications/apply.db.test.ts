@@ -62,7 +62,7 @@ describe('POST /matches/:id/apply', () => {
     expect(res.statusCode).toBe(201);
     const { id } = res.json();
     expect(applicationListItemSchema.parse(res.json())).toEqual({
-      id, title: 'Engineer', companyName: 'Acme', mode: 'A', handoff: null, appliedAt: null,
+      id, title: 'Engineer', companyName: 'Acme', mode: 'A', status: 'running', handoff: null, error: null, appliedAt: null,
       location: 'Brooklyn', salaryMin: 150000, salaryMax: null, unansweredDrafts: 0,
     });
     expect(await attempt(id)).toMatchObject({

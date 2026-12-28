@@ -44,14 +44,17 @@ export const noLlm: LlmProvider = {
 
 // Stands in for pg-boss: records what Core sent so tests can assert on it.
 type Recorded = { name: QueueName; data: unknown };
-export type RecordingQueue = JobQueue & { sent: Recorded[]; cancelled: Recorded[] };
+// open: application ids hasOpenJob reports a live apply job for.
+export type RecordingQueue = JobQueue & { sent: Recorded[]; cancelled: Recorded[]; open: Set<number> };
 
 export function recordingQueue(): RecordingQueue {
   const sent: Recorded[] = [];
   const cancelled: Recorded[] = [];
+  const open = new Set<number>();
   return {
     sent,
     cancelled,
+    open,
     async send<N extends QueueName>(name: N, data: QueuePayload<N>) {
       sent.push({ name, data });
     },
@@ -59,6 +62,9 @@ export function recordingQueue(): RecordingQueue {
     async cancel<N extends QueueName>(name: N, match: Partial<QueuePayload<N>>) {
       cancelled.push({ name, data: match });
       return 0;
+    },
+    async hasOpenJob<N extends QueueName>(_name: N, match: Partial<QueuePayload<N>>) {
+      return 'applicationId' in match && open.has(match.applicationId as number);
     },
     async stop() {},
   };
