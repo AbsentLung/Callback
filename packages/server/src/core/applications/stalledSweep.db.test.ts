@@ -28,9 +28,9 @@ beforeEach(async () => {
   matchId = m!.id;
   queue = recordingQueue();
   ended = [];
-  const events = new AttemptEvents();
+  const events = new AttemptEvents(t.db, t.app.log);
   const realEnded = events.ended.bind(events);
-  events.ended = (id, at) => { ended.push(id); realEnded(id, at); };
+  events.ended = async (id, why, at) => { ended.push(id); await realEnded(id, why, at); };
   sweep = new StalledSweep(t.db, queue, events, t.app.log);
 });
 afterAll(() => t.close());

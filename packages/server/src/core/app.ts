@@ -39,7 +39,7 @@ export type CoreDeps = {
 
 export function buildApp(deps: CoreDeps): FastifyInstance {
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test' });
-  const events = new AttemptEvents();
+  const events = new AttemptEvents(deps.db, app.log);
   registerCors(app);
   registerAuthStub(app, deps.userId);
   registerErrorHandler(app);

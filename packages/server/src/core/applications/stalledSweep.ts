@@ -3,7 +3,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from '../../db/client.js';
 import { applications } from '../../db/schema/index.js';
 import type { JobQueue } from '../../queue/jobQueue.js';
-import type { AttemptEvents } from './attemptEvents.js';
+import { type AttemptEvents, endedBecause, endedBy } from './attemptEvents.js';
 import { endedFields, unclearBecause } from './unclear.js';
 
 export const stalledError = 'Apply stopped before it finished';
@@ -46,7 +46,7 @@ export class StalledSweep {
       .returning({ handoff: applications.handoff });
     if (!row) return false;
     this.log.warn({ applicationId: id, handoff: row.handoff }, 'Ended an attempt whose apply job is gone');
-    this.events.ended(id, now);
+    await this.events.ended(id, endedBy(row.handoff, endedBecause.failed(stalledError), unclearBecause.stopped), now);
     return true;
   }
 

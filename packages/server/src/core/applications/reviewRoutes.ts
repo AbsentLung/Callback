@@ -12,7 +12,7 @@ import {
 import type { JobQueue } from '../../queue/jobQueue.js';
 import { normalizeQuestion } from '../answers/normalize.js';
 import { HttpError, notFound } from '../errors.js';
-import type { AttemptEvents } from './attemptEvents.js';
+import { type AttemptEvents, endedBecause, endedBy } from './attemptEvents.js';
 import { loadListItem } from './readRoutes.js';
 import { copyAttempt, queueAttempt, retryApply } from './startApply.js';
 import { endedFields, notWhileUnclear, unclearBecause } from './unclear.js';
@@ -153,7 +153,7 @@ export async function reviewRoutes(api: FastifyInstance, { db, queue, events }: 
       .where(and(eq(applications.id, id), isNull(applications.endedAt)))
       .returning({ handoff: applications.handoff });
     if (cancelled) {
-      events.ended(id, now);
+      await events.ended(id, endedBy(cancelled.handoff, endedBecause.dismissed, unclearBecause.cancelled), now);
       await queue.cancel('apply', { applicationId: id });
     }
     // An unclear attempt stays in Needs you until the user settles it, including one that just became unclear.
