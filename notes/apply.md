@@ -69,6 +69,7 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - Lever's multiple-select becomes a `checkboxes` question; one box is ticked, since Core drafts one answer per question; alternative: several answers in one string; would need a new contract with Core.
 - Attestations also cover choices (radio, select, dropdown, Yes/No, checkbox group) whose question or options promise or consent (Lever's "Yes, I consent" to AI notetakers): answered only from a saved answer.
 - Unclear result (Joey, 2026-12-27): after Submit is clicked, anything short of a positive confirmation is `{ outcome: 'unclear', reason }`, stored as the `unclear` handoff with the reason in `error`, counted toward the cap, and not retryable until the user settles it (`POST /applications/:id/resolve { submitted }`); alternative: report failed; a retry could apply twice. The shared schema came first so Core can build on it; Apply sends unclear only once Core's part is on main.
+- Ashby reader (Q35, Joey): Apply never calls Ashby's GraphQL; the worker listens (before the job page loads) for the `ApiJobPosting` response the page itself gets, checks it with Zod, and keeps its fields by path for that browser context. Each question whose key is a path takes Ashby's title, isRequired and select options; hidden fields are skipped. The page still decides which questions exist and how to fill them; an unknown response shape or no response leaves the page's own read.
 
 ## Stubs and limitations
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
@@ -77,7 +78,7 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - The first Ashby recording blocked `ApiOrganizationFromHostedJobsPageName` (an over-strict filter, since fixed), so that HAR lacks it; the page rendered the form anyway.
 - Lever's location field suggests places as you type; the suggestions never loaded in the offline replay, so only its plain required text input is known.
 - Ashby's consent radios (SMS/WhatsApp) read without a label; their labels sit outside the inputs.
-- Ashby's DOM doesn't say which custom fields are required (only a CSS class), so its location and Yes/No questions read as optional until the Ashby reader uses its form data.
 - Multi-select dropdowns (react-select with several picks) aren't handled: one pick only.
 - A form split across several `<form>` tags on one screen reads only the largest one. A newsletter form on the confirmation page would make it look like a form, so Apply reports "Unexpected screen after Submit" (failed) rather than submitted; the fake ATS has site chrome on its steps but not on its confirmation page.
 - Lever multi-select questions get one ticked option even when several apply.
+- A required Ashby field that its data lists but the page doesn't render isn't reported; Ashby shows some fields only after an earlier answer. Ashby select options are read from `selectableValues`, which the recorded posting didn't have, so that path is tested only with a made-up response.

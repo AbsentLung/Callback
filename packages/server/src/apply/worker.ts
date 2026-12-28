@@ -6,6 +6,7 @@ import type { ApplyMode, Id } from '@callback/shared';
 import type { BlobStorage } from '../storage/blobStorage.js';
 import type { CoreClient } from './coreClient.js';
 import { type ApplyOutcome, runApply } from './engine.js';
+import { watchAshbyForm } from './ats/ashby.js';
 import { guardWrites } from './ats/writeGuard.js';
 
 export type WorkerDeps = {
@@ -67,6 +68,8 @@ export async function handleApplyJob(deps: WorkerDeps, applicationId: Id, signal
     const page = context.pages()[0] ?? (await context.newPage());
     await deps.core.progress(applicationId, 'opening', `Opening ${new URL(target.url).host}`);
     if (deps.dryRun) await guardWrites(context);
+    // Ashby's page loads its form once, while it starts; catch that response.
+    watchAshbyForm(context);
     await page.goto(target.url);
     return await runApply({
       applicationId, mode: target.mode, page, core: deps.core, resumePath: resume.path,
