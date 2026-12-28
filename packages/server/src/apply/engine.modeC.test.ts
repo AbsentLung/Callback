@@ -105,6 +105,14 @@ describe('mode C', () => {
       .toEqual({ outcome: 'handoff', handoff: 'newQuestions' });
   });
 
+  it('submits a form with no <form> tag whose fields have only an id', async () => {
+    const before = h.ats.submissions.length;
+    expect(await run('noForm', core(bank('Known.')))).toMatchObject({ outcome: 'submitted' });
+    const [sent] = h.ats.submissions.slice(before);
+    expect(sent?.answers).toMatchObject({ firstName: 'Joey', email: 'joey@example.com', whyUs: 'Known.', years: '6-9', consent: 'yes' });
+    expect(sent?.resumeFileName).toMatch(/^callback-test-resume-\d+\.pdf$/);
+  });
+
   it('stops before Submit in dry run', async () => {
     const before = h.ats.submissions.length;
     const c = core(bank('Known.'));
