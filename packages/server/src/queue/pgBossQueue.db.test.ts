@@ -23,6 +23,7 @@ describe('pg-boss queue', () => {
     const again = await createPgBossQueue(testDatabaseUrl, 'Europe/Berlin');
     await again.stop();
     expect((await queue.boss.getQueue('dailyPick'))?.expireInSeconds).toBe(7200);
+    expect((await queue.boss.getQueue('fetch'))?.expireInSeconds).toBe(7200);
     await queue.send('dailyPick', {});
     const [job] = await queue.boss.findJobs('dailyPick');
     expect(job?.expireInSeconds).toBe(7200);
