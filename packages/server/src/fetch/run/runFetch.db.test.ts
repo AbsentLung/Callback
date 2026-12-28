@@ -6,9 +6,10 @@ import {
   companies, companyBoards, jobs, searchProfiles, sources, users, userWatchCompanies,
 } from '../../db/schema/index.js';
 import { testDatabaseUrl } from '../../db/testDb.js';
-import type { BoardResult, JobSource, SourceName, SourcePosting } from '../sources/types.js';
+import type { BoardResult, JobSource, CareerPageName, SourcePosting } from '../sources/types.js';
 import type { Log } from './log.js';
 import { runFetch } from './runFetch.js';
+import { companyRow } from '../../db/companies.js';
 
 const { db, pool } = createDb(testDatabaseUrl);
 
@@ -20,7 +21,7 @@ const posting = (externalId: string): SourcePosting => ({
 
 // Each board token maps to what the fake source returns, or an error to throw.
 let boards: Record<string, BoardResult | Error> = {};
-const fakeSource = (name: SourceName): JobSource => ({
+const fakeSource = (name: CareerPageName): JobSource => ({
   name,
   async fetchBoard(_http, token) {
     const result = boards[token] ?? { postings: [], invalidCount: 0 };
@@ -54,7 +55,7 @@ describe('runFetch', () => {
       (await db.insert(searchProfiles).values({ userId, name: 'SWE', salaryFloor: 100000 }).returning())[0]!.id;
     ids.joeyProfile = await profile(ids.joey);
     ids.otherProfile = await profile(ids.other);
-    const company = async (name: string) => (await db.insert(companies).values({ name }).returning())[0]!.id;
+    const company = async (name: string) => (await db.insert(companies).values(companyRow(name)).returning())[0]!.id;
     ids.acme = await company('Acme');
     ids.beta = await company('Beta');
     ids.gamma = await company('Gamma');
@@ -62,7 +63,7 @@ describe('runFetch', () => {
     await db.insert(companyBoards).values([
       { companyId: ids.acme, sourceId: await src('Greenhouse'), boardToken: 'acme-1' },
       { companyId: ids.acme, sourceId: await src('Greenhouse'), boardToken: 'acme-2' },
-      { companyId: ids.acme, sourceId: await src('HiringCafe'), boardToken: 'acme-hc' },
+      { companyId: ids.acme, sourceId: await src('Ashby'), boardToken: 'acme-ashby' },
       { companyId: ids.beta, sourceId: await src('Lever'), boardToken: 'beta' },
       { companyId: ids.gamma, sourceId: await src('Lever'), boardToken: 'gamma' },
     ]);
@@ -83,7 +84,7 @@ describe('runFetch', () => {
     await runFetch(deps(), queue, {});
     expect(await openExternalIds(ids.acme)).toEqual(['a1', 'a2', 'a3']);
     expect(await openExternalIds(ids.gamma)).toEqual(['g1']);
-    expect(events.find((e) => e.event === 'fetch.sourceSkipped')?.fields).toMatchObject({ source: 'HiringCafe' });
+    expect(events.find((e) => e.event === 'fetch.sourceSkipped')?.fields).toMatchObject({ source: 'Ashby' });
     expect(sent).toEqual([
       { name: 'rescore', data: { searchProfileId: ids.joeyProfile } },
       { name: 'rescore', data: { searchProfileId: ids.otherProfile } },

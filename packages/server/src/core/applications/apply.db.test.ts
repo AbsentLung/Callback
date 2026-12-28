@@ -6,6 +6,7 @@ import {
 } from '../../db/schema/index.js';
 import { buildApp } from '../app.js';
 import { createTestApp, noLlm, recordingQueue, resetDb, type TestApp } from '../testApp.js';
+import { companyRow } from '../../db/companies.js';
 
 let t: TestApp;
 let profileId: number;
@@ -20,7 +21,7 @@ beforeEach(async () => {
   await t.db.update(users).set({ resumeKey: 'resumes/1/cv.pdf', resumeName: 'Joey CV.pdf' }).where(eq(users.id, t.userId));
   const [p] = await t.db.insert(searchProfiles).values({ userId: t.userId, name: 'SWE', salaryFloor: 1 }).returning();
   profileId = p!.id;
-  const [acme] = await t.db.insert(companies).values({ name: 'Acme' }).returning();
+  const [acme] = await t.db.insert(companies).values(companyRow('Acme')).returning();
   acmeId = acme!.id;
 });
 afterAll(() => t.close());
@@ -94,7 +95,7 @@ describe('POST /matches/:id/apply', () => {
     const second = await apply((await addMatch()).matchId);
     expect(second.json()).toEqual({ error: 'An application to Acme is already in progress' });
 
-    const [other] = await t.db.insert(companies).values({ name: 'Other Co' }).returning();
+    const [other] = await t.db.insert(companies).values(companyRow('Other Co')).returning();
     const third = await apply((await addMatch(other!.id)).matchId);
     expect(third.json()).toMatchObject({ id: expect.any(Number) });
   });
