@@ -136,3 +136,23 @@ it('reopening a saved review shows the saved edits', async () => {
   expect(screen.getByLabelText(onCallQuestion).props.value).toBe('Yes, saved earlier');
   expect(screen.getByRole('button', { name: 'Approve & submit' })).toBeEnabled();
 });
+
+it('refetches the application when Core says the attempt ended', async () => {
+  const listeners = new Map<string, (m: { data: string }) => void>();
+  class OneSource {
+    addEventListener(name: string, l: (m: { data: string }) => void) {
+      listeners.set(name, l);
+    }
+    close() {}
+  }
+  Object.assign(globalThis, { EventSource: OneSource });
+  try {
+    await openReview();
+    const app = db.applications.find((a) => a.id === 5)!;
+    app.appliedAt = '2026-12-27T10:05:00Z';
+    listeners.get('ended')?.({ data: JSON.stringify({ at: '2026-12-27T10:05:00Z' }) });
+    await screen.findByText('No questions to review.');
+  } finally {
+    Reflect.deleteProperty(globalThis, 'EventSource');
+  }
+});

@@ -1,4 +1,5 @@
 import type { ApplicationDraft, approveApplicationSchema, PatchApplicationDraft, ProgressEvent } from '@callback/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import type { z } from 'zod';
 import { subscribeToProgress } from './api/progress';
@@ -71,9 +72,15 @@ export function draftChanges(
 // Core doesn't replay past steps, so a review opened later starts at "waiting for you".
 export function useApplyStep(applicationId: number, hasDrafts: boolean) {
   const [step, setStep] = useState<ApplyStep>(hasDrafts ? 'waitingForYou' : 'opening');
+  const queryClient = useQueryClient();
   useEffect(
-    () => subscribeToProgress(applicationId, (event: ProgressEvent) => setStep(event.step)),
-    [applicationId],
+    () =>
+      subscribeToProgress(applicationId, {
+        onProgress: (event: ProgressEvent) => setStep(event.step),
+        // The attempt finished (submitted, cancelled, failed): reload it and the lists for the outcome.
+        onEnded: () => queryClient.invalidateQueries({ queryKey: ['applications'] }),
+      }),
+    [applicationId, queryClient],
   );
   return [step, setStep] as const;
 }
