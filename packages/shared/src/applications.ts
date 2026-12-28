@@ -97,6 +97,11 @@ export const applyTargetSchema = z.object({
   // The file name the user uploaded; the key itself is a UUID, which an employer shouldn't see.
   resumeName: z.string().max(255).nullable(),
   autopilot: autopilotSchema,
+  // Where the job was fetched from (e.g. "Greenhouse") and its id there, so Apply can use the ATS's API.
+  source: z.string(),
+  externalId: z.string(),
+  // Null when the company has no board, or more than one, on that source.
+  boardToken: z.string().nullable(),
 });
 export type ApplyTarget = z.infer<typeof applyTargetSchema>;
 
@@ -112,6 +117,8 @@ export const draftAnswersRequestSchema = z.object({
     question: z.string().trim().min(1).max(2000),
     // A select or radio question: the draft must be one of these.
     options: z.array(z.string().max(500)).max(200).optional(),
+    // As the form marks it; left out means optional.
+    required: z.boolean().optional(),
   })).min(1).max(100),
 });
 // A null answer (with null source and low confidence) means Core couldn't draft it: "Needs you".

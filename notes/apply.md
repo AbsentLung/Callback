@@ -17,7 +17,7 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - Added optional `options` to the draft-answers request; alternative: Apply maps free-text drafts onto options itself; Core can't draft a valid select/radio answer without the choices.
 - Exported `ApplyMode` and `Handoff` types from @callback/shared next to their schemas.
 - `APPLY_DRY_RUN` defaults to true and only the exact value `false` turns it off; anything else fails config validation.
-- Dry run returns outcome `dryRun` and sends Core progress only, no result; alternative: a `dryRun` result outcome; the application stays unfinished (appliedAt null, no handoff), which is what it is.
+- Dry run sends Core a `dryRun` result (#63), so the attempt ends (endedAt set, appliedAt null, no handoff); alternative: progress only, no result; that left the attempt open forever (audit).
 - Mode B waits for the user (sign-in, CAPTCHA, unsupported field, unanswered required field, final Submit) up to `APPLY_HUMAN_WAIT_MINUTES` (default 30), then hands off; closing the window = failed.
 - A CAPTCHA that isn't cleared is handoff `login` (Joey); alternative: add `captcha` to the enum; both mean a person has to finish it in the browser, so no schema change.
 - Mode B never fills a sign-in form (no passwords are stored); the user signs in.
@@ -49,8 +49,16 @@ Decision log for packages/server/src/apply. One line each: decision; alternative
 - A null draft (Core's "Needs you", #54) is never filled. When it's required: mode B waits for the user in the browser, mode A stops the review pass with awaitingApproval and lists it in the progress message, mode C hands off `newQuestions` with a progress message naming it (Joey); optional null drafts are left blank. Alternative: treat null like an empty string; that hid why the run stopped.
 - A generated attestation draft is turned into a null draft, so it shows up as Needs you like any question Core couldn't answer; alternative: an empty answer; same form result, but the user wouldn't see why it's unticked.
 - Needs you is told to the app only through the `waitingForYou` progress message ("Needs you: <labels>"); the review screen's list comes from Core's null rows in application_drafts. Alternative: a typed list in the result; would need a schema change in shared.
+- ATS recordings (Q35, Joey): one logged-out public posting per ATS, one visit each, never submitted (GitLab on Greenhouse, Palantir on Lever, Ramp on Ashby). Full HARs, rendered pages and API responses stay in the gitignored src/apply/ats/recordings/; the repo is public.
+- Committed fixtures are trimmed by `npm run ats:record -w @callback/server` (`-- --trim` rebuilds them offline): form HTML without scripts, styles, captcha widgets or hidden session inputs; Greenhouse's questions JSON and Ashby's ApiJobPosting response without descriptions; Lever card templates keep only question keys (they also carry an account id, a `secret` and editor ids). A test fails if any fixture holds scripts, captcha, tokens, secrets or account ids.
+- Option lists in fixtures are cut to 40 (countries, universities); alternative: full lists; the Lever fixture alone was 1.2 MB.
+- The recorder aborts every non-GET request except Ashby GraphQL whose query starts with `query`; alternative: an allowlist of operation names; the query/mutation check is exact and doesn't need updating when Ashby adds operations.
+- The HAR replay test is optional and local: it skips when recordings/ is missing (as in CI) and otherwise checks the committed fixture still has the recording's field names.
 
 ## Stubs and limitations
 - Generic form reader only knows native inputs; custom widgets (role=listbox etc.) are reported as `unsupported`, and only a field labelled resume/CV gets a file.
 - Core's internal routes (GET /internal/applications/:id and /answers, draft-answers, progress, result) and the token check are documented but not built yet (core-api); until then `npm run dev:apply` starts but every job fails at its first Core call. The worker is tested only against MemoryCoreClient and a stub Core server.
 - docker-compose still doesn't run the Apply Service; mode B needs a visible browser on the Mac anyway.
+- Ashby autosaves while you fill: typing into its form sends `ApiSetFormValue` mutations to Ashby before any Submit, so a dry run on a real Ashby page still sends the filled values. The recorder blocks them; the Apply engine doesn't yet.
+- The first Ashby recording blocked `ApiOrganizationFromHostedJobsPageName` (an over-strict filter, since fixed), so that HAR lacks it; the page rendered the form anyway.
+- Lever's location field suggests places as you type; the suggestions never loaded in the offline replay, so only its plain required text input is known.

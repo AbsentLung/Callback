@@ -42,14 +42,6 @@ export type Exclusions = z.infer<typeof exclusionsSchema>;
 // Plain-English dealbreakers in; the response is exclusionsSchema, not saved.
 export const parseExclusionsSchema = z.object({ text: z.string().trim().min(1).max(2000) });
 
-// Core's current detail response (exclusions as ids). Replaced by searchProfileViewSchema; remove once Core switches.
-export const searchProfileDetailSchema = searchProfileSchema.extend({
-  jobTitles: z.array(z.string()),
-  locations: z.array(locationSchema),
-  exclusions: exclusionsSchema,
-});
-export type SearchProfileDetail = z.infer<typeof searchProfileDetailSchema>;
-
 const named = z.array(z.object({ id: idSchema, name: z.string() }));
 
 // Exclusions as the client shows them: each list as { id, name } (company sizes use their label).

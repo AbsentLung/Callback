@@ -6,7 +6,7 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../../db/client.js';
 import {
-  applicationAnswers, applications, matches, searchProfiles, users,
+  applicationAnswers, applications, companyBoards, jobs, matches, searchProfiles, sources, users,
 } from '../../db/schema/index.js';
 import { HttpError, notFound } from '../errors.js';
 import type { LlmProvider } from '../../llm/llm.js';
@@ -16,22 +16,33 @@ import { requireServiceToken } from './serviceToken.js';
 type Deps = { db: Db; llm: LlmProvider; serviceToken: string };
 
 // Apply calls these as a service, so they look the attempt up by id, not by the signed-in user.
-async function loadTarget(
-  db: Db, id: number,
-): Promise<ApplyTarget & { matchId: number; userId: number; endedAt: Date | null }> {
+async function loadTarget(db: Db, id: number) {
   const [row] = await db
     .select({
       mode: applications.mode, url: applications.url, resumeKey: applications.resumeKey,
       resumeName: applications.resumeName, autopilot: users.autopilot, matchId: applications.matchId,
-      userId: users.id, endedAt: applications.endedAt,
+      userId: users.id, endedAt: applications.endedAt, source: sources.name, sourceId: jobs.sourceId,
+      externalId: jobs.externalId, companyId: jobs.companyId,
     })
     .from(applications)
     .innerJoin(matches, eq(matches.id, applications.matchId))
+    .innerJoin(jobs, eq(jobs.id, matches.jobId))
+    .innerJoin(sources, eq(sources.id, jobs.sourceId))
     .innerJoin(searchProfiles, eq(searchProfiles.id, matches.searchProfileId))
     .innerJoin(users, eq(users.id, searchProfiles.userId))
     .where(eq(applications.id, id));
   if (!row) throw notFound('Application');
   return row;
+}
+
+// With two boards on one source, we can't tell which one posted the job.
+async function boardToken(db: Db, companyId: number, sourceId: number): Promise<string | null> {
+  const boards = await db
+    .select({ boardToken: companyBoards.boardToken })
+    .from(companyBoards)
+    .where(and(eq(companyBoards.companyId, companyId), eq(companyBoards.sourceId, sourceId)))
+    .limit(2);
+  return boards.length === 1 ? boards[0]!.boardToken : null;
 }
 
 function resultFields(result: ApplyResult, now: Date) {
@@ -73,7 +84,10 @@ export async function internalRoutes(api: FastifyInstance, { db, llm, serviceTok
 
   api.get('/applications/:id', async (req): Promise<ApplyTarget> => {
     const t = await loadTarget(db, idParamsSchema.parse(req.params).id);
-    return { mode: t.mode, url: t.url, resumeKey: t.resumeKey, resumeName: t.resumeName, autopilot: t.autopilot };
+    return {
+      mode: t.mode, url: t.url, resumeKey: t.resumeKey, resumeName: t.resumeName, autopilot: t.autopilot,
+      source: t.source, externalId: t.externalId, boardToken: await boardToken(db, t.companyId, t.sourceId),
+    };
   });
 
   api.get('/applications/:id/answers', async (req): Promise<ApprovedAnswers> => {

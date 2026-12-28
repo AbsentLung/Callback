@@ -44,7 +44,7 @@ beforeEach(async () => {
 });
 afterAll(() => t.close());
 
-const draft = async (questions: { question: string; options?: string[] }[]) => {
+const draft = async (questions: { question: string; options?: string[]; required?: boolean }[]) => {
   const res = await t.app.inject({
     method: 'POST', url: `/api/v1/internal/applications/${appId}/draft-answers`,
     headers: { authorization: `Bearer ${testServiceToken}` }, payload: { questions },
@@ -138,6 +138,13 @@ describe('POST /internal/applications/:id/draft-answers', () => {
     expect(llm.requests.at(-1)!.prompt).not.toContain('0. Why us?');
   });
 
+  it('stores whether each question is required, optional when left out', async () => {
+    await draft([{ question: 'Gender', required: false }, { question: 'Last name', required: true }, { question: 'Phone' }]);
+    expect((await stored()).sort((a, b) => a.id - b.id).map((d) => [d.question, d.required])).toEqual([
+      ['Gender', false], ['Last name', true], ['Phone', false],
+    ]);
+  });
+
   it('refuses an attempt that already ended', async () => {
     await t.db.update(applications).set({ endedAt: new Date(), error: 'x' }).where(eq(applications.id, appId));
     expect((await draft([{ question: 'Q?' }])).statusCode).toBe(409);
@@ -194,6 +201,32 @@ describe('POST /internal/applications/:id/draft-answers', () => {
     expect(llm.requests).toHaveLength(0);
   });
 
+  it('never sends citizenship to the model: an exact saved answer or Needs you', async () => {
+    await t.db.insert(userQuestions).values({ userId: t.userId, workAuthorized: true, needsSponsorship: false });
+    const first = await draft([{ question: 'Are you a US citizen?', options: ['Yes', 'No'] }]);
+    expect(first.json().answers[0]).toEqual({ question: 'Are you a US citizen?', answer: null, source: null, confidence: 'low' });
+    await bank('Citizenship status', 'Permanent resident');
+    const second = await draft([{ question: 'Citizenship status' }]);
+    expect(second.json().answers[0].answer).toBe('Permanent resident');
+    expect(llm.requests).toHaveLength(0);
+  });
+
+  it('answers commute from canCommute only for no place or a place near home', async () => {
+    const [brooklyn] = await t.db.select().from(locations).where(eq(locations.name, 'Brooklyn'));
+    await t.db.update(users).set({ homeLocationId: brooklyn!.id }).where(eq(users.id, t.userId));
+    await t.db.insert(userQuestions).values({ userId: t.userId, canCommute: true });
+    await bank('Can you commute to our Berlin office?', 'No');
+    const res = await draft([
+      { question: 'Are you able to commute to the office 3 days a week?' },
+      { question: 'Can you commute to our Manhattan office?', options: ['Yes', 'No'] },
+      { question: 'Can you commute to our Austin office?', options: ['Yes', 'No'] },
+      { question: 'Can you commute to our San Francisco office?' },
+      { question: 'Can you commute to our Berlin office?' },
+    ]);
+    expect(res.json().answers.map((a: { answer: string | null }) => a.answer)).toEqual(['Yes', 'Yes', null, null, 'No']);
+    expect(llm.requests).toHaveLength(0);
+  });
+
   it('sends look-alike technical questions to the model as ordinary questions', async () => {
     llmSays([{ index: 0, answer: 'A lock ordering bug in our job queue.', confidence: 'medium' }]);
     const res = await draft([{ question: 'Describe a race condition you fixed' }]);
@@ -221,5 +254,38 @@ describe('POST /internal/applications/:id/draft-answers', () => {
   it('uses an exact saved answer for an unset contact field', async () => {
     await bank('GitHub URL', 'https://github.com/sam');
     expect((await draft([{ question: 'GitHub URL' }])).json().answers[0].answer).toBe('https://github.com/sam');
+  });
+
+  it('rewrites a sloppy answer once and keeps the clean rewrite', async () => {
+    const replies = [
+      [{ index: 0, answer: 'As a passionate engineer, I am thrilled to apply.', confidence: 'medium' }],
+      [{ index: 0, answer: 'I use your API at work every day.', confidence: 'medium' }],
+    ];
+    llm.reply = () => JSON.stringify({ answers: replies.shift() });
+    const res = await draft([{ question: 'Why us?' }]);
+    expect(res.json().answers[0]).toMatchObject({ answer: 'I use your API at work every day.', source: 'llm' });
+    expect(llm.requests).toHaveLength(2);
+    expect(llm.requests[1]!.prompt).toMatch(/Problems: uses "thrilled"; starts with a generic opener/);
+  });
+
+  it('gives up after one rewrite: still sloppy, or the rewrite fails, becomes Needs you', async () => {
+    llmSays([
+      { index: 0, answer: 'I would love to delve into this.', confidence: 'medium' },
+      { index: 1, answer: 'I fixed a lock ordering bug.', confidence: 'medium' },
+    ]);
+    const res = await draft([{ question: 'Why us?' }, { question: 'Hardest bug?' }]);
+    expect(res.json().answers.map((a: { answer: string | null }) => a.answer)).toEqual([null, 'I fixed a lock ordering bug.']);
+    expect(llm.requests).toHaveLength(2);
+
+    let calls = 0;
+    llm.reply = () => (++calls === 1 ? JSON.stringify({ answers: [{ index: 0, answer: 'Thrilled!', confidence: 'medium' }] }) : 'not json');
+    expect((await draft([{ question: 'Why now?' }])).json().answers[0].answer).toBeNull();
+  });
+
+  it('doesn’t check or rewrite option answers', async () => {
+    llmSays([{ index: 0, answer: 'Synergy', confidence: 'medium' }]);
+    const res = await draft([{ question: 'Pick a value', options: ['Synergy', 'Focus'] }]);
+    expect(res.json().answers[0].answer).toBe('Synergy');
+    expect(llm.requests).toHaveLength(1);
   });
 });
