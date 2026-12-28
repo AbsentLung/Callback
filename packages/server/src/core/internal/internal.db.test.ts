@@ -72,6 +72,7 @@ describe('GET /internal/applications/:id', () => {
     expect((await internal('GET', '')).json()).toEqual({
       mode: 'A', url: 'https://example.com/j', resumeKey: 'resumes/1/x.pdf',
       resumeName: 'Joey CV.pdf', autopilot: 'confident', source: source.name, externalId: 'e1', boardToken: null,
+      coverLetterKey: null, coverLetterName: null,
     });
     const res = await t.app.inject({ method: 'GET', url: '/api/v1/internal/applications/999999', headers: bearer });
     expect(res.statusCode).toBe(404);

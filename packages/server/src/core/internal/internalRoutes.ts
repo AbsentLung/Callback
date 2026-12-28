@@ -21,7 +21,8 @@ async function loadTarget(db: Db, id: number) {
   const [row] = await db
     .select({
       mode: applications.mode, url: applications.url, resumeKey: applications.resumeKey,
-      resumeName: applications.resumeName, autopilot: users.autopilot, matchId: applications.matchId,
+      resumeName: applications.resumeName, coverLetterKey: applications.coverLetterKey,
+      coverLetterName: applications.coverLetterName, autopilot: users.autopilot, matchId: applications.matchId,
       userId: users.id, endedAt: applications.endedAt, source: sources.name, sourceId: jobs.sourceId,
       externalId: jobs.externalId, companyId: jobs.companyId,
     })
@@ -89,6 +90,7 @@ export async function internalRoutes(api: FastifyInstance, { db, llm, serviceTok
     return {
       mode: t.mode, url: t.url, resumeKey: t.resumeKey, resumeName: t.resumeName, autopilot: t.autopilot,
       source: t.source, externalId: t.externalId, boardToken: await boardToken(db, t.companyId, t.sourceId),
+      coverLetterKey: t.coverLetterKey, coverLetterName: t.coverLetterName,
     };
   });
 

@@ -30,10 +30,10 @@ export function kindOfKey(key: string): DocumentKind {
 }
 
 // Keep only the name itself (browsers may send a path) and drop control characters.
-export function cleanFilename(name: string, kind: DocumentKind): string {
+export function cleanFilename(name: string, kind: DocumentKind, fallback = 'resume'): string {
   const last = name.split(/[/\\]/).pop() ?? '';
   const printable = [...last].filter((c) => c.charCodeAt(0) > 0x1f && c !== '\u007f').join('');
-  return printable.trim().slice(0, 200) || `resume.${kind}`;
+  return printable.trim().slice(0, 200) || `${fallback}.${kind}`;
 }
 
 // RFC 6266: an ASCII fallback for old clients plus the exact UTF-8 name.
@@ -49,6 +49,7 @@ export function attachmentHeader(filename: string): string {
 // Reads the one uploaded file; multipart's fileSize limit turns an oversize file into a 413.
 export async function readDocumentUpload(
   req: FastifyRequest,
+  fallbackName = 'resume',
 ): Promise<{ bytes: Uint8Array; kind: DocumentKind; filename: string }> {
   if (!req.isMultipart()) throw new HttpError(415, 'Send the file as multipart/form-data');
   const file = await req.file();
@@ -56,5 +57,5 @@ export async function readDocumentUpload(
   const bytes = new Uint8Array(await file.toBuffer());
   const kind = detectDocumentKind(bytes, file.filename, file.mimetype);
   if (!kind) throw new HttpError(415, 'File must be a PDF or DOCX');
-  return { bytes, kind, filename: cleanFilename(file.filename, kind) };
+  return { bytes, kind, filename: cleanFilename(file.filename, kind, fallbackName) };
 }

@@ -57,6 +57,13 @@
       "when": 1798424928121,
       "tag": "0007_apply_step",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798424950061,
+      "tag": "0008_cover_letter_name",
+      "breakpoints": true
     }
   ]
 }
