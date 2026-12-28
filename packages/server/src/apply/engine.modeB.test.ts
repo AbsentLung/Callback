@@ -3,6 +3,7 @@ import type { Page } from 'playwright';
 import { MemoryCoreClient } from './coreClient.js';
 import { type ApplyContext, runApply } from './engine.js';
 import type { Variant } from './fakeAts/forms.js';
+import { isGuarded } from './ats/writeGuard.js';
 import { useFakeAts } from './fakeAts/testHarness.js';
 
 const { h } = useFakeAts();
@@ -47,13 +48,24 @@ describe('mode B', () => {
     const { page, run } = await start('standard', c);
     expect(await run).toEqual({ outcome: 'dryRun' });
     expect(h.ats.submissions.length).toBe(before);
+    // The guard is on, and the local fake ATS still walks every screen under it.
+    expect(isGuarded(page.context())).toBe(true);
     // Core ends the attempt; appliedAt stays null.
     expect(c.results).toEqual([{ outcome: 'dryRun' }]);
     expect(c.events.map((e) => e.step)).toEqual([
       'reading', 'drafting', 'reading', 'drafting', 'reading', 'drafting', 'submitting',
     ]);
     expect(c.events.at(-1)?.message).toBe('Dry run: stopped before Submit');
-    expect(c.drafted[1]).toContainEqual({ question: 'Years of professional experience', options: ['0-2', '3-5', '6-9', '10+'] });
+    expect(c.drafted[1]).toContainEqual({ question: 'Years of professional experience', required: true, options: ['0-2', '3-5', '6-9', '10+'] });
+    await closeAll(page);
+  });
+
+  it('walks a form with no <form> tag to the last screen in dry run', async () => {
+    const c = core();
+    const { page, run } = await start('noForm', c);
+    expect(await run).toEqual({ outcome: 'dryRun' });
+    expect(c.events.filter((e) => e.step === 'reading')).toHaveLength(3);
+    expect(c.events.filter((e) => e.step === 'waitingForYou')).toEqual([]);
     await closeAll(page);
   });
 
@@ -63,6 +75,7 @@ describe('mode B', () => {
     const { page, run } = await start('standard', c, { dryRun: false });
     await yourTurn(c);
     expect(h.ats.submissions.length).toBe(before);
+    expect(isGuarded(page.context())).toBe(false);
     await page.getByRole('button', { name: 'Submit application' }).click();
     expect(await run).toMatchObject({ outcome: 'submitted' });
     expect(h.ats.submissions.length).toBe(before + 1);

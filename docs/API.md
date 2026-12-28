@@ -9,8 +9,8 @@ Table prefixes: `user_` = belongs to a user, `sp_` = belongs to a search profile
 ## Me
 | Method | Path | What it does |
 |---|---|---|
-| GET | /me | Current user (users row) |
-| PATCH | /me | Update contact, homeLocationId, links, and settings (company cap, default mode, autopilot, skipCoverLetter) |
+| GET | /me | Current user (users row), plus `homeLocation` ({ id, name, kind, path } or null), `resumeName` and `resumeUploadedAt` (null until a resume is uploaded) |
+| PATCH | /me | Update contact, homeLocationId, links, and settings (company cap, default mode, autopilot, skipCoverLetter); returns the same body as GET /me |
 
 Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 
@@ -18,10 +18,10 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 | Method | Path | What it does |
 |---|---|---|
 | GET / PUT | /me/questions | user_questions (plain in v1, field encryption in v3) |
-| PUT | /me/resume | Upload resume (multipart) → Blob Storage, sets resumeKey |
+| PUT | /me/resume | Upload resume (multipart) → Blob Storage, sets resumeKey, resumeName and resumeUploadedAt; returns the same body as GET /me |
 | GET | /me/resume | Download resume |
 | POST | /me/resume/parse | LLM reads the uploaded resume and returns proposed Basics, skills, experience, education for the user to confirm |
-| GET / POST | /me/skills | List / add user_skills (skillId or new name, years) |
+| GET / POST | /me/skills | List / add user_skills (skillId or new name, years); posting a skill you already have updates its years |
 | DELETE | /me/skills/:skillId | Remove a skill |
 | GET / POST | /me/work-history | List / add user_work_history |
 | PATCH / DELETE | /me/work-history/:id | Edit / remove |
@@ -79,7 +79,7 @@ Fetch pulls jobs only from companies a user watches that have at least one board
 | GET | /applications/:id/events | SSE: live progress from Apply. Each event is { step, message, at }; `step` is one of opening, reading, drafting, waitingForYou, submitting |
 | PUT | /applications/:id/cover-letter | Upload a cover letter for this application (multipart), sets coverLetterKey |
 | PATCH | /applications/:id/drafts/:draftId | Save for later: { answer?, saveToBank? } updates one application_drafts row (a blank answer is stored as null, i.e. needs you); returns the updated draft. 409 once appliedAt is set |
-| POST | /applications/:id/approve | Review mode: `{ answers: [{ question, answer, saveToBank }] }` replaces this attempt's application_answers, with a row for every draft (the request's answer, else the stored draft, else ''); each non-blank answer with saveToBank is saved to user_answers (approved), updating an existing answer for the same question (case-insensitive) rather than adding one; then re-sends apply for the same id so Apply's mode A fills and submits. 202 with the application list item for the attempt that will submit; its id may be new, and the app opens that id. 400 if a required draft's answer is blank. 409 once the attempt has ended or was submitted (an ended attempt is resumed with retry) |
+| POST | /applications/:id/approve | Review mode: `{ answers: [{ question, answer, saveToBank }] }` replaces this attempt's application_answers, with a row for every draft (the request's answer, else the stored draft, else ''); each non-blank answer with saveToBank is saved to user_answers (approved), updating an existing answer for the same question (case-insensitive) rather than adding one; then re-sends apply so Apply's mode A fills and submits. If the attempt has ended unsubmitted (e.g. a newQuestions handoff), the answers go on a new mode A attempt created as retry does (old one dismissed). 202 with the list item (its id may be new). 400 if a required draft's answer is blank. 409 once submitted |
 | POST | /applications/:id/cancel | Stop a queued or running apply: sets cancelledAt and endedAt, cancels the pg-boss job → 204; 409 if it already ended |
 | POST | /applications/:id/retry | Needs you → Resume: creates a new application row (same match, mode, resume, cover letter and job snapshot), copies its drafts, sets the old row's dismissedAt (it stays as history) and sends apply for the new id. 409 if the old attempt is still running or was submitted, if another attempt at that company is running, or at the company cap. 202 with the new list item |
 | POST | /applications/:id/dismiss | Sets dismissedAt, so it leaves Needs you; a running attempt is cancelled first (cancelledAt, endedAt, pg-boss cancel). 204; repeat dismisses are no-ops; 409 once submitted |

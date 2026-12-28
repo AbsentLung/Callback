@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import { locationAncestors, locations, users } from '../../db/schema/index.js';
 
@@ -14,13 +14,15 @@ export async function nearHome(db: Db, userId: number, place: string): Promise<b
     .limit(1);
   if (!area) return false;
   // The question names the place in free text, so it's found by name once, then placed by the tree.
+  const name = sql`trim(regexp_replace(lower(${locations.name}), '[^[:alnum:]]+', ' ', 'g'))`;
   const [hit] = await db
     .select({ id: locations.id })
     .from(locations)
     .innerJoin(locationAncestors, eq(locationAncestors.descendantId, locations.id))
     .where(and(
       eq(locationAncestors.ancestorId, area.id),
-      sql`trim(regexp_replace(lower(${locations.name}), '[^[:alnum:]]+', ' ', 'g')) = ${place}`,
+      // Fetch's rule: "New York" also means the city row "New York City".
+      or(sql`${name} = ${place}`, and(eq(locations.kind, 'city'), sql`${name} = ${`${place} city`}`)),
     ))
     .limit(1);
   return hit !== undefined;
