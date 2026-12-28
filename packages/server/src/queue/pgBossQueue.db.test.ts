@@ -67,6 +67,14 @@ describe('pg-boss queue', () => {
       expect(await queue.cancel('apply', { applicationId: 999 })).toBe(0);
     });
 
+    it('reports an open apply job until it is cancelled', async () => {
+      expect(await queue.hasOpenJob('apply', { applicationId: 105 })).toBe(false);
+      await queue.send('apply', { applicationId: 105 });
+      expect(await queue.hasOpenJob('apply', { applicationId: 105 })).toBe(true);
+      await queue.cancel('apply', { applicationId: 105 });
+      expect(await queue.hasOpenJob('apply', { applicationId: 105 })).toBe(false);
+    });
+
     it('aborts a running apply when it is cancelled', async () => {
       let started!: () => void;
       const running = new Promise<void>((r) => { started = r; });

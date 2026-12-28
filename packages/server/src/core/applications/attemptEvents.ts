@@ -17,15 +17,22 @@ export const endedBecause = {
   dismissed: { message: 'Dismissed while it was running, so it was cancelled' },
   notQueued: { message: 'Could not queue the application' },
   failed: (error: string): EndedWhy => ({ message: `Failed: ${error}` }),
+  unclear: (reason: string): EndedWhy => ({ handoff: 'unclear', message: `Not sure it went through: ${reason}` }),
   handoff: (handoff: Handoff): EndedWhy => ({
     handoff,
     message: {
       login: 'Stopped: the site asks you to sign in or prove you are human',
       newQuestions: 'Stopped: the form has questions that need your answers',
       unsupported: 'Stopped: this application form is not supported yet',
+      unclear: 'Stopped: not sure whether the application went through',
     }[handoff],
   }),
 } as const;
+
+// Ending a running attempt can turn it unclear (it may have been submitted); then that is the reason to record.
+export function endedBy(handoff: Handoff | null, why: EndedWhy, unclearReason: string): EndedWhy {
+  return handoff === 'unclear' ? endedBecause.unclear(unclearReason) : why;
+}
 
 // In-process fan-out to open SSE streams (one Core process in v1), plus the Activity record of each
 // step and ending. The record never throws: recordActivity reports a failed write to the log.

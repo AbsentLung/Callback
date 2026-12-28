@@ -50,5 +50,7 @@ export interface JobQueue {
   ): Promise<void>;
   /** Cancels queued or running jobs whose payload contains `match`; returns how many. */
   cancel<N extends QueueName>(name: N, match: Partial<QueuePayload<N>>): Promise<number>;
+  /** Whether a queued, retrying or running job's payload contains `match`. */
+  hasOpenJob<N extends QueueName>(name: N, match: Partial<QueuePayload<N>>): Promise<boolean>;
   stop(): Promise<void>;
 }

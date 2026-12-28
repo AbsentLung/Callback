@@ -74,6 +74,17 @@ describe('Activity written by Core', () => {
     ]);
   });
 
+  it('records an attempt that may have been submitted as unclear, however it ended', async () => {
+    await internal('/result', { outcome: 'unclear', reason: 'No confirmation page' });
+    await reopen();
+    await t.db.update(applications).set({ step: 'submitting' }).where(eq(applications.id, appId));
+    await t.app.inject({ method: 'POST', url: `/api/v1/applications/${appId}/cancel` });
+    expect((await activity()).map((a) => [a.handoff, a.message])).toEqual([
+      ['unclear', 'Not sure it went through: No confirmation page'],
+      ['unclear', 'Not sure it went through: Cancelled after Submit may have been clicked, so it may have gone through'],
+    ]);
+  });
+
   it('records an attempt that could not be queued', async () => {
     const broken = { ...recordingQueue(), send: async () => { throw new Error('pg-boss down'); } };
     const app = buildApp({ db: t.db, storage: t.storage, llm: noLlm, queue: broken, userId: t.userId });

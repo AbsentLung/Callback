@@ -55,6 +55,8 @@ function resultFields(result: ApplyResult, now: Date) {
       return { error: result.error, endedAt: now };
     case 'handoff':
       return { handoff: result.handoff, endedAt: now };
+    case 'unclear':
+      return { handoff: 'unclear' as const, error: result.reason, endedAt: now };
     case 'dryRun':
       return { endedAt: now };
     // Still running, so the company stays blocked; the step tells approve it's ready.
@@ -69,6 +71,7 @@ function whyEnded(result: ApplyResult): EndedWhy {
     case 'dryRun': return endedBecause.dryRun;
     case 'failed': return endedBecause.failed(result.error);
     case 'handoff': return endedBecause.handoff(result.handoff);
+    case 'unclear': return endedBecause.unclear(result.reason);
     case 'awaitingApproval': throw new Error('awaitingApproval does not end an attempt');
   }
 }
