@@ -2,7 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { resetDb } from '../../core/testApp.js';
 import { createDb } from '../../db/client.js';
-import { companies, jobs, matches, searchProfiles, sources, spJobTitles } from '../../db/schema/index.js';
+import { companies, jobs, matches, searchProfiles, sources, spJobTitles, userWatchCompanies } from '../../db/schema/index.js';
 import { testDatabaseUrl } from '../../db/testDb.js';
 import type { LlmProvider, LlmRequest } from '../../llm/llm.js';
 import type { Log } from '../run/log.js';
@@ -38,6 +38,7 @@ describe('fit notes in the daily pick (fake LLM)', () => {
     await db.insert(spJobTitles).values({ searchProfileId: p!.id, title: 'Senior Software Engineer' });
     const [c] = await db.insert(companies).values(companyRow('Acme')).returning();
     const [s] = await db.select().from(sources).where(eq(sources.name, 'Greenhouse'));
+    await db.insert(userWatchCompanies).values({ userId, companyId: c!.id });
     const add = async (title: string, score: number, fitNote: string | null = null) => {
       const [j] = await db.insert(jobs).values({
         companyId: c!.id, sourceId: s!.id, externalId: title, url: 'https://x.example', title, titleKey: title.toLowerCase(),
