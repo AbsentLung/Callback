@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
-  namedExclusionsSchema, putSearchProfileSchema,
+  meViewSchema, namedExclusionsSchema, putSearchProfileSchema,
   addUserSkillSchema, applicationsPageSchema, applicationsQuerySchema, applyResultSchema, approveApplicationSchema,
   applicationDraftSchema, patchApplicationDraftSchema, cursorQuerySchema, exclusionsSchema, matchesPageSchema, progressEventSchema, patchMatchSchema, patchMeSchema, userQuestionsSchema,
 } from './index.js';
 
 describe('API schemas', () => {
+  it('reads /me with its home location and resume details', () => {
+    const me = {
+      id: 1, email: 'joey@example.com', fullName: 'Joey', phone: null, homeLocationId: 13, postalCode: '11206',
+      linkedinUrl: null, githubUrl: null, companyCapMax: 3, companyCapDays: 90, defaultMode: 'A',
+      autopilot: 'answeredOnly', skipCoverLetter: false, plan: 'owner', hasResume: true,
+      homeLocation: { id: 13, name: 'Williamsburg', kind: 'neighborhood', path: ['Brooklyn', 'New York City'] },
+      resumeName: 'resume.pdf', resumeUploadedAt: '2026-11-03T15:00:00Z',
+    };
+    expect(meViewSchema.parse(me).homeLocation?.name).toBe('Williamsburg');
+    expect(meViewSchema.safeParse({ ...me, homeLocation: null, resumeName: null, resumeUploadedAt: null }).success).toBe(true);
+    expect(meViewSchema.safeParse({ ...me, resumeUploadedAt: 'Dec 20' }).success).toBe(false);
+  });
+
   it('rejects an empty PATCH body', () => {
     expect(patchMeSchema.safeParse({}).success).toBe(false);
     expect(patchMeSchema.safeParse({ defaultMode: 'B' }).success).toBe(true);
@@ -48,7 +61,7 @@ describe('API schemas', () => {
   });
 
   it('allows a draft with no answer (needs you) and no source', () => {
-    const draft = { id: 1, question: 'On-call one week a month?', saveToBank: true };
+    const draft = { id: 1, question: 'On-call one week a month?', saveToBank: true, required: false };
     expect(applicationDraftSchema.safeParse({ ...draft, answer: null, source: null, confidence: null }).success).toBe(true);
     expect(applicationDraftSchema.safeParse({ ...draft, answer: 'Yes', source: 'answerBank', confidence: 'high' }).success).toBe(true);
     expect(applicationDraftSchema.safeParse({ ...draft, answer: 'Yes', source: 'guess', confidence: null }).success).toBe(false);

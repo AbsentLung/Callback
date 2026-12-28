@@ -1,5 +1,5 @@
 {
-  "id": "ff565a98-15a3-4617-8ade-49847055b8af",
+  "id": "b4b58a7b-0436-4bd3-9ab4-b9a71eebe8b2",
   "prevId": "b3b53248-9012-42be-985c-916e84a96976",
   "version": "7",
   "dialect": "postgresql",
@@ -470,59 +470,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.source_items": {
-      "name": "source_items",
-      "schema": "",
-      "columns": {
-        "sourceId": {
-          "name": "sourceId",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "itemId": {
-          "name": "itemId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seenAt": {
-          "name": "seenAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "source_items_sourceId_sources_id_fk": {
-          "name": "source_items_sourceId_sources_id_fk",
-          "tableFrom": "source_items",
-          "tableTo": "sources",
-          "columnsFrom": [
-            "sourceId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "source_items_sourceId_itemId_pk": {
-          "name": "source_items_sourceId_itemId_pk",
-          "columns": [
-            "sourceId",
-            "itemId"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2087,6 +2034,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "step": {
+          "name": "step",
+          "type": "apply_step",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stepMessage": {
+          "name": "stepMessage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stepAt": {
+          "name": "stepAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "title": {
           "name": "title",
           "type": "text",
@@ -2717,6 +2683,17 @@
         "A",
         "B",
         "C"
+      ]
+    },
+    "public.apply_step": {
+      "name": "apply_step",
+      "schema": "public",
+      "values": [
+        "opening",
+        "reading",
+        "drafting",
+        "waitingForYou",
+        "submitting"
       ]
     },
     "public.autopilot": {

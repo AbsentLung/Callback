@@ -3,6 +3,17 @@
 Decision log for the app (apps/app) and its shared contracts. One line each: decision; alternative; trade-off. Moved here from the root NOTES.md on 2026-12-27; add new entries here, not to NOTES.md.
 
 ## Decisions
+- Resume prefill runs only on the first upload (wireframe): the parse fills blank Basics in the form (unsaved, never overwriting typed values) and a "From your resume" panel lists suggested skills, jobs and schools not already on the profile, all checked; "Add selected" posts them one by one; alternative: also offer it on Replace; a later upload would re-suggest what's already there.
+- Profile lists: skills are chips with search to add (a typed name that isn't known becomes "new skill"), added with no years; tapping a chip edits its years in place by re-posting it. Experience and education are rows with Edit that open an inline form (Save, Remove, Cancel), each saving on its own; Save for Basics and Questions sits above them with a hint saying what it covers.
+- Profile screen (`/profile`, top-bar link): a section list on wide screens scrolls to each section; Yes/No and the optional demographics are tap-to-choose (tap again to clear back to unanswered); start date is typed as YYYY-MM-DD; alternative: a date picker; no new dependency. Resume upload saves straight away and isn't part of Save.
+- The repo is public, so mock people data is made up (Joey): employers are Northwind Labs and Contoso, the school Lakeview State University, and salaries, dates and file names are invented.
+- "Companies to watch" (`/watched-companies`, top-bar link; no wireframe, so it follows screen 8): one search field watches a known company, or a new one when nothing matches the typed name; each company card lists its boards as chips, warns when it has none (Callback can't check that company's openings; the intro doesn't claim these are the only source, since general job boards are coming), and adds a board by ATS (Greenhouse, Lever, Ashby from `/sources`) plus board name; alternative: a separate board dialog; inline keeps the add next to the boards it joins.
+- Drafts carry `required` (Joey); review marks required questions and only blank required ones block Approve. `required` is optional in the schema until Core's detail selects the column; missing reads as not required, so until then nothing blocks Approve and Core's 400 is the backstop.
+- Approve returns the list item (Joey); the app opens its id when it differs from the one on screen, else shows Submitting.
+- Profile Save is one mutation that sends `PATCH /me`, then `PUT /me/questions`, and throws a `SaveError` naming `basics` or `questions`; alternative: two independent saves; Basics saved first stays saved and the screen can say only Questions failed.
+- Screen 9 contract: `GET /me` (and `PATCH /me`, `PUT /me/resume`) add `homeLocation`, `resumeName` and `resumeUploadedAt` as `meViewSchema` (Joey); alternative: change `meSchema`; a separate schema keeps Core on main typechecking until it switches.
+- Screen 9 Save covers Basics and Questions (`PATCH /me`, then `PUT /me/questions`) and says which part didn't save; skills, experience and education save as they change (Joey). Skill years are edited in place by re-posting the skill (Joey: POST updates the years).
+- A reply that fails its schema throws an `ApiError` naming the method, path and up to three fields; alternative: let the Zod error through; one line fits the screens' error text, and the fields say which contract broke.
 - Skip (card, detail pane, keyboard) calls `POST /matches/:id/not-interested` (Joey); alternative: `PATCH { state: 'skipped' }` on this profile only; one Skip clears the job everywhere, so it can't be skipped in one profile and kept in another.
 - `npm run dev:real` runs Core and the web app with MSW off (`EXPO_PUBLIC_API_MOCKS=off`); plain `npm run dev` keeps the mocks; alternative: a runtime toggle; an env var at build time keeps the worker out of the real-Core bundle path. Mismatches found are in notes/app-ui-vs-core.md.
 - Retry opens the new attempt's id from the response (Joey: Core returns a new application and dismisses the old one, as the mock does).
@@ -39,6 +50,11 @@ Decision log for the app (apps/app) and its shared contracts. One line each: dec
 - Apply review tags: unchanged answer-bank answer = "Saved answer" (no toggle, already in the bank); LLM draft = "Drafted · will save/not saved"; empty = "Needs you"; typed into an empty one = "Your answer"; changed draft = "Edited". All but Saved answer toggle `saveToBank`.
 
 ## Stubs and limitations
+- The resume prefill panel was checked by tests only: Chrome automation can't drive the file picker.
+- Profile has no unsaved-changes warning, and "Saved." stays shown after later edits until the next Save.
+- Companies to watch has no wireframe; layout and wording are mine.
+- Mock resume parse returns the same fixed proposals whatever file was uploaded; the real one uses the LLM.
+- First-launch onboarding (screen 9's Next-button version) is a later PR (Joey).
 - Mock Interpret is a stand-in for the LLM: it matches picklist names in the text and reads "over 1,000" as enterprise; it never proposes keywords.
 - Search profile editing has no unsaved-changes warning: switching profiles drops the draft.
 - No delete button for search profiles (not in the wireframe), though Core has DELETE.

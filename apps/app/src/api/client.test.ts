@@ -31,3 +31,10 @@ it('sends a JSON content-type only with a JSON body', async () => {
   expect(seen.slice(0, 2)).toEqual([null, 'application/json']);
   expect(seen[2]).toMatch(/^multipart\/form-data; boundary=/);
 });
+
+it('names the mismatched fields when a reply breaks the contract', async () => {
+  server.use(http.get(`${API_URL}/thing`, () => HttpResponse.json([{ id: 1 }])));
+  await expect(api('/thing?q=a', z.array(z.object({ id: z.number(), locations: z.array(z.string()) })))).rejects.toThrow(
+    'Unexpected reply from GET /thing (0.locations)',
+  );
+});

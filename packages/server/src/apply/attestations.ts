@@ -3,9 +3,16 @@ import type { FormQuestion } from './formReader.js';
 
 const attestationLabel = /\b(agree|certify|attest|acknowledge|consent|confirm|declare|affirm|authori[sz]e|understand|have read)\b/i;
 
-/** A checkbox that makes the user promise or certify something. */
+const choiceKinds: FormQuestion['kind'][] = ['choice', 'radio', 'checkboxes', 'select', 'combobox'];
+
+/**
+ * A checkbox that makes the user promise or certify something, or a choice whose question or options do
+ * (Yes/No "Do you certify…", Lever's "Yes, I consent" to AI notetakers).
+ */
 export function isAttestation(q: FormQuestion): boolean {
-  return q.kind === 'checkbox' && attestationLabel.test(q.label);
+  if (q.kind === 'checkbox') return attestationLabel.test(q.label);
+  if (!choiceKinds.includes(q.kind)) return false;
+  return attestationLabel.test(q.label) || q.options.some((o) => attestationLabel.test(o));
 }
 
 /**

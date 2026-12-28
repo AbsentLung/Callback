@@ -105,6 +105,46 @@ describe('mode C', () => {
       .toEqual({ outcome: 'handoff', handoff: 'newQuestions' });
   });
 
+  it('submits a form with no <form> tag whose fields have only an id', async () => {
+    const before = h.ats.submissions.length;
+    expect(await run('noForm', core(bank('Known.')))).toMatchObject({ outcome: 'submitted' });
+    const [sent] = h.ats.submissions.slice(before);
+    expect(sent?.answers).toMatchObject({ firstName: 'Joey', email: 'joey@example.com', whyUs: 'Known.', years: '6-9', consent: 'yes' });
+    expect(sent?.resumeFileName).toMatch(/^callback-test-resume-\d+\.pdf$/);
+  });
+
+  describe('custom dropdowns and Yes/No buttons (stand-ins copied from the recordings)', () => {
+    const widgets = (country: string): [string, Draft][] => [
+      ['What is your current country of residence?', bank(country)],
+      ['Where do you plan on working from?', bank('New York City')],
+      ['Can you work from our office five days a week?', bank('Yes')],
+    ];
+
+    it('opens the dropdown for its options, picks from its own list, and submits', async () => {
+      const before = h.ats.submissions.length;
+      const c = core(bank('Known.'), widgets('United Kingdom'));
+      expect(await run('widgets', c)).toMatchObject({ outcome: 'submitted' });
+      expect(h.ats.submissions.slice(before)[0]?.answers).toMatchObject({
+        country: 'United Kingdom', location: 'New York City, New York, United States', onsite: 'Yes',
+      });
+      // Core saw the dropdown's own options, none of the hidden phone-country ones.
+      expect(c.drafted[1]).toEqual([
+        expect.objectContaining({ question: 'What is your current country of residence?',
+          options: ['Canada', 'Germany', 'Netherlands', 'New Zealand', 'United Kingdom', 'United States'] }),
+        // An autocomplete lists nothing until typed into, so Core drafts free text.
+        expect.not.objectContaining({ options: expect.anything() }),
+        expect.objectContaining({ question: 'Can you work from our office five days a week?', options: ['Yes', 'No'] }),
+      ]);
+    });
+
+    it('hands off when the answer is not one of the dropdown options', async () => {
+      const before = h.ats.submissions.length;
+      expect(await run('widgets', core(bank('Known.'), widgets('France'))))
+        .toEqual({ outcome: 'handoff', handoff: 'newQuestions' });
+      expect(h.ats.submissions.length).toBe(before);
+    });
+  });
+
   it('stops before Submit in dry run', async () => {
     const before = h.ats.submissions.length;
     const c = core(bank('Known.'));

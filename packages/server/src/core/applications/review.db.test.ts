@@ -34,8 +34,16 @@ const inject = (method: 'POST' | 'PATCH', url: string, payload?: object) =>
 const row = async (id: number) => (await t.db.select().from(applications).where(eq(applications.id, id)))[0]!;
 const draftsOf = (id: number) => t.db.select().from(applicationDrafts).where(eq(applicationDrafts.applicationId, id));
 
-async function startAttempt(): Promise<number> {
-  return (await inject('POST', `/matches/${matchId}/apply`, { mode: 'B' })).json().id;
+async function startAttempt(mode: 'A' | 'B' = 'B'): Promise<number> {
+  return (await inject('POST', `/matches/${matchId}/apply`, { mode })).json().id;
+}
+// Mode A after its first pass: what Apply's awaitingApproval result leaves behind.
+const awaitReview = (id: number) =>
+  t.db.update(applications).set({ step: 'waitingForYou' }).where(eq(applications.id, id));
+async function reviewReady(): Promise<number> {
+  const id = await startAttempt('A');
+  await awaitReview(id);
+  return id;
 }
 const end = (id: number, fields: Partial<typeof applications.$inferInsert> = { handoff: 'newQuestions' }) =>
   t.db.update(applications).set({ endedAt: new Date(), ...fields }).where(eq(applications.id, id));
@@ -46,7 +54,7 @@ describe('PATCH /applications/:id/drafts/:draftId', () => {
     const [d] = await t.db.insert(applicationDrafts).values({ applicationId: id, question: 'Why?', answer: 'x', source: 'llm' }).returning();
     const url = `/applications/${id}/drafts/${d!.id}`;
     expect((await inject('PATCH', url, { answer: '  Because  ' })).json()).toEqual({
-      id: d!.id, question: 'Why?', answer: 'Because', source: 'llm', confidence: null, saveToBank: false,
+      id: d!.id, question: 'Why?', answer: 'Because', source: 'llm', confidence: null, saveToBank: false, required: false,
     });
     expect((await inject('PATCH', url, { saveToBank: true })).json()).toMatchObject({ answer: 'Because', saveToBank: true });
     expect((await inject('PATCH', url, { answer: '   ' })).json().answer).toBeNull();
@@ -67,7 +75,7 @@ describe('POST /applications/:id/retry', () => {
     const oldId = await startAttempt();
     await t.db.insert(applicationDrafts).values([
       { applicationId: oldId, question: 'Q1', answer: 'A1', source: 'llm', confidence: 'medium', saveToBank: true },
-      { applicationId: oldId, question: 'Q2', answer: null },
+      { applicationId: oldId, question: 'Q2', answer: null, required: true },
     ]);
     await end(oldId);
     t.queue.sent.length = 0;
@@ -83,6 +91,11 @@ describe('POST /applications/:id/retry', () => {
     );
     expect((await row(oldId)).dismissedAt).not.toBeNull();
     expect(t.queue.sent).toEqual([{ name: 'apply', data: { applicationId: item.id } }]);
+    await end(item.id);
+    const approve = await inject('POST', `/applications/${item.id}/approve`, {
+      answers: [{ question: 'Q2', answer: '', saveToBank: false }],
+    });
+    expect(approve.statusCode).toBe(400);
   });
 
   it('409s while running, once submitted, or at the company cap; 404 for others', async () => {
@@ -130,7 +143,7 @@ describe('POST /applications/:id/approve', () => {
   const bankRows = () => t.db.select().from(userAnswers).where(eq(userAnswers.userId, t.userId));
 
   it('records the answers, saves the flagged ones to the bank, and re-sends apply', async () => {
-    const id = await startAttempt();
+    const id = await reviewReady();
     t.queue.sent.length = 0;
     const res = await approve(id, [
       { question: 'Why us?', answer: ' I use your API daily. ', saveToBank: true },
@@ -150,7 +163,7 @@ describe('POST /applications/:id/approve', () => {
   });
 
   it('writes a row for every draft, blank ones as \'\', so Apply never sees them as new', async () => {
-    const id = await startAttempt();
+    const id = await reviewReady();
     await t.db.insert(applicationDrafts).values([
       { applicationId: id, question: 'Why us?', answer: 'Drafted', source: 'llm' },
       { applicationId: id, question: 'Pronouns (optional)' },
@@ -162,7 +175,7 @@ describe('POST /applications/:id/approve', () => {
   });
 
   it('400s when a required answer is blank, saving and sending nothing', async () => {
-    const id = await startAttempt();
+    const id = await reviewReady();
     t.queue.sent.length = 0;
     await t.db.insert(applicationDrafts).values([
       { applicationId: id, question: 'Last name', required: true },
@@ -178,27 +191,76 @@ describe('POST /applications/:id/approve', () => {
 
   it('updates an existing saved answer for the same question (any case) instead of a 409', async () => {
     await t.db.insert(userAnswers).values({ userId: t.userId, question: 'Why Us?', answer: 'Old', approved: true });
-    const id = await startAttempt();
+    const id = await reviewReady();
     expect((await approve(id, [{ question: 'why us?', answer: 'New', saveToBank: true }])).statusCode).toBe(202);
     expect((await bankRows()).map((a) => [a.question, a.answer])).toEqual([['Why Us?', 'New']]);
   });
 
   it('replaces answers approved earlier for the same attempt', async () => {
-    const id = await startAttempt();
+    const id = await reviewReady();
     await approve(id, [{ question: 'Q1', answer: 'first', saveToBank: false }]);
+    await awaitReview(id);
     await approve(id, [{ question: 'Q1', answer: 'second', saveToBank: false }, { question: 'Q2', answer: 'x', saveToBank: false }]);
     const sent = await t.db.select().from(applicationAnswers).where(eq(applicationAnswers.applicationId, id));
     expect(sent.map((a) => a.answer)).toEqual(['second', 'x']);
   });
 
-  it('409s once the attempt ended or was submitted, saving nothing', async () => {
-    const id = await startAttempt();
+  it('on an ended, unsubmitted attempt, starts a new mode A attempt carrying the answers', async () => {
+    const oldId = await startAttempt();
+    await t.db.insert(applicationDrafts).values({ applicationId: oldId, question: 'Why us?', answer: null, required: true });
+    await end(oldId);
+    t.queue.sent.length = 0;
+    const res = await approve(oldId, [{ question: 'Why us?', answer: 'Mine', saveToBank: true }]);
+    expect(res.statusCode).toBe(202);
+    const item = res.json();
+    expect(item.id).not.toBe(oldId);
+    expect(item).toMatchObject({ mode: 'A', handoff: null, appliedAt: null });
+    const sent = await t.db.select().from(applicationAnswers).where(eq(applicationAnswers.applicationId, item.id));
+    expect(sent.map((a) => [a.question, a.answer])).toEqual([['Why us?', 'Mine']]);
+    expect((await row(oldId)).dismissedAt).not.toBeNull();
+    expect((await bankRows()).map((a) => a.answer)).toEqual(['Mine']);
+    expect(t.queue.sent).toEqual([{ name: 'apply', data: { applicationId: item.id } }]);
+  });
+
+  it('on a running attempt, needs mode A waiting for review; a second click is a 409', async () => {
+    const id = await reviewReady();
+    t.queue.sent.length = 0;
+    const res = await approve(id, []);
+    expect(res.statusCode).toBe(202);
+    expect(res.json()).toMatchObject({ id });
+    expect((await row(id)).step).toBeNull();
+    expect((await approve(id, [])).statusCode).toBe(409);
+    expect(t.queue.sent).toHaveLength(1);
     await end(id);
+
+    const firstPass = await startAttempt('A');
+    await t.db.update(applications).set({ step: 'drafting' }).where(eq(applications.id, firstPass));
+    expect((await approve(firstPass, [])).statusCode).toBe(409);
+    await end(firstPass);
+    const modeB = await startAttempt('B');
+    await awaitReview(modeB);
+    expect((await approve(modeB, [])).statusCode).toBe(409);
+  });
+
+  it('races retry on the same ended attempt without deadlocking: one wins, the other 409s', async () => {
+    for (let i = 0; i < 5; i++) {
+      const oldId = await startAttempt();
+      await end(oldId);
+      const [a, r] = await Promise.all([
+        approve(oldId, []), inject('POST', `/applications/${oldId}/retry`),
+      ]);
+      expect([a.statusCode, r.statusCode].sort()).toEqual([202, 409]);
+      const winner = a.statusCode === 202 ? a : r;
+      await end(winner.json().id);
+    }
+  });
+
+  it('409s once submitted, saving nothing', async () => {
+    const id = await startAttempt();
+    await end(id, { appliedAt: new Date() });
     t.queue.sent.length = 0;
     expect((await approve(id, [{ question: 'Q', answer: 'A', saveToBank: true }])).statusCode).toBe(409);
     expect(await bankRows()).toEqual([]);
     expect(t.queue.sent).toEqual([]);
-    await end(id, { appliedAt: new Date() });
-    expect((await approve(id, [])).statusCode).toBe(409);
   });
 });

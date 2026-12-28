@@ -14,9 +14,10 @@ beforeAll(async () => {
   });
   const base = '/api/v1/internal/applications/:id';
   core.get(base, async () => ({ mode: 'B', url: 'https://jobs.acme.com/1', resumeKey: 'resumes/1.pdf', resumeName: 'My CV.pdf', autopilot: 'confident',
-    source: 'Greenhouse', externalId: '1', boardToken: 'acme' }));
+    source: 'Greenhouse', externalId: '1', boardToken: 'acme', coverLetterKey: null, coverLetterName: null }));
   core.get(`${base}/answers`, async () => ({ appliedAt: null, answers: [{ question: 'Why us?', answer: 'Mine.' }] }));
   core.post(`${base}/draft-answers`, async (req) => {
+    received.push({ path: 'draft-answers', body: req.body });
     const { questions } = req.body as { questions: { question: string }[] };
     // A question named "swap" gets the wrong question back, to test the mismatch check.
     return { answers: questions.map((q, i) => ({ question: q.question === 'swap' ? 'other' : q.question, answer: `a${i}`, source: 'llm', confidence: 'medium' })) };
@@ -33,15 +34,16 @@ describe('HttpCoreClient', () => {
 
   it('reads the application and its approved answers', async () => {
     expect(await client().getApplication(7)).toEqual({ mode: 'B', url: 'https://jobs.acme.com/1', resumeKey: 'resumes/1.pdf', resumeName: 'My CV.pdf', autopilot: 'confident',
-    source: 'Greenhouse', externalId: '1', boardToken: 'acme' });
+    source: 'Greenhouse', externalId: '1', boardToken: 'acme', coverLetterKey: null, coverLetterName: null });
     expect((await client().approvedAnswers(7)).answers).toEqual([{ question: 'Why us?', answer: 'Mine.' }]);
   });
 
   it('drafts answers and refuses replies that do not line up with the questions', async () => {
-    expect(await client().draftAnswers(7, [{ question: 'Why us?' }])).toEqual([
+    expect(await client().draftAnswers(7, [{ question: 'Why us?', required: true }])).toEqual([
       { question: 'Why us?', answer: 'a0', source: 'llm', confidence: 'medium' },
     ]);
-    await expect(client().draftAnswers(7, [{ question: 'swap' }])).rejects.toThrow('do not match');
+    expect(received.at(-1)).toEqual({ path: 'draft-answers', body: { questions: [{ question: 'Why us?', required: true }] } });
+    await expect(client().draftAnswers(7, [{ question: 'swap', required: false }])).rejects.toThrow('do not match');
   });
 
   it('sends progress with a timestamp and a validated result', async () => {

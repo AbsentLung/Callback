@@ -3,6 +3,7 @@ import { guardAttestation } from './attestations.js';
 import type { Ctx } from './context.js';
 import type { DraftAnswer } from './coreClient.js';
 import { type FormQuestion, type Screen, readScreen } from './formReader.js';
+import { loadComboboxOptions } from './widgetFiller.js';
 
 export const maxScreens = 25;
 export const advanceWaitMs = 10_000;
@@ -24,8 +25,10 @@ export async function waitForScreen(page: Page, from: string, timeoutMs: number,
 export async function draftFor(ctx: Ctx, questions: FormQuestion[]): Promise<Map<string, DraftAnswer>> {
   const askable = questions.filter((q) => q.kind !== 'file');
   if (askable.length === 0) return new Map();
+  // Core can only draft a valid dropdown answer if it sees the choices.
+  await loadComboboxOptions(ctx.page, askable);
   const drafts = await ctx.core.draftAnswers(ctx.applicationId, askable.map((q) => ({
-    question: q.label, ...(q.options.length ? { options: q.options } : {}),
+    question: q.label, required: q.required, ...(q.options.length ? { options: q.options } : {}),
   })));
   return new Map(askable.flatMap((q, i) => {
     const d = drafts[i];
@@ -48,7 +51,8 @@ export function answersOf(drafts: ReadonlyMap<string, DraftAnswer>): Map<string,
 }
 
 export async function clickButton(page: Page, name: RegExp): Promise<void> {
-  await page.locator('form').getByRole('button', { name }).first().click();
+  // The reader marks the form area, which may have no <form> tag.
+  await page.locator('[data-callback-form]').getByRole('button', { name }).first().click();
 }
 
 export const nextButton = /next|continue/i;

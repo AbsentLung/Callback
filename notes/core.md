@@ -42,7 +42,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Saved work-authorization facts cover the US only (Joey): an authorization or sponsorship question naming any other place ("in Canada", "in the country where this job is located") is Needs you unless an exact saved answer exists. Alternative: a country list; rejected because the seeded locations hold only four countries.
 - Citizenship (Joey): "Are you a US citizen?" is a personal question with no saved fact: exact saved answer or Needs you, never the model.
 - Commute (Joey): canCommute answers only when no place is named or the place is near home. Near = inside the home's metro (or city if no metro), found by name once and placed with location_ancestors; a state, country or unknown place is Needs you. Alternative: distance by coordinates; rejected, locations have none.
-- Assumption (unconfirmed): a commute place matching several locations by name counts as near if any of them is.
+- A commute place matching several locations counts as near if any of them is (Joey). "New York" also matches the city "New York City" (Fetch's rule: a city named "X City" answers to "X"), so "our New York office" is near a Brooklyn home.
 - Current salary and pronouns are never filled from desiredSalary or gender (Joey): exact saved answer or Needs you.
 - Fact select/radio options are mapped by rules checked in order (declined and "not" first), so "Female" never matches "Male" and "not a protected veteran" never matches "protected veteran"; a free-text fact (salary, start date, notice) against options that don't contain it is null. Salary is sent as plain digits, notice as "N days".
 - Fact classification splits on punctuation ("Race/Ethnicity" → two words); bank matching keeps `normalizeQuestion`, which drops punctuation so "U.S." still equals "US".
@@ -65,18 +65,26 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - PATCH drafts edits only answer and saveToBank; source and confidence stay as drafted. Dismiss is a 409 once submitted.
 - Approve (Joey): saveToBank upserts user_answers by lower(question), updating the existing answer (and marking it approved) instead of a 409; blank answers are sent as blank but never saved. Approved answers replace this attempt's earlier ones; then apply is re-sent for the same id (mode A's second pass), as Apply's walkA expects.
 - Approve writes a row for every draft (Joey): the request's answer if it has the question (matched like the bank), else the stored draft, else ''. Questions the request adds beyond the drafts are kept too.
-- Approve needs the attempt still open (mode A waiting for review: awaitingApproval keeps endedAt null); an ended attempt (handoff, failure, cancel) is a 409 and is resumed with retry. Note: the app's mock accepts approve on handoff rows and clears the handoff, which the real API doesn't.
+- Approve on an ended, unsubmitted attempt (Joey) creates a new mode A attempt like retry (same cap, closed-job and lock checks; old row dismissed) and saves the answers on it, in one transaction; approve always returns 202 with the list item. Mode A because only its second pass reads approved answers; an autopilot retry would refuse the user's edits (source isn't answerBank).
 
 
 - Approve with a blank required answer (Joey) is a 400 naming the questions, and nothing is saved or sent. Alternative: send it and let the ATS reject it; rejected, that wastes an attempt.
 
+- Lock order (Joey): every attempt-creating transaction takes the user's advisory lock before any row lock (approve now too), so approve and retry racing on one attempt serialize instead of deadlocking.
+- Latest step (approved plan): applications.step/stepMessage/stepAt hold Apply's latest progress report, so SSE can send it on connect. Alternative: an events table; rejected, nothing reads the history.
+- Approve on a running attempt (Joey): only mode A at step waitingForYou (mode B reports that step too); the same transaction clears the step, so a double click is a 409 rather than a second apply job. awaitingApproval sets waitingForYou.
+
+- SSE (approved plan): an in-process hub (AttemptEvents) relays progress from the internal route to open streams; fine for one Core process in v1, needs Postgres LISTEN/NOTIFY or similar if Core ever runs as several. `ended` is its own typed event in shared and closes the stream. The stream writes to the raw response, so the CORS headers set in onRequest are copied onto it (Fastify skips its headers there).
+
+- Cover letters (Joey): applications.coverLetterName holds the uploaded name (copied on retry like resumeName) and GET /internal/applications/:id returns coverLetterKey and coverLetterName; Apply doesn't attach the file yet. Each upload gets a fresh key, and a replaced letter is deleted only when no attempt still points at it, since retry shares the key.
+
+- /me view (Joey, app-ui #80's contract): users.resumeUploadedAt is set on each upload; GET/PATCH /me and PUT /me/resume return meViewSchema (homeLocation { id, name, kind, path }, resumeName, resumeUploadedAt). Merging meSchema into meViewSchema is left to app-ui, as #80's comment says.
+
 ## Stubs and limitations
-- `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
 - docs/diagrams/2-data-model.png is not re-rendered (same tooling gap as in NOTES.md); d2.mjs is current.
 - Exclusions parse is tested with a fake LLM only; prompt quality with qwen3:4b is unverified.
 - Answer search doesn't use the GIN trigram index (word_similarity with a custom threshold isn't indexable); fine at one user's scale.
-- awaitingApproval stores nothing yet; drafts land with application_drafts (app-ui #25). No SSE fan-out of results yet.
 - draft-answers is tested with a fake LLM only; drafting quality and the 180 s budget with qwen3:4b are unverified.
 - The matches list doesn't hide duplicate jobs (`duplicateOf`) or closed ones; assumption: Fetch only matches canonical jobs.
 - pgBossQueue "aborts a running apply when it is cancelled" failed once in a full run (163 s, 2026-12-27) and passed alone and on the next full run: likely flaky under load, not investigated yet.
@@ -84,4 +92,4 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Fact detection matches known question shapes; an oddly worded fact question can still reach the model, which is told to return null for personal facts.
 - company_boards and companies are shared by all users, so any user can add or remove a board; fine for one user in v1, needs an admin role or per-user ownership in v3.
 - The anti-slop rules and thresholds are a first cut, untested against real qwen3:4b output; a rewrite adds a second LLM call inside Apply's 180 s draft budget.
-- Core can't tell "waiting for review" from "Apply's first pass still running" (awaitingApproval stores nothing), so an approve during the first pass would queue a second apply job for the same id.
+- Apply's engine.modeB "never ticks an attestation" test timed out once in a full run (897 s, 2026-12-28) and passed alone (13 s) and on the next full run: likely flaky under load, not investigated.

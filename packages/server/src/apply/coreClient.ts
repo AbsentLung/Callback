@@ -1,6 +1,7 @@
 import type { ApplyResult, ApplyStep, ApplyTarget, ApprovedAnswers, DraftAnswersResponse, Id } from '@callback/shared';
 
-export type DraftQuestion = { question: string; options?: string[] };
+// required is as the form marks it, so Core can tell a must-answer question from an optional one.
+export type DraftQuestion = { question: string; options?: string[]; required: boolean };
 export type DraftAnswer = DraftAnswersResponse['answers'][number];
 
 /** Apply's only way to reach Core: the /internal/applications/:id routes. */
@@ -21,7 +22,7 @@ export class MemoryCoreClient implements CoreClient {
   approved: ApprovedAnswers = { appliedAt: null, answers: [] };
   application: ApplyTarget = {
     mode: 'C', url: 'http://127.0.0.1/', resumeKey: 'resumes/test.pdf', resumeName: 'resume.pdf', autopilot: 'answeredOnly',
-    source: 'Greenhouse', externalId: 'test-job', boardToken: null,
+    source: 'Greenhouse', externalId: 'test-job', boardToken: null, coverLetterKey: null, coverLetterName: null,
   };
 
   private readonly bank: Map<string, Omit<DraftAnswer, 'question'>>;

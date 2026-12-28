@@ -1,4 +1,6 @@
-import type { ApplicationDetail, ApplicationDraft, Location, Match, Me, SearchProfileView } from '@callback/shared';
+import type {
+  ApplicationDetail, ApplicationDraft, Education, Location, Match, MeView, SearchProfileView, UserQuestions, UserSkill, WatchedCompany, WorkHistory,
+} from '@callback/shared';
 import { manhattan, nyc, us, williamsburg } from './picklists';
 
 // Stored fields only; handlers derive unansweredDrafts and capUsed like Core would.
@@ -78,11 +80,11 @@ export function application(
 // The wireframe's five questions: two saved answers, two LLM drafts, one it couldn't draft.
 export function draftsFor(applicationId: number, company: string): MockDraft[] {
   const rows: Omit<ApplicationDraft, 'id'>[] = [
-    { question: 'Are you authorized to work in the US?', answer: 'Yes', source: 'answerBank', confidence: 'high', saveToBank: false },
-    { question: 'Desired salary', answer: '$200,000', source: 'answerBank', confidence: 'high', saveToBank: false },
-    { question: `Why do you want to work at ${company}?`, answer: `The backend work at ${company} (payments, queues, rate limits) is close to what I built at Textline.`, source: 'llm', confidence: 'medium', saveToBank: true },
-    { question: 'Tell us about a system you designed end to end.', answer: 'At Textline I led the Instagram DM integration: queues, flush jobs, and round-robin rate limiting.', source: 'llm', confidence: 'medium', saveToBank: false },
-    { question: 'Are you comfortable with on-call one week per month?', answer: null, source: null, confidence: null, saveToBank: true },
+    { question: 'Are you authorized to work in the US?', answer: 'Yes', source: 'answerBank', confidence: 'high', saveToBank: false, required: true },
+    { question: 'Desired salary', answer: '$175,000', source: 'answerBank', confidence: 'high', saveToBank: false, required: false },
+    { question: `Why do you want to work at ${company}?`, answer: `The backend work at ${company} (payments, queues, rate limits) is close to what I built at Northwind Labs.`, source: 'llm', confidence: 'medium', saveToBank: true, required: true },
+    { question: 'Tell us about a system you designed end to end.', answer: 'At Northwind Labs I led the SMS inbox integration: queues, flush jobs, and round-robin rate limiting.', source: 'llm', confidence: 'medium', saveToBank: false, required: false },
+    { question: 'Are you comfortable with on-call one week per month?', answer: null, source: null, confidence: null, saveToBank: true, required: true },
   ];
   return rows.map((row) => ({ ...row, id: nextDraftId++, applicationId }));
 }
@@ -97,21 +99,48 @@ function searchProfiles(): SearchProfileView[] {
   ];
 }
 
+// Typed return, so handlers can add boards and companies.
+function watched(): WatchedCompany[] {
+  return [
+    { id: 3, name: 'Hex', boards: [] },
+    { id: 2, name: 'Ramp', boards: [{ sourceId: 1, sourceName: 'Ashby', boardToken: 'ramp' }] },
+  ];
+}
+
+// Typed return, so the seed is checked but handlers can still change it.
+function aboutYou(): { questions: UserQuestions; skills: UserSkill[]; workHistory: WorkHistory[]; education: Education[] } {
+  return {
+    questions: {
+      workAuthorized: true, needsSponsorship: false, desiredSalary: 175_000, startDate: '2027-02-01', noticeDays: 0,
+      willingToRelocate: false, canCommute: true, gender: null, race: null, veteran: null, disability: null,
+    },
+    skills: [{ skillId: 2, name: 'TypeScript', years: 8 }, { skillId: 3, name: 'Postgres', years: 7 }],
+    workHistory: [
+      { id: 1, company: 'Northwind Labs', title: 'Senior Software Engineer', startDate: '2018-04-01', endDate: '2024-09-30' },
+      { id: 2, company: 'Contoso', title: 'Software Engineer', startDate: '2014-06-01', endDate: '2018-03-31' },
+    ],
+    education: [
+      { id: 1, school: 'Lakeview State University', degree: 'bachelor', fieldOfStudy: 'Computer Engineering', startDate: null, endDate: '2014-05-31', gpa: null },
+    ],
+  };
+}
+
 function seed() {
   return {
     me: {
-      id: 1, email: 'joey@example.com', fullName: 'Joey', phone: null, homeLocationId: 10, postalCode: null,
+      id: 1, email: 'joey@example.com', fullName: 'Joey', phone: null, homeLocationId: williamsburg.id, postalCode: null,
       linkedinUrl: null, githubUrl: null, companyCapMax: 3, companyCapDays: 90, defaultMode: 'A',
       autopilot: 'answeredOnly', skipCoverLetter: false, plan: 'owner', hasResume: true,
-    } satisfies Me,
+      homeLocation: williamsburg, resumeName: 'resume.pdf', resumeUploadedAt: '2026-11-03T15:00:00Z',
+    } satisfies MeView,
     searchProfiles: searchProfiles(),
     matches: [
-      match(1, 'Ramp', 'Senior Backend Engineer', 92, { salary: [190_000, 240_000], daysAgo: 2, fitNote: 'Node + Postgres payments team; queues like your Textline work' }),
+      match(1, 'Ramp', 'Senior Backend Engineer', 92, { salary: [190_000, 240_000], daysAgo: 2, fitNote: 'Node + Postgres payments team; queues like your Northwind Labs work' }),
       match(1, 'Hex', 'Staff Engineer', 88, { where: us, remote: true, workSetup: 'remote', salary: [210_000, 260_000], fitNote: 'TypeScript backend on a data product, small team' }),
       match(1, 'Acme', 'Software Engineer III', 74, { where: nyc, workSetup: 'unknown', salary: [180_000, 210_000], fitNote: 'Good stack match; office location not listed' }),
       match(1, 'Mercury', 'Senior Software Engineer', 71, { fitNote: 'Banking APIs in TypeScript' }),
       match(1, 'Datadog', 'Senior Engineer, Queues', 69, { workSetup: 'onsite', fitNote: 'Queue internals; on-site five days' }),
-      match(1, 'Plaid', 'Senior Software Engineer', 66, { salary: [200_000, 250_000], fitNote: 'Payments infra close to your Textline work' }),
+      match(1, 'Plaid', 'Senior Software Engineer', 66, { salary: [200_000, 250_000], fitNote: 'Payments infra close to your Northwind Labs work' }),
       match(1, 'Notion', 'Backend Engineer', 61, { fitNote: 'Sync engine work, less backend-heavy' }),
       match(1, 'Stealth', 'Founding Engineer', 40, { salary: null, fitNote: 'No salary listed' }),
       match(1, 'Linear', 'Senior Backend Engineer', 85, { state: 'saved', vote: 1 }),
@@ -125,9 +154,9 @@ function seed() {
       application(1, 'Ramp', 'Senior Backend Engineer', 'A', null, '2026-12-22T14:14:00Z', {
         answers: [
           { id: 1, question: 'Authorized to work in the US?', answer: 'Yes' },
-          { id: 2, question: 'Desired salary', answer: '$200,000' },
+          { id: 2, question: 'Desired salary', answer: '$175,000' },
           { id: 3, question: 'Why Ramp?', answer: "I like that Ramp's product saves finance teams real hours." },
-          { id: 4, question: 'A system you designed end to end', answer: 'At Textline I led the Instagram DM integration.' },
+          { id: 4, question: 'A system you designed end to end', answer: 'At Northwind Labs I led the SMS inbox integration.' },
           { id: 5, question: 'On-call one week per month?', answer: 'Yes' },
         ],
       }),
@@ -138,8 +167,10 @@ function seed() {
       application(6, 'Linear', 'Backend Engineer', 'C', 'login', null),
     ],
     drafts: draftsFor(5, 'Acme'),
+    ...aboutYou(),
     // Companies already at the cap (3 per 90 days), so apply is refused.
     cappedCompanies: ['Plaid'],
+    watchedCompanies: watched(),
   };
 }
 

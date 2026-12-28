@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { idSchema, patchOf } from './common.js';
+import { idSchema, patchOf, timestampSchema } from './common.js';
 import { applyModeSchema, autopilotSchema, planSchema } from './enums.js';
+import { locationSchema } from './picklists.js';
 
 const editableMe = z.object({
   email: z.email(),
@@ -23,6 +24,14 @@ export const meSchema = editableMe.extend({
   hasResume: z.boolean(),
 });
 export type Me = z.infer<typeof meSchema>;
+
+// What GET/PATCH /me and PUT /me/resume return. Kept apart from meSchema until Core switches; then merge them.
+export const meViewSchema = meSchema.extend({
+  homeLocation: locationSchema.nullable(),
+  resumeName: z.string().nullable(),
+  resumeUploadedAt: timestampSchema.nullable(),
+});
+export type MeView = z.infer<typeof meViewSchema>;
 
 export const patchMeSchema = patchOf(editableMe);
 export type PatchMe = z.infer<typeof patchMeSchema>;
