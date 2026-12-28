@@ -50,6 +50,13 @@
       "when": 1798421712434,
       "tag": "0006_cover_letter_name",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798424707677,
+      "tag": "0007_resume_uploaded_at",
+      "breakpoints": true
     }
   ]
 }
