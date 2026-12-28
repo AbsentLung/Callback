@@ -4,6 +4,7 @@ Decision log for the code (product decisions live in docs/TLDR_Decisions.md). On
 
 Service notes live in notes/; one file per service, so parallel branches don't collide here.
 - Apply Service decisions and limitations: notes/apply.md.
+- CI (GitHub Actions) decisions and limitations: notes/ci.md.
 - The Fetch entry point runs the `fetch` worker (rescore and dailyPick workers come with the ranker); the Apply worker is described in notes/apply.md.
 
 ## Decisions
