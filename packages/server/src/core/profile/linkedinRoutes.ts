@@ -4,16 +4,16 @@ import type { Db } from '../../db/client.js';
 import { locations } from '../../db/schema/index.js';
 import { createLocationResolver } from '../../fetch/normalize/locations.js';
 import { HttpError } from '../errors.js';
+import { locationView } from '../jobs/picklistRoutes.js';
 import { importLinkedIn, maxExportBytes, readExport, type ResolvePlace } from './linkedinImport.js';
 
 // Fetch's resolver, so "Brooklyn, New York, United States" lands on the same tree node a job would.
 async function placeResolver(db: Db): Promise<ResolvePlace> {
   const rows = await db.select().from(locations);
   const resolve = createLocationResolver(rows);
-  const byId = new Map(rows.map((r) => [r.id, r.name]));
-  return (raw) => {
+  return async (raw) => {
     const { locationId } = resolve(raw);
-    return locationId === null ? null : { id: locationId, name: byId.get(locationId)! };
+    return locationId === null ? null : locationView(db, locationId);
   };
 }
 
