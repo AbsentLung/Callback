@@ -52,26 +52,39 @@ function readInPage(): Omit<Screen, 'fingerprint'> & { heading: string } {
   const actionText = (b: Element) => clean(b instanceof HTMLInputElement ? b.value : b.textContent);
 
   // The form area: <form> tags, else [role=form], else the nearest container of fields and the Submit/Next button.
-  function formRoots(): Element[] {
-    const forms = [...document.querySelectorAll('form')].filter((f) => f.querySelector(fieldSelector));
-    if (forms.length) return forms;
-    const roles = [...document.querySelectorAll('[role=form]')].filter((f) => f.querySelector(fieldSelector));
-    if (roles.length) return roles;
-    const action = [...document.querySelectorAll('button, input[type=submit], [role=button]')]
-      .filter(visible).find((b) => /submit|next|continue/i.test(actionText(b)));
-    let root = action?.parentElement ?? null;
-    while (root && !root.querySelector(fieldSelector)) root = root.parentElement;
-    return root ? [root] : [];
+  // Search boxes don't count, so a header search or a footer newsletter signup never outweighs the application.
+  const fieldCount = (root: Element) => [...root.querySelectorAll('input:not([type=hidden]):not([type=search]), select, textarea')]
+    .filter((el) => visible(el) || (el as HTMLInputElement).type === 'file').length;
+
+  // Candidates: <form> tags, [role=form], and the nearest container of fields around each Submit/Next button
+  // (Ashby has no <form>). The application is the one with the most fields; a <form> wins a tie.
+  function formRoot(): Element | null {
+    const containers = [...document.querySelectorAll('button, input[type=submit], [role=button]')]
+      .filter((b) => visible(b) && /submit|next|continue/i.test(actionText(b)))
+      .map((b) => {
+        let root = b.parentElement;
+        while (root && !root.querySelector(fieldSelector)) root = root.parentElement;
+        return root;
+      });
+    const candidates = [...document.querySelectorAll('form, [role=form]'), ...containers]
+      .filter((c): c is Element => !!c && fieldCount(c) > 0);
+    let best: Element | null = null;
+    for (const c of candidates) if (!best || fieldCount(c) > fieldCount(best)) best = c;
+    return best;
   }
 
   // Custom widgets are read on their own below; native inputs inside them are their plumbing, not questions.
   const customSelector = '[role=combobox], [role=listbox], [role=group]:has(> [aria-pressed])';
-  const roots = formRoots();
+  const root = formRoot();
+  const roots = root ? [root] : [];
   const inRoots = (sel: string) => roots.flatMap((r) => [...r.querySelectorAll(sel)]).filter(visible);
   // Ashby's custom fields have neither name nor id; its field entry carries the path.
   const keyOf = (el: Element) => (el as HTMLInputElement).name || el.id || el.closest('[data-field-path]')?.getAttribute('data-field-path') || '';
   const labelByKey = (key: string) => clean(document.querySelector(`label[for="${CSS.escape(key)}"]`)?.textContent);
-  // Marked so the filler finds fields in the same area, even with no <form> tag.
+  // Marked so the filler finds fields in the same area, even with no <form> tag. Marks from an earlier screen
+  // (a single-page app keeps its DOM) are cleared first, so only this screen's area and widgets carry one.
+  for (const el of document.querySelectorAll('[data-callback-form]')) el.removeAttribute('data-callback-form');
+  for (const el of document.querySelectorAll('[data-callback-q]')) el.removeAttribute('data-callback-q');
   for (const r of roots) r.setAttribute('data-callback-form', '');
   const required = (el: Element) => (el as HTMLInputElement).required || el.getAttribute('aria-required') === 'true';
 
