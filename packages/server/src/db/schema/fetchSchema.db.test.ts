@@ -3,12 +3,13 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { createDb } from '../client.js';
 import { testDatabaseUrl } from '../testDb.js';
 import { companies, companyBoards, jobs, sources, users, userWatchCompanies } from './index.js';
+import { companyRow } from '../companies.js';
 
 const { db, pool } = createDb(testDatabaseUrl);
 
 async function companyAndSource(tag: string) {
-  const [company] = await db.insert(companies).values({ name: `Co ${tag}` }).returning();
-  const [source] = await db.insert(sources).values({ name: `Src ${tag}` }).returning();
+  const [company] = await db.insert(companies).values(companyRow(`Co ${tag}`)).returning();
+  const [source] = await db.insert(sources).values({ name: `Src ${tag}`, kind: 'board' }).returning();
   return { companyId: company!.id, sourceId: source!.id };
 }
 
