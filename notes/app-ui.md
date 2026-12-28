@@ -3,6 +3,8 @@
 Decision log for the app (apps/app) and its shared contracts. One line each: decision; alternative; trade-off. Moved here from the root NOTES.md on 2026-12-27; add new entries here, not to NOTES.md.
 
 ## Decisions
+- Screen 9 contract: `GET /me` (and `PATCH /me`, `PUT /me/resume`) add `homeLocation`, `resumeName` and `resumeUploadedAt` as `meViewSchema` (Joey); alternative: change `meSchema`; a separate schema keeps Core on main typechecking until it switches.
+- Screen 9 Save covers Basics and Questions (`PATCH /me`, then `PUT /me/questions`) and says which part didn't save; skills, experience and education save as they change (Joey). Skill years are edited in place by re-posting the skill (Joey: POST updates the years).
 - Skip (card, detail pane, keyboard) calls `POST /matches/:id/not-interested` (Joey); alternative: `PATCH { state: 'skipped' }` on this profile only; one Skip clears the job everywhere, so it can't be skipped in one profile and kept in another.
 - `npm run dev:real` runs Core and the web app with MSW off (`EXPO_PUBLIC_API_MOCKS=off`); plain `npm run dev` keeps the mocks; alternative: a runtime toggle; an env var at build time keeps the worker out of the real-Core bundle path. Mismatches found are in notes/app-ui-vs-core.md.
 - Retry opens the new attempt's id from the response (Joey: Core returns a new application and dismisses the old one, as the mock does).
@@ -39,6 +41,7 @@ Decision log for the app (apps/app) and its shared contracts. One line each: dec
 - Apply review tags: unchanged answer-bank answer = "Saved answer" (no toggle, already in the bank); LLM draft = "Drafted · will save/not saved"; empty = "Needs you"; typed into an empty one = "Your answer"; changed draft = "Edited". All but Saved answer toggle `saveToBank`.
 
 ## Stubs and limitations
+- First-launch onboarding (screen 9's Next-button version) is a later PR (Joey).
 - Mock Interpret is a stand-in for the LLM: it matches picklist names in the text and reads "over 1,000" as enterprise; it never proposes keywords.
 - Search profile editing has no unsaved-changes warning: switching profiles drops the draft.
 - No delete button for search profiles (not in the wireframe), though Core has DELETE.

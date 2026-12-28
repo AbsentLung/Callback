@@ -9,8 +9,8 @@ Table prefixes: `user_` = belongs to a user, `sp_` = belongs to a search profile
 ## Me
 | Method | Path | What it does |
 |---|---|---|
-| GET | /me | Current user (users row) |
-| PATCH | /me | Update contact, homeLocationId, links, and settings (company cap, default mode, autopilot, skipCoverLetter) |
+| GET | /me | Current user (users row), plus `homeLocation` ({ id, name, kind, path } or null), `resumeName` and `resumeUploadedAt` (null until a resume is uploaded) |
+| PATCH | /me | Update contact, homeLocationId, links, and settings (company cap, default mode, autopilot, skipCoverLetter); returns the same body as GET /me |
 
 Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 
@@ -18,10 +18,10 @@ Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 | Method | Path | What it does |
 |---|---|---|
 | GET / PUT | /me/questions | user_questions (plain in v1, field encryption in v3) |
-| PUT | /me/resume | Upload resume (multipart) → Blob Storage, sets resumeKey |
+| PUT | /me/resume | Upload resume (multipart) → Blob Storage, sets resumeKey, resumeName and resumeUploadedAt; returns the same body as GET /me |
 | GET | /me/resume | Download resume |
 | POST | /me/resume/parse | LLM reads the uploaded resume and returns proposed Basics, skills, experience, education for the user to confirm |
-| GET / POST | /me/skills | List / add user_skills (skillId or new name, years) |
+| GET / POST | /me/skills | List / add user_skills (skillId or new name, years); posting a skill you already have updates its years |
 | DELETE | /me/skills/:skillId | Remove a skill |
 | GET / POST | /me/work-history | List / add user_work_history |
 | PATCH / DELETE | /me/work-history/:id | Edit / remove |
