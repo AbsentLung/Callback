@@ -57,6 +57,15 @@ describe('mode B', () => {
     await closeAll(page);
   });
 
+  it('walks a form with no <form> tag to the last screen in dry run', async () => {
+    const c = core();
+    const { page, run } = await start('noForm', c);
+    expect(await run).toEqual({ outcome: 'dryRun' });
+    expect(c.events.filter((e) => e.step === 'reading')).toHaveLength(3);
+    expect(c.events.filter((e) => e.step === 'waitingForYou')).toEqual([]);
+    await closeAll(page);
+  });
+
   it('with dry run off, waits on the last screen for the user to click Submit', async () => {
     const before = h.ats.submissions.length;
     const c = core();

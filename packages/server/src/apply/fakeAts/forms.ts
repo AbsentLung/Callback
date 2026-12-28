@@ -11,7 +11,8 @@ export type Field = {
 
 export type Step = { title: string; fields: Field[] };
 
-export const variants = ['standard', 'captcha', 'login', 'unsupported'] as const;
+// noForm mimics Ashby and Greenhouse's newer boards: no <form> tag, fields with an id but no name, aria-required.
+export const variants = ['standard', 'captcha', 'login', 'unsupported', 'noForm'] as const;
 export type Variant = (typeof variants)[number];
 
 const contact: Step = {

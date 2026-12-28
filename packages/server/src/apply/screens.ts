@@ -48,7 +48,8 @@ export function answersOf(drafts: ReadonlyMap<string, DraftAnswer>): Map<string,
 }
 
 export async function clickButton(page: Page, name: RegExp): Promise<void> {
-  await page.locator('form').getByRole('button', { name }).first().click();
+  // The reader marks the form area, which may have no <form> tag.
+  await page.locator('[data-callback-form]').getByRole('button', { name }).first().click();
 }
 
 export const nextButton = /next|continue/i;

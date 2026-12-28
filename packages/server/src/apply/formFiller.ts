@@ -1,8 +1,10 @@
 import type { Locator, Page } from 'playwright';
 import type { FormQuestion } from './formReader.js';
 
+// The reader marks the form area and keys a field by name, or by id when it has none.
 function byName(page: Page, name: string): Locator {
-  return page.locator(`form [name="${name.replace(/["\\]/g, '\\$&')}"]`);
+  const n = name.replace(/["\\]/g, '\\$&');
+  return page.locator(`[data-callback-form] [name="${n}"]:not([type=hidden]), [data-callback-form] [id="${n}"]:not([name])`);
 }
 
 // Drafts are free text; a select or radio only accepts one of its listed options.
@@ -21,7 +23,8 @@ async function fillOne(page: Page, q: FormQuestion, answer: string, resumePath: 
   const field = byName(page, q.name);
   switch (q.kind) {
     case 'file':
-      if (!/resume|cv/i.test(q.label)) return false;
+      // Greenhouse labels its file inputs "Attach"; the id says which one is the resume.
+      if (!/resume|\bcv\b/i.test(`${q.label} ${q.name}`)) return false;
       await field.setInputFiles(resumePath);
       return true;
     case 'select': {
