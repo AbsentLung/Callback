@@ -1,5 +1,6 @@
 import ApplicationsScreen from '../app/applications';
 import ApplyScreen from '../app/apply/[id]';
+import ProfileScreen from '../app/profile';
 import SearchProfilesScreen from '../app/search-profiles';
 import RootLayout from '../app/_layout';
 import Index from '../app/index';
@@ -15,5 +16,6 @@ export const appRoutes = {
   'apply/[id]': ApplyScreen,
   applications: ApplicationsScreen,
   'search-profiles': SearchProfilesScreen,
+  profile: ProfileScreen,
   settings: () => null,
 };
