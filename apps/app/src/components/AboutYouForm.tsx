@@ -1,15 +1,16 @@
 import {
-  disabilityStatuses, genders, type MeView, races, type UserQuestions, veteranStatuses,
+  disabilityStatuses, genders, type MeView, races, type ResumeParseResult, type UserQuestions, veteranStatuses,
 } from '@callback/shared';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { type AboutYouDraft, toSaveBodies, useAboutYouDraft } from '../aboutYouDraft';
-import { SaveError, useSaveProfile } from '../api/profile';
+import { SaveError, useParseResume, useSaveProfile } from '../api/profile';
 import { colors } from '../theme';
 import { Button } from './Button';
 import { Chip } from './Chip';
 import { Choice, yesNo } from './Choice';
 import { LocationPicker, placeLabel } from './LocationPicker';
+import { ResumeProposals } from './ResumeProposals';
 import { ResumeRow } from './ResumeRow';
 
 export type SectionName = 'Basics' | 'Resume' | 'Questions' | 'Skills' | 'Experience' | 'Education';
@@ -35,7 +36,17 @@ function saveMessage(error: Error): string {
 }
 
 export function AboutYouForm({ me, questions, onSectionLayout }: Props) {
-  const { draft, set } = useAboutYouDraft(me, questions);
+  const { draft, set, fillFromResume } = useAboutYouDraft(me, questions);
+  const parse = useParseResume();
+  const [proposals, setProposals] = useState<ResumeParseResult | null>(null);
+  // The first upload prefills: blank Basics in the form, and list entries to pick from.
+  const prefill = () =>
+    parse.mutate(undefined, {
+      onSuccess: (result) => {
+        fillFromResume(result.basics);
+        setProposals(result);
+      },
+    });
   const save = useSaveProfile();
   const [showOptional, setShowOptional] = useState(false);
   const bodies = toSaveBodies(draft);
@@ -69,7 +80,14 @@ export function AboutYouForm({ me, questions, onSectionLayout }: Props) {
         </View>
       ), true)}
 
-      {section('Resume', <ResumeRow me={me} />)}
+      {section('Resume', (
+        <>
+          <ResumeRow me={me} onFirstUpload={prefill} />
+          {parse.isPending && <Text style={styles.muted}>Reading your resume…</Text>}
+          {parse.error && <Text style={styles.error}>Couldn’t read your resume: {parse.error.message}</Text>}
+          {proposals && <ResumeProposals proposals={proposals} onDone={() => setProposals(null)} />}
+        </>
+      ))}
 
       {section('Questions', (
         <>

@@ -64,3 +64,21 @@ it('replacing the resume uploads it straight away', async () => {
   await screen.findByText(/📄 resume-v2\.pdf · uploaded/);
   await waitFor(() => expect(db.me.resumeName).toBe('resume-v2.pdf'));
 });
+
+it('the first upload prefills blank Basics and offers what to add', async () => {
+  Object.assign(db.me, { hasResume: false, resumeName: null, resumeUploadedAt: null });
+  const file = new File(['%PDF'], 'resume.pdf', { type: 'application/pdf' });
+  getDocument.mockResolvedValueOnce({ canceled: false, assets: [{ name: file.name, uri: 'blob:x', mimeType: file.type, size: file.size, lastModified: 0, file }] });
+  await openProfile();
+  await fireEvent.press(screen.getByRole('button', { name: 'Upload resume' }));
+  await screen.findByText('From your resume');
+  expect(screen.getByLabelText('Phone').props.value).toBe('(555) 555-0100');
+  expect(screen.getByLabelText('Full name').props.value).toBe('Joey');
+  expect(screen.getByText('1 entry was unclear and left out.')).toBeTruthy();
+  // TypeScript and the Northwind Labs job are already on the profile, so only Redis is new.
+  expect(screen.getAllByRole('checkbox').map((c) => c.props.accessibilityLabel)).toEqual(['Skill: Redis · 4y']);
+  await fireEvent.press(screen.getByRole('button', { name: 'Add selected' }));
+  await waitFor(() => expect(screen.queryByText('From your resume')).toBeNull());
+  expect(db.skills.map((s) => s.name)).toContain('Redis');
+  expect(db.me.phone).toBeNull();
+});

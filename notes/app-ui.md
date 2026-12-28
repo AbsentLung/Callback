@@ -3,6 +3,7 @@
 Decision log for the app (apps/app) and its shared contracts. One line each: decision; alternative; trade-off. Moved here from the root NOTES.md on 2026-12-27; add new entries here, not to NOTES.md.
 
 ## Decisions
+- Resume prefill runs only on the first upload (wireframe): the parse fills blank Basics in the form (unsaved, never overwriting typed values) and a "From your resume" panel lists suggested skills, jobs and schools not already on the profile, all checked; "Add selected" posts them one by one; alternative: also offer it on Replace; a later upload would re-suggest what's already there.
 - Profile lists: skills are chips with search to add (a typed name that isn't known becomes "new skill"), added with no years; tapping a chip edits its years in place by re-posting it. Experience and education are rows with Edit that open an inline form (Save, Remove, Cancel), each saving on its own; Save for Basics and Questions sits above them with a hint saying what it covers.
 - Profile screen (`/profile`, top-bar link): a section list on wide screens scrolls to each section; Yes/No and the optional demographics are tap-to-choose (tap again to clear back to unanswered); start date is typed as YYYY-MM-DD; alternative: a date picker; no new dependency. Resume upload saves straight away and isn't part of Save.
 - The repo is public, so mock people data is made up (Joey): employers are Northwind Labs and Contoso, the school Lakeview State University, and salaries, dates and file names are invented.
@@ -48,6 +49,7 @@ Decision log for the app (apps/app) and its shared contracts. One line each: dec
 - Apply review tags: unchanged answer-bank answer = "Saved answer" (no toggle, already in the bank); LLM draft = "Drafted · will save/not saved"; empty = "Needs you"; typed into an empty one = "Your answer"; changed draft = "Edited". All but Saved answer toggle `saveToBank`.
 
 ## Stubs and limitations
+- The resume prefill panel was checked by tests only: Chrome automation can't drive the file picker.
 - Profile has no unsaved-changes warning, and "Saved." stays shown after later edits until the next Save.
 - Mock resume parse returns the same fixed proposals whatever file was uploaded; the real one uses the LLM.
 - First-launch onboarding (screen 9's Next-button version) is a later PR (Joey).
