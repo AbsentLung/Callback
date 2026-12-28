@@ -16,6 +16,13 @@ export async function fetchBoards(deps: FetchDeps, resolve: ResolveLocation): Pr
   for (const row of rows) {
     const source = available[row.name];
     if (!source) continue;
+    const now = (deps.now ?? (() => new Date()))();
+    if (source.minIntervalHours && row.lastCalledAt && now.getTime() - row.lastCalledAt.getTime() < source.minIntervalHours * 3_600_000) {
+      deps.log('fetch.feedThrottled', { source: row.name, lastCalledAt: row.lastCalledAt.toISOString() });
+      continue;
+    }
+    // Recorded before the call, so a failed call still counts toward the limit.
+    await deps.db.update(sources).set({ lastCalledAt: now }).where(eq(sources.id, row.id));
     const seen = await deps.db.select({ itemId: sourceItems.itemId }).from(sourceItems).where(eq(sourceItems.sourceId, row.id));
     let feed;
     try {
@@ -28,8 +35,9 @@ export async function fetchBoards(deps: FetchDeps, resolve: ResolveLocation): Pr
       sourceId: row.id,
       jobs: feed.postings.map((p) => ({ ...normalizePosting(p, resolve), companyName: p.companyName })),
       fetchedAt: (deps.now ?? (() => new Date()))(),
-      // A skipped invalid posting would look "gone", so it also blocks closing.
-      complete: feed.complete && feed.invalidCount === 0,
+      // An invalid posting with no readable id would look "gone", so it blocks closing.
+      complete: feed.complete && feed.invalidCount === (feed.invalidIds?.length ?? 0),
+      stillListed: feed.invalidIds,
       closePostedBefore: feed.closePostedBefore,
     });
     const fetchedAt = (deps.now ?? (() => new Date()))();

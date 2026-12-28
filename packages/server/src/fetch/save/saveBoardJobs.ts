@@ -1,5 +1,5 @@
 import { companyNameKey } from '@callback/shared';
-import { and, eq, isNull, lt, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, or } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import { findOrCreateCompanies } from '../../db/companies.js';
 import { jobs } from '../../db/schema/index.js';
@@ -19,6 +19,8 @@ export type BoardSaveInput = {
   complete: boolean;
   // Also close open jobs posted before this (Hacker News: the current thread's start).
   closePostedBefore?: Date;
+  // Jobs still listed though their posting was invalid this time: kept open.
+  stillListed?: string[];
 };
 
 export type BoardSaveResult = SaveResult & { companies: number };
@@ -38,6 +40,10 @@ export async function saveBoardJobs(db: Db, input: BoardSaveInput): Promise<Boar
       const r = await saveCompanyJobs(tx, { companyId, sourceId: input.sourceId, jobs: list, fetchedAt: input.fetchedAt, complete: false });
       total.inserted += r.inserted;
       total.updated += r.updated;
+    }
+    if (input.stillListed?.length) {
+      await tx.update(jobs).set({ lastSeen: input.fetchedAt })
+        .where(and(eq(jobs.sourceId, input.sourceId), inArray(jobs.externalId, input.stillListed)));
     }
     const missing = input.complete && input.jobs.length > 0 ? lt(jobs.lastSeen, input.fetchedAt) : undefined;
     const old = input.closePostedBefore ? lt(jobs.postedAt, input.closePostedBefore) : undefined;

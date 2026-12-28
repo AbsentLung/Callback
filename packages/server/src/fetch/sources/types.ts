@@ -72,6 +72,9 @@ export type FeedResult = {
   unparsed?: number;
   // Items whose request failed; skipped this run and tried again next run.
   failed?: number;
+  // Ids of invalid postings that could still be read: those jobs are still listed, so they
+  // don't block closing the rest (Joey, 2026-12-28). Only an unreadable id blocks it.
+  invalidIds?: string[];
 };
 
 // llm: for sources whose items need reading (Hacker News comments the rules can't parse).
@@ -79,6 +82,8 @@ export type FeedContext = { seenItemIds: ReadonlySet<string>; llm?: LlmProvider 
 
 export interface BoardSource {
   name: BoardName;
+  // Skip the call when the last one was this recent, counting manual refreshes too.
+  minIntervalHours?: number;
   fetchFeed(http: JsonGetter, ctx: FeedContext): Promise<FeedResult>;
 }
 

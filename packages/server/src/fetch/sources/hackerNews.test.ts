@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hackerNews } from './hackerNews.js';
-import { applyUrlOf, parseHnComment, payOf } from './hnParse.js';
+import { applyUrlOf, parseHnComment } from './hnParse.js';
+import { payOf } from './pay.js';
 import { fakeHttpByUrl, loadFixture } from './testing.js';
 
 const fixture = loadFixture('hn-thread.json') as Record<string, { id: number; time: number; text?: string }>;
@@ -44,6 +45,8 @@ describe('payOf and applyUrlOf', () => {
   it('reads ranges with or without symbols and k', () => {
     expect(payOf('220K–300K')).toEqual({ min: 220_000, max: 300_000, currency: null, interval: 'year' });
     expect(payOf('$90,000 - $150,000 USD')).toEqual({ min: 90_000, max: 150_000, currency: 'USD', interval: 'year' });
+    expect(payOf('$35,3k- $52k')).toMatchObject({ min: 35_300, max: 52_000 });
+    expect(payOf('$3.5k–$5k/month')).toMatchObject({ min: 3500, max: 5000, interval: 'month' });
     expect(payOf('Visa sponsorship')).toBeNull();
   });
 
