@@ -13,6 +13,7 @@
     "dev": "trap \"trap - INT TERM EXIT; kill 0\" INT TERM EXIT; npm run dev:core & npm run dev:web",
     "dev:core": "npm run dev:core -w @callback/server",
     "dev:web": "npm run web -w @callback/app",
+    "dev:real": "trap \"trap - INT TERM EXIT; kill 0\" INT TERM EXIT; npm run dev:core & npm run web:real -w @callback/app",
     "dev:fetch": "npm run dev:fetch -w @callback/server",
     "dev:apply": "npm run dev:apply -w @callback/server",
     "lint": "eslint .",

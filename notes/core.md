@@ -34,6 +34,15 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - saveToBank defaults true for llm drafts, false for answerBank ones (Joey).
 - To keep the nullable answer compiling, Apply's modeC.ts and screens.ts now skip null drafts (never filled); the Apply session owns the real handling (C → newQuestions handoff, B → wait for the user).
 - dryRun result (Joey) sets endedAt only; the attempt then looks like an ended, unsubmitted attempt (in Needs you, no error, no handoff) and doesn't count toward the cap. Apply still has to send it (Apply session).
+- Personal facts (Joey): questions are matched by whole question shapes (not single words) for salary, work authorization, sponsorship, authorized-without-sponsorship, start date, notice, relocation, commute and EEO; answered from user_questions (source answerBank, confidence high), else an exact approved saved answer, else null (Needs you); never the LLM or a similar saved answer. The model prompt also says to return null rather than guess any personal fact.
+- "Authorized without sponsorship" (Joey): Yes only if workAuthorized is true and needsSponsorship false; No if either rules it out; else Needs you.
+- Saved work-authorization facts cover the US only (Joey): an authorization or sponsorship question naming any other place ("in Canada", "in the country where this job is located") is Needs you unless an exact saved answer exists. Alternative: a country list; rejected because the seeded locations hold only four countries.
+- Current salary and pronouns are never filled from desiredSalary or gender (Joey): exact saved answer or Needs you.
+- Fact select/radio options are mapped by rules checked in order (declined and "not" first), so "Female" never matches "Male" and "not a protected veteran" never matches "protected veteran"; a free-text fact (salary, start date, notice) against options that don't contain it is null. Salary is sent as plain digits, notice as "N days".
+- Fact classification splits on punctuation ("Race/Ethnicity" → two words); bank matching keeps `normalizeQuestion`, which drops punctuation so "U.S." still equals "US".
+- Contact questions (Joey): name, first/last name, email, phone, LinkedIn, GitHub, postal code and location are filled from users (location = home location plus its nearest state, else country, via location_ancestors), else an exact saved answer, else Needs you; never the LLM. Matched by anchored label shapes ("Email", "What is your email address"), so "Which email clients have you supported?" is an ordinary question.
+- Assumption (unconfirmed): first name = first word of fullName, last name = the rest; a one-word fullName leaves last name as Needs you. Alternative: separate firstName/lastName columns on users.
+- Preferred name is never filled from fullName: exact saved answer or Needs you.
 
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
@@ -44,3 +53,5 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - awaitingApproval stores nothing yet; drafts land with application_drafts (app-ui #25). No SSE fan-out of results yet.
 - draft-answers is tested with a fake LLM only; drafting quality and the 180 s budget with qwen3:4b are unverified.
 - pgBossQueue "aborts a running apply when it is cancelled" failed once in a full run (163 s, 2026-12-27) and passed alone and on the next full run: likely flaky under load, not investigated yet.
+- Core can't tell an optional EEO question from a required one (the request has no `required` flag), so an unanswered EEO draft returns null and shows in review as Needs you; Apply leaves optional ones blank.
+- Fact detection matches known question shapes; an oddly worded fact question can still reach the model, which is told to return null for personal facts.

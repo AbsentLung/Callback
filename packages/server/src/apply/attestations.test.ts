@@ -14,7 +14,7 @@ describe('attestations', () => {
 
   it('drops a generated answer but keeps a saved one', () => {
     const q = checkbox('I certify that the above is true');
-    expect(guardAttestation(q, { question: q.label, answer: 'Yes', source: 'llm', confidence: 'high' }).answer).toBe('');
+    expect(guardAttestation(q, { question: q.label, answer: 'Yes', source: 'llm', confidence: 'high' }).answer).toBeNull();
     expect(guardAttestation(q, { question: q.label, answer: 'Yes', source: 'answerBank', confidence: 'high' }).answer).toBe('Yes');
   });
 });

@@ -54,14 +54,24 @@ describe('mode A review pass', () => {
     expect(await run('standard', c)).toEqual({ outcome: 'awaitingApproval' });
     expect(c.drafted.map((screen) => screen.length)).toEqual([4, 4, 2]);
     expect(c.results).toEqual([{ outcome: 'awaitingApproval' }]);
-    expect(c.events.at(-1)).toEqual({ step: 'waitingForYou', message: 'Answers are ready for you to review' });
+    // Only a generated draft exists for the attestation, so the user has to tick it.
+    expect(c.events.at(-1)).toEqual({
+      step: 'waitingForYou', message: 'Answers are ready for you to review. Needs you: I agree to the privacy policy',
+    });
     expect(h.ats.submissions.length).toBe(before);
   });
 
-  it('stops for review where a required field has no draft, since Next is blocked', async () => {
-    const c = core(drafts.filter(([q]) => q !== 'Why do you want to work here?'));
+  it('stops for review where Core could not draft a required field (null), listing it as Needs you', async () => {
+    const before = h.ats.submissions.length;
+    const c = core();
+    c.override('Why do you want to work here?', { answer: null, source: null, confidence: 'low' });
     expect(await run('standard', c)).toEqual({ outcome: 'awaitingApproval' });
     expect(c.drafted).toHaveLength(2);
+    expect(c.results).toEqual([{ outcome: 'awaitingApproval' }]);
+    expect(c.events.filter((e) => e.step === 'waitingForYou')).toEqual([{
+      step: 'waitingForYou', message: 'Answers are ready for you to review. Needs you: Why do you want to work here?',
+    }]);
+    expect(h.ats.submissions.length).toBe(before);
   });
 
   it('leaves an attestation unticked when only a generated draft exists', async () => {

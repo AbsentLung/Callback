@@ -3,7 +3,8 @@ import { type ApplyOutcome, type Ctx, handoffFor } from './context.js';
 import { fillScreen } from './formFiller.js';
 import { type Blocker, type Screen, readScreen } from './formReader.js';
 import {
-  advanceWaitMs, answersOf, clickButton, draftFor, isConfirmation, maxScreens, nextButton, waitForScreen,
+  advanceWaitMs, answersOf, clickButton, draftFor, isConfirmation, maxScreens, needsYou, needsYouMessage, nextButton,
+  waitForScreen,
 } from './screens.js';
 
 const blockerHelp: Record<Blocker, string> = {
@@ -29,21 +30,23 @@ async function stepB(ctx: Ctx, screen: Screen): Promise<ApplyOutcome | null> {
   if (screen.questions.length === 0) return { outcome: 'failed', error: 'No application form on this page' };
 
   await ctx.report('reading', `Reading ${screen.questions.length} fields`);
-  const drafts = answersOf(await draftFor(ctx, screen.questions));
-  const unfilled = await fillScreen(ctx.page, screen.questions, drafts, ctx.resumePath);
+  const drafts = await draftFor(ctx, screen.questions);
+  const unfilled = await fillScreen(ctx.page, screen.questions, answersOf(drafts), ctx.resumePath);
+  // Null drafts plus anything else that didn't fit (say, a draft that isn't one of the options).
   const missing = unfilled.filter((q) => q.required);
+  const forYou = needsYou(screen.questions, drafts);
   await ctx.report('drafting', `Filled ${screen.questions.length - unfilled.length} of ${screen.questions.length} fields`);
 
   if (screen.isFinal && ctx.dryRun) {
-    await ctx.report('submitting', 'Dry run: stopped before Submit');
+    const left = forYou.length ? ` (${needsYouMessage(forYou)})` : '';
+    await ctx.report('submitting', `Dry run: stopped before Submit${left}`);
     return { outcome: 'dryRun' };
   }
   if (screen.blocker) {
     return waitForUser(ctx, screen, blockerHelp[screen.blocker], handoff(handoffFor[screen.blocker]));
   }
   if (missing.length > 0) {
-    const labels = missing.map((q) => q.label).join('; ');
-    return waitForUser(ctx, screen, `Please answer: ${labels}. Then click Next.`, handoff('newQuestions'));
+    return waitForUser(ctx, screen, `Fill these in the browser, then click Next. ${needsYouMessage(missing)}`, handoff('newQuestions'));
   }
   // In mode B the user clicks the final Submit.
   if (screen.isFinal) {
