@@ -4,3 +4,5 @@ node_modules/
 .DS_Store
 coverage/
 data/
+# Full ATS page recordings (HARs with vendor JS and cookies); never committed, the repo is public.
+packages/server/src/apply/ats/recordings/
