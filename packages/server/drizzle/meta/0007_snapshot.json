@@ -1,6 +1,6 @@
 {
-  "id": "bea271ac-7b67-4329-b5e1-928e94f0c7f9",
-  "prevId": "cbf24b37-10ad-41e1-afa7-ca50ba2c9b98",
+  "id": "b4b58a7b-0436-4bd3-9ab4-b9a71eebe8b2",
+  "prevId": "b3b53248-9012-42be-985c-916e84a96976",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -27,6 +27,12 @@
         },
         "name": {
           "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nameKey": {
+          "name": "nameKey",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -67,6 +73,13 @@
           "nullsNotDistinct": false,
           "columns": [
             "name"
+          ]
+        },
+        "companies_nameKey_unique": {
+          "name": "companies_nameKey_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "nameKey"
           ]
         }
       },
@@ -485,6 +498,13 @@
         "name": {
           "name": "name",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "source_kind",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         }
@@ -1089,12 +1109,6 @@
         "resumeName": {
           "name": "resumeName",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resumeUploadedAt": {
-          "name": "resumeUploadedAt",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -1990,12 +2004,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "coverLetterName": {
-          "name": "coverLetterName",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "appliedAt": {
           "name": "appliedAt",
           "type": "timestamp with time zone",
@@ -2823,6 +2831,14 @@
         "americanIndianOrAlaskaNative",
         "twoOrMore",
         "declined"
+      ]
+    },
+    "public.source_kind": {
+      "name": "source_kind",
+      "schema": "public",
+      "values": [
+        "careerPage",
+        "board"
       ]
     },
     "public.veteran": {

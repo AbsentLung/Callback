@@ -5,6 +5,7 @@ import { createDb } from '../../db/client.js';
 import { companies, jobs, matches, searchProfiles, sources, users } from '../../db/schema/index.js';
 import { testDatabaseUrl } from '../../db/testDb.js';
 import { choosePicks, dailyPick } from './dailyPick.js';
+import { companyRow } from '../../db/companies.js';
 
 describe('choosePicks', () => {
   const c = (matchId: number, jobId: number, score: number, hasSalary = true, userId = 1) =>
@@ -52,7 +53,7 @@ describe('dailyPick', () => {
     const profile = async (userId: number) =>
       (await db.insert(searchProfiles).values({ userId, name: 'P', salaryFloor: 1 }).returning())[0]!.id;
     [ids.p1, ids.p2, ids.p3] = [await profile(ids.user), await profile(ids.user), await profile(ids.other)];
-    ids.company = (await db.insert(companies).values({ name: 'Acme' }).returning())[0]!.id;
+    ids.company = (await db.insert(companies).values(companyRow('Acme')).returning())[0]!.id;
     ids.source = (await db.select().from(sources).where(eq(sources.name, 'Greenhouse')))[0]!.id;
 
     m.top = await match(ids.p1, 90);

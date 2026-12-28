@@ -1,5 +1,5 @@
 {
-  "id": "8b6f6539-1c4c-4ef1-816e-5cdb48439064",
+  "id": "a71f7b64-39a7-4f5e-862a-9257b8cc158e",
   "prevId": "306c2120-7b8d-44d0-bfde-c86e7d783646",
   "version": "7",
   "dialect": "postgresql",
@@ -27,6 +27,12 @@
         },
         "name": {
           "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nameKey": {
+          "name": "nameKey",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -67,6 +73,13 @@
           "nullsNotDistinct": false,
           "columns": [
             "name"
+          ]
+        },
+        "companies_nameKey_unique": {
+          "name": "companies_nameKey_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "nameKey"
           ]
         }
       },
@@ -485,6 +498,13 @@
         "name": {
           "name": "name",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "source_kind",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         }
@@ -2014,25 +2034,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "step": {
-          "name": "step",
-          "type": "apply_step",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stepMessage": {
-          "name": "stepMessage",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stepAt": {
-          "name": "stepAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "title": {
           "name": "title",
           "type": "text",
@@ -2665,17 +2666,6 @@
         "C"
       ]
     },
-    "public.apply_step": {
-      "name": "apply_step",
-      "schema": "public",
-      "values": [
-        "opening",
-        "reading",
-        "drafting",
-        "waitingForYou",
-        "submitting"
-      ]
-    },
     "public.autopilot": {
       "name": "autopilot",
       "schema": "public",
@@ -2811,6 +2801,14 @@
         "americanIndianOrAlaskaNative",
         "twoOrMore",
         "declined"
+      ]
+    },
+    "public.source_kind": {
+      "name": "source_kind",
+      "schema": "public",
+      "values": [
+        "careerPage",
+        "board"
       ]
     },
     "public.veteran": {

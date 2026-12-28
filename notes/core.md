@@ -70,6 +70,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 
 - Approve with a blank required answer (Joey) is a 400 naming the questions, and nothing is saved or sent. Alternative: send it and let the ATS reject it; rejected, that wastes an attempt.
 
+- Lock order (Joey): every attempt-creating transaction takes the user's advisory lock before any row lock (approve now too), so approve and retry racing on one attempt serialize instead of deadlocking.
 - Latest step (approved plan): applications.step/stepMessage/stepAt hold Apply's latest progress report, so SSE can send it on connect. Alternative: an events table; rejected, nothing reads the history.
 - Approve on a running attempt (Joey): only mode A at step waitingForYou (mode B reports that step too); the same transaction clears the step, so a double click is a 409 rather than a second apply job. awaitingApproval sets waitingForYou.
 

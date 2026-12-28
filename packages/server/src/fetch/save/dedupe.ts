@@ -1,14 +1,13 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { jobLocations, jobs, sources } from '../../db/schema/index.js';
 import type { Tx } from './saveJobs.js';
-
-// Company career-page sources; their copy of a job is the main record (Q20).
-const careerPageSources = new Set(['Greenhouse', 'Lever', 'Ashby']);
 
 export type DedupeRow = {
   id: number;
   titleKey: string;
   sourceName: string;
+  // A company's own board; its copy of a job is the main record (Q20).
+  careerPage: boolean;
   firstSeen: Date;
   locationId: number | null;
 };
@@ -16,7 +15,7 @@ export type DedupeRow = {
 type Job = Omit<DedupeRow, 'locationId'> & { locationIds: Set<number> };
 
 function primaryFirst(a: Job, b: Job): number {
-  const rank = (j: Job) => (careerPageSources.has(j.sourceName) ? 0 : 1);
+  const rank = (j: Job) => (j.careerPage ? 0 : 1);
   return rank(a) - rank(b) || a.firstSeen.getTime() - b.firstSeen.getTime() || a.id - b.id;
 }
 
@@ -58,7 +57,8 @@ export async function dedupeTitles(tx: Tx, companyId: number, titleKeys: string[
   if (titleKeys.length === 0) return;
   const rows = await tx
     .select({
-      id: jobs.id, titleKey: jobs.titleKey, sourceName: sources.name, firstSeen: jobs.firstSeen,
+      id: jobs.id, titleKey: jobs.titleKey, sourceName: sources.name,
+      careerPage: sql<boolean>`(${sources.kind} = 'careerPage')`, firstSeen: jobs.firstSeen,
       locationId: jobLocations.locationId, duplicateOf: jobs.duplicateOf,
     })
     .from(jobs)

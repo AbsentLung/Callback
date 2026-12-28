@@ -5,6 +5,7 @@ import {
 } from '../../db/schema/index.js';
 import { BlobNotFoundError } from '../../storage/blobStorage.js';
 import { createTestApp, resetDb, type TestApp } from '../testApp.js';
+import { companyRow } from '../../db/companies.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -36,7 +37,7 @@ async function storedKey(): Promise<string> {
 }
 
 async function applicationSentWith(resumeKey: string): Promise<void> {
-  const [company] = await t.db.insert(companies).values({ name: 'Acme' }).returning();
+  const [company] = await t.db.insert(companies).values(companyRow('Acme')).returning();
   const [source] = await t.db.select().from(sources).limit(1);
   const [job] = await t.db
     .insert(jobs)

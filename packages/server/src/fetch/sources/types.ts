@@ -34,11 +34,40 @@ export type BoardResult = {
 };
 
 // Names match the seeded `sources` rows.
-export type SourceName = 'Greenhouse' | 'Lever' | 'Ashby';
+export type SourceName =
+  | 'Greenhouse'
+  | 'Lever'
+  | 'Ashby'
+  | 'Hacker News'
+  | 'Remotive';
+// Off until there's an API or permission; see each file in this folder for how to turn it on.
+// | 'HiringCafe'
+// | 'LinkedIn'
+// | 'Indeed'
+
+// One company's own ATS board, fetched per board token (sources.kind = careerPage).
+export type CareerPageName = Extract<SourceName, 'Greenhouse' | 'Lever' | 'Ashby'>;
+// A job board listing many companies, fetched as one feed (sources.kind = board).
+export type BoardName = Exclude<SourceName, CareerPageName>;
 
 export interface JobSource {
-  name: SourceName;
+  name: CareerPageName;
   fetchBoard(http: JsonGetter, boardToken: string): Promise<BoardResult>;
+}
+
+// A board names the company on each posting, since the feed mixes many.
+export type BoardPosting = SourcePosting & { companyName: string };
+
+export type FeedResult = {
+  postings: BoardPosting[];
+  invalidCount: number;
+  // True only when this is the board's whole current list, so missing jobs can close.
+  complete: boolean;
+};
+
+export interface BoardSource {
+  name: BoardName;
+  fetchFeed(http: JsonGetter): Promise<FeedResult>;
 }
 
 export function parseDate(value: string | number | null | undefined): Date | null {
