@@ -5,11 +5,14 @@ import {
   advanceWaitMs, clickButton, isConfirmation, maxScreens, nextButton, submitButton, waitForScreen,
 } from './screens.js';
 
-export type ScreenAnswers = { answers: Map<string, string> } | { stop: ApplyOutcome };
+// needsYou: required questions Core couldn't draft (null answers), which only the user can fill.
+export type ScreenAnswers = { answers: Map<string, string>; needsYou: FormQuestion[] } | { stop: ApplyOutcome };
 
 export type AutoWalkOptions = {
   answer(screen: Screen): Promise<ScreenAnswers>;
-  // Required fields left empty, so Next would be blocked.
+  // Some required questions have no draft at all ("Needs you").
+  needsYou(questions: FormQuestion[]): Promise<ApplyOutcome>;
+  // Other required fields left empty (say, a draft that isn't one of the options), so Next would be blocked.
   stuck(missing: FormQuestion[]): ApplyOutcome;
   // Null: submit on the final screen. Otherwise stop there with this outcome (the review pass).
   atFinal: ApplyOutcome | null;
@@ -38,6 +41,7 @@ async function stepAuto(ctx: Ctx, screen: Screen, opts: AutoWalkOptions): Promis
   if ('stop' in result) return result.stop;
   const unfilled = await fillScreen(ctx.page, screen.questions, result.answers, ctx.resumePath);
   await ctx.report('drafting', `Filled ${screen.questions.length - unfilled.length} of ${screen.questions.length} fields`);
+  if (result.needsYou.length > 0) return opts.needsYou(result.needsYou);
   const missing = unfilled.filter((q) => q.required);
   if (missing.length > 0) return opts.stuck(missing);
 

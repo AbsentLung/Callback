@@ -1,12 +1,14 @@
-import type { DraftAnswersResponse } from '@callback/shared';
+import type { DraftAnswersResponse, UserQuestions } from '@callback/shared';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../../db/client.js';
 import {
-  applicationDrafts, skills, userAnswers, userSkills, userWorkHistory,
+  applicationDrafts, skills, userAnswers, userQuestions, userSkills, userWorkHistory,
 } from '../../db/schema/index.js';
 import type { LlmProvider } from '../../llm/llm.js';
 import { normalizeQuestion } from '../answers/normalize.js';
+import { answerFromContact, type Contact, contactKind, loadContact } from './contactFacts.js';
+import { answerFromFacts, factKind } from './personalFacts.js';
 
 export type Question = { question: string; options?: string[] };
 type Draft = DraftAnswersResponse['answers'][number];
@@ -58,6 +60,8 @@ const system = `You draft answers to job application questions for one applicant
 Write plainly and specifically, like a person typing: no buzzwords, no filler, no "I am excited to".
 Use only facts from the applicant's profile and example answers. Never invent employers, numbers or dates.
 If the facts don't answer a question, set its answer to null.
+Never guess a personal fact (name, email, phone, links, address or location, salary, work authorization,
+visa or sponsorship, start date, notice, relocation, gender, race, veteran or disability status): return null instead.
 When options are listed, the answer must be exactly one of them.
 Reply with one JSON object: {"answers":[{"index":number,"answer":string|null,"confidence":"medium"|"low"}]}.
 Use "medium" only when the facts clearly support the answer.`;
@@ -98,6 +102,25 @@ async function draftWithLlm(db: Db, llm: LlmProvider, userId: number, questions:
   });
 }
 
+async function loadFacts(db: Db, userId: number): Promise<UserQuestions | null> {
+  const [row] = await db.select().from(userQuestions).where(eq(userQuestions.userId, userId));
+  return row ? withoutUserId(row) : null;
+}
+
+const withoutUserId = ({ userId: _userId, ...facts }: typeof userQuestions.$inferSelect): UserQuestions => facts;
+
+type Personal = { facts: UserQuestions | null; contact: Contact | null };
+
+const isPersonal = (q: Question) => contactKind(q.question) !== null || factKind(q.question) !== null;
+
+// A personal fact: the stored value, or failing that an exact saved answer; never the model.
+function fromFacts({ facts, contact }: Personal, q: Question): Proposal | null {
+  const ck = contactKind(q.question);
+  const fk = ck ? null : factKind(q.question);
+  const answer = ck ? answerFromContact(ck, contact, q.options) : fk && answerFromFacts(fk, facts, q.options);
+  return answer ? { answer, source: 'answerBank', confidence: 'high' } : null;
+}
+
 function fromBank(entry: BankEntry | undefined, q: Question): Proposal | null {
   const answer = entry ? fitOptions(entry.answer, q.options) : null;
   return answer ? { answer, source: 'answerBank', confidence: 'high' } : null;
@@ -108,7 +131,8 @@ export async function draftAnswers(
 ): Promise<Draft[]> {
   const existing = await db.select().from(applicationDrafts).where(eq(applicationDrafts.applicationId, applicationId));
   const known = new Map(existing.map((d) => [normalizeQuestion(d.question), d]));
-  const bank = await loadBank(db, userId);
+  const [bank, facts, contact] = await Promise.all([loadBank(db, userId), loadFacts(db, userId), loadContact(db, userId)]);
+  const personal: Personal = { facts, contact };
 
   // Only questions with no draft yet are drafted; a repeat question in one request is drafted once.
   const fresh = new Map<string, Question>();
@@ -117,10 +141,14 @@ export async function draftAnswers(
     if (!known.has(key) && !fresh.has(key)) fresh.set(key, q);
   }
   const proposals = new Map<string, Proposal>();
+  const fromSavedAnswer = new Set<string>();
   const forLlm: [string, Question][] = [];
   for (const [key, q] of fresh) {
-    const banked = fromBank(bank.get(key), q);
-    if (banked) proposals.set(key, banked);
+    const fact = fromFacts(personal, q);
+    const banked = fact ? null : fromBank(bank.get(key), q);
+    if (banked) fromSavedAnswer.add(key);
+    const answered = fact ?? banked ?? (isPersonal(q) ? needsYou : null);
+    if (answered) proposals.set(key, answered);
     else forLlm.push([key, q]);
   }
   const drafted = await draftWithLlm(db, llm, userId, forLlm.map(([, q]) => q));
@@ -133,7 +161,7 @@ export async function draftAnswers(
         applicationId, question: q.question, answer: p.answer, source: p.source, confidence: p.confidence,
         saveToBank: p.source === 'llm',
       });
-      const used = p.source === 'answerBank' ? bank.get(key) : undefined;
+      const used = fromSavedAnswer.has(key) ? bank.get(key) : undefined;
       if (used && !used.firstUsedAt) {
         await tx.update(userAnswers).set({ firstUsedAt: new Date() })
           .where(and(eq(userAnswers.id, used.id), isNull(userAnswers.firstUsedAt)));
