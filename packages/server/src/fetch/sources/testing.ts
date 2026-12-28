@@ -16,3 +16,16 @@ export function fakeHttp(body: unknown): JsonGetter & { urls: string[] } {
     },
   };
 }
+
+// Serves a recorded body per URL (a fixture shaped { url: body }); unknown URLs throw.
+export function fakeHttpByUrl(bodies: Record<string, unknown>): JsonGetter & { urls: string[] } {
+  const urls: string[] = [];
+  return {
+    urls,
+    async getJson(url) {
+      urls.push(url);
+      if (!(url in bodies)) throw new Error(`no recording for ${url}`);
+      return structuredClone(bodies[url]);
+    },
+  };
+}
