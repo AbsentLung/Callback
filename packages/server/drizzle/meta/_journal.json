@@ -92,6 +92,13 @@
       "when": 1798460574243,
       "tag": "0012_unclear_handoff",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798461525731,
+      "tag": "0013_user_activity",
+      "breakpoints": true
     }
   ]
 }

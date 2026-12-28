@@ -32,6 +32,8 @@ export const confidences = ['high', 'medium', 'low'] as const;
 export const applicationStatuses = ['running', 'waitingForReview', 'stopped'] as const;
 // Apply reports these, in order, as SSE progress steps.
 export const applySteps = ['opening', 'reading', 'drafting', 'waitingForYou', 'submitting'] as const;
+// What the Activity screen lists. skipped = jobs a search profile's dealbreakers left out in one run.
+export const activityKinds = ['fetchRun', 'rescore', 'dailyPick', 'skipped', 'applyStep', 'applyEnded'] as const;
 
 export const planSchema = z.enum(plans);
 export const applyModeSchema = z.enum(applyModes);
@@ -52,9 +54,11 @@ export const draftSourceSchema = z.enum(draftSources);
 export const confidenceSchema = z.enum(confidences);
 export const applyStepSchema = z.enum(applySteps);
 export const applicationStatusSchema = z.enum(applicationStatuses);
+export const activityKindSchema = z.enum(activityKinds);
 
 export type ApplyMode = z.infer<typeof applyModeSchema>;
 export type Handoff = z.infer<typeof handoffSchema>;
 export type ApplicationStatus = z.infer<typeof applicationStatusSchema>;
 export type Autopilot = z.infer<typeof autopilotSchema>;
 export type ApplyStep = z.infer<typeof applyStepSchema>;
+export type ActivityKind = z.infer<typeof activityKindSchema>;

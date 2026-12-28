@@ -4,6 +4,7 @@ import type { Db } from '../db/client.js';
 import type { LlmProvider } from '../llm/llm.js';
 import type { JobQueue } from '../queue/jobQueue.js';
 import type { BlobStorage } from '../storage/blobStorage.js';
+import { activityRoutes } from './activity/activityRoutes.js';
 import { answerRoutes } from './answers/answerRoutes.js';
 import { applyRoutes } from './applications/applyRoutes.js';
 import { AttemptEvents } from './applications/attemptEvents.js';
@@ -48,6 +49,7 @@ export function buildApp(deps: CoreDeps): FastifyInstance {
       api.get('/health', async () => ({ ok: true }));
       await api.register(picklistRoutes, { db: deps.db });
       await api.register(answerRoutes, { db: deps.db });
+      await api.register(activityRoutes, { db: deps.db });
       await api.register(watchRoutes, { db: deps.db });
       await api.register(applicationReadRoutes, { db: deps.db });
       await api.register(matchRoutes, { db: deps.db });
