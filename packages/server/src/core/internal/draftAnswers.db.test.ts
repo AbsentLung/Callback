@@ -220,11 +220,12 @@ describe('POST /internal/applications/:id/draft-answers', () => {
     const res = await draft([
       { question: 'Are you able to commute to the office 3 days a week?' },
       { question: 'Can you commute to our Manhattan office?', options: ['Yes', 'No'] },
+      { question: 'Can you commute to our New York office?', options: ['Yes', 'No'] },
       { question: 'Can you commute to our Austin office?', options: ['Yes', 'No'] },
       { question: 'Can you commute to our San Francisco office?' },
       { question: 'Can you commute to our Berlin office?' },
     ]);
-    expect(res.json().answers.map((a: { answer: string | null }) => a.answer)).toEqual(['Yes', 'Yes', null, null, 'No']);
+    expect(res.json().answers.map((a: { answer: string | null }) => a.answer)).toEqual(['Yes', 'Yes', 'Yes', null, null, 'No']);
     expect(llm.requests).toHaveLength(0);
   });
 

@@ -5,6 +5,7 @@ Decision log for the app (apps/app) and its shared contracts. One line each: dec
 ## Decisions
 - Screen 9 contract: `GET /me` (and `PATCH /me`, `PUT /me/resume`) add `homeLocation`, `resumeName` and `resumeUploadedAt` as `meViewSchema` (Joey); alternative: change `meSchema`; a separate schema keeps Core on main typechecking until it switches.
 - Screen 9 Save covers Basics and Questions (`PATCH /me`, then `PUT /me/questions`) and says which part didn't save; skills, experience and education save as they change (Joey). Skill years are edited in place by re-posting the skill (Joey: POST updates the years).
+- A reply that fails its schema throws an `ApiError` naming the method, path and up to three fields; alternative: let the Zod error through; one line fits the screens' error text, and the fields say which contract broke.
 - Skip (card, detail pane, keyboard) calls `POST /matches/:id/not-interested` (Joey); alternative: `PATCH { state: 'skipped' }` on this profile only; one Skip clears the job everywhere, so it can't be skipped in one profile and kept in another.
 - `npm run dev:real` runs Core and the web app with MSW off (`EXPO_PUBLIC_API_MOCKS=off`); plain `npm run dev` keeps the mocks; alternative: a runtime toggle; an env var at build time keeps the worker out of the real-Core bundle path. Mismatches found are in notes/app-ui-vs-core.md.
 - Retry opens the new attempt's id from the response (Joey: Core returns a new application and dismisses the old one, as the mock does).

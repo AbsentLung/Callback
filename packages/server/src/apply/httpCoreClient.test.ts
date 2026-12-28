@@ -17,6 +17,7 @@ beforeAll(async () => {
     source: 'Greenhouse', externalId: '1', boardToken: 'acme', coverLetterKey: null, coverLetterName: null }));
   core.get(`${base}/answers`, async () => ({ appliedAt: null, answers: [{ question: 'Why us?', answer: 'Mine.' }] }));
   core.post(`${base}/draft-answers`, async (req) => {
+    received.push({ path: 'draft-answers', body: req.body });
     const { questions } = req.body as { questions: { question: string }[] };
     // A question named "swap" gets the wrong question back, to test the mismatch check.
     return { answers: questions.map((q, i) => ({ question: q.question === 'swap' ? 'other' : q.question, answer: `a${i}`, source: 'llm', confidence: 'medium' })) };
@@ -38,10 +39,11 @@ describe('HttpCoreClient', () => {
   });
 
   it('drafts answers and refuses replies that do not line up with the questions', async () => {
-    expect(await client().draftAnswers(7, [{ question: 'Why us?' }])).toEqual([
+    expect(await client().draftAnswers(7, [{ question: 'Why us?', required: true }])).toEqual([
       { question: 'Why us?', answer: 'a0', source: 'llm', confidence: 'medium' },
     ]);
-    await expect(client().draftAnswers(7, [{ question: 'swap' }])).rejects.toThrow('do not match');
+    expect(received.at(-1)).toEqual({ path: 'draft-answers', body: { questions: [{ question: 'Why us?', required: true }] } });
+    await expect(client().draftAnswers(7, [{ question: 'swap', required: false }])).rejects.toThrow('do not match');
   });
 
   it('sends progress with a timestamp and a validated result', async () => {
