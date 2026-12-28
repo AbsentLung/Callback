@@ -107,6 +107,13 @@ describe('API schemas', () => {
     expect(handoffSchema.safeParse('unclear').success).toBe(true);
   });
 
+  it('takes status and error on a list item', () => {
+    const item = { id: 1, title: 'T', companyName: 'C', mode: 'A', handoff: null, appliedAt: null, location: null, salaryMin: null, salaryMax: null, unansweredDrafts: 0 };
+    expect(applicationsPageSchema.shape.items.element.safeParse(item).success).toBe(false);
+    expect(applicationsPageSchema.shape.items.element.parse({ ...item, status: 'stopped', error: 'Timed out' }).error).toBe('Timed out');
+    expect(applicationsPageSchema.shape.items.element.safeParse({ ...item, error: null, status: 'failed' }).success).toBe(false);
+  });
+
   it('settles an unclear attempt with a yes or no', () => {
     expect(resolveApplicationSchema.parse({ submitted: false })).toEqual({ submitted: false });
     expect(resolveApplicationSchema.safeParse({ submitted: 'yes' }).success).toBe(false);
