@@ -17,6 +17,7 @@ import { application, db, draftsFor, type MockApplication, type MockDraft } from
 import { pushEnded, pushStep } from './progress';
 import { profileHandlers } from './profileHandlers';
 import { searchProfileHandlers } from './searchProfileHandlers';
+import { watchedCompanyHandlers } from './watchedCompanyHandlers';
 
 function toMatch({ searchProfileId: _p, summary: _s, ...m }: (typeof db.matches)[number]): Match {
   return m;
@@ -153,6 +154,7 @@ export const handlers = [
 
   ...searchProfileHandlers,
   ...profileHandlers,
+  ...watchedCompanyHandlers,
 
   http.post(`${API_URL}/search-profiles/:id/refresh`, () => new HttpResponse(null, { status: 202 })),
 

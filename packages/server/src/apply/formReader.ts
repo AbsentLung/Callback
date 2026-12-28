@@ -1,6 +1,9 @@
 import type { Page } from 'playwright';
+import { withLeverQuestions } from './ats/lever.js';
 
-export type QuestionKind = 'text' | 'textarea' | 'select' | 'radio' | 'checkbox' | 'file';
+// combobox: a custom dropdown or autocomplete (options read by opening it); choice: a group of toggle buttons (Yes/No);
+// checkboxes: a pick-several group sharing one name (Lever's multiple-select).
+export type QuestionKind = 'text' | 'textarea' | 'select' | 'radio' | 'checkbox' | 'file' | 'combobox' | 'choice' | 'checkboxes';
 
 export type FormQuestion = {
   name: string;
@@ -51,26 +54,58 @@ function readInPage(): Omit<Screen, 'fingerprint'> & { heading: string } {
   const actionText = (b: Element) => clean(b instanceof HTMLInputElement ? b.value : b.textContent);
 
   // The form area: <form> tags, else [role=form], else the nearest container of fields and the Submit/Next button.
-  function formRoots(): Element[] {
-    const forms = [...document.querySelectorAll('form')].filter((f) => f.querySelector(fieldSelector));
-    if (forms.length) return forms;
-    const roles = [...document.querySelectorAll('[role=form]')].filter((f) => f.querySelector(fieldSelector));
-    if (roles.length) return roles;
-    const action = [...document.querySelectorAll('button, input[type=submit], [role=button]')]
-      .filter(visible).find((b) => /submit|next|continue/i.test(actionText(b)));
-    let root = action?.parentElement ?? null;
-    while (root && !root.querySelector(fieldSelector)) root = root.parentElement;
-    return root ? [root] : [];
+  // Search boxes don't count, so a header search or a footer newsletter signup never outweighs the application.
+  const fieldCount = (root: Element) => [...root.querySelectorAll('input:not([type=hidden]):not([type=search]), select, textarea')]
+    .filter((el) => visible(el) || (el as HTMLInputElement).type === 'file').length;
+
+  // Candidates: <form> tags, [role=form], and the nearest container of fields around each Submit/Next button
+  // (Ashby has no <form>). The application is the one with the most fields; a <form> wins a tie.
+  function formRoot(): Element | null {
+    const containers = [...document.querySelectorAll('button, input[type=submit], [role=button]')]
+      .filter((b) => visible(b) && /submit|next|continue/i.test(actionText(b)))
+      .map((b) => {
+        let root = b.parentElement;
+        while (root && !root.querySelector(fieldSelector)) root = root.parentElement;
+        return root;
+      });
+    const candidates = [...document.querySelectorAll('form, [role=form]'), ...containers]
+      .filter((c): c is Element => !!c && fieldCount(c) > 0);
+    let best: Element | null = null;
+    for (const c of candidates) if (!best || fieldCount(c) > fieldCount(best)) best = c;
+    return best;
   }
 
-  // Custom widgets (comboboxes, Yes/No button groups) can't be filled as native fields yet.
+  // Custom widgets are read on their own below; native inputs inside them are their plumbing, not questions.
   const customSelector = '[role=combobox], [role=listbox], [role=group]:has(> [aria-pressed])';
-  const roots = formRoots();
-  // Marked so the filler finds fields in the same area, even with no <form> tag.
+  const root = formRoot();
+  const roots = root ? [root] : [];
+  const inRoots = (sel: string) => roots.flatMap((r) => [...r.querySelectorAll(sel)]).filter(visible);
+  // Ashby's custom fields have neither name nor id; its field entry carries the path.
+  const keyOf = (el: Element) => (el as HTMLInputElement).name || el.id || el.closest('[data-field-path]')?.getAttribute('data-field-path') || '';
+  const labelByKey = (key: string) => clean(document.querySelector(`label[for="${CSS.escape(key)}"]`)?.textContent);
+  // Marked so the filler finds fields in the same area, even with no <form> tag. Marks from an earlier screen
+  // (a single-page app keeps its DOM) are cleared first, so only this screen's area and widgets carry one.
+  for (const el of document.querySelectorAll('[data-callback-form]')) el.removeAttribute('data-callback-form');
+  for (const el of document.querySelectorAll('[data-callback-q]')) el.removeAttribute('data-callback-q');
   for (const r of roots) r.setAttribute('data-callback-form', '');
   const required = (el: Element) => (el as HTMLInputElement).required || el.getAttribute('aria-required') === 'true';
 
   const byName = new Map<string, FormQuestion>();
+  // Marked so the filler finds the widget again without knowing how this ATS names it.
+  const addCustom = (el: Element, q: FormQuestion) => {
+    if (!q.name || byName.has(q.name)) return;
+    el.setAttribute('data-callback-q', q.name);
+    byName.set(q.name, q);
+  };
+  for (const el of inRoots('input[role=combobox]') as HTMLInputElement[]) {
+    const name = keyOf(el);
+    addCustom(el, { name, label: labelFor(el) || labelByKey(name), kind: 'combobox', required: required(el), options: [] });
+  }
+  for (const group of inRoots('[role=group]:has(> [aria-pressed])')) {
+    const name = keyOf(group.querySelector('input') ?? group);
+    const options = [...group.querySelectorAll(':scope > [aria-pressed]')].map((b) => clean(b.textContent));
+    addCustom(group, { name, label: labelByKey(name) || clean(group.getAttribute('aria-label')), kind: 'choice', required: required(group), options });
+  }
   for (const el of roots.flatMap((r) => [...r.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
     'input, select, textarea',
   )])) {
@@ -93,8 +128,10 @@ function readInPage(): Omit<Screen, 'fingerprint'> & { heading: string } {
   const captcha = [...document.querySelectorAll('iframe')]
     .some((f) => /captcha|turnstile/i.test(`${f.title} ${f.src}`));
   const login = [...document.querySelectorAll('input[type=password]')].some(visible);
-  const custom = roots.some((r) => [...r.querySelectorAll(`[aria-required="true"]:not(input, select, textarea), ${customSelector}`)]
-    .some(visible));
+  // Still unsupported: a required custom control, or a listbox no combobox owns (react-select names its menus).
+  const owned = (l: Element) => l.id.startsWith('react-select-') || !!document.querySelector(`[aria-controls="${CSS.escape(l.id)}"]`);
+  const custom = inRoots('[aria-required="true"]:not(input, select, textarea, [role=group]), [role=listbox]')
+    .some((el) => !(el.getAttribute('role') === 'listbox' && owned(el)));
   const buttons = roots.flatMap((r) => [...r.querySelectorAll('button, input[type=submit], [role=button]')])
     .filter(visible)
     .map(actionText);
@@ -114,7 +151,7 @@ function readInPage(): Omit<Screen, 'fingerprint'> & { heading: string } {
 const readInPageScript = `(() => { const __name = (f) => f; return (${readInPage.toString()})(); })()`;
 
 export async function readScreen(page: Page): Promise<Screen> {
-  const { heading, ...screen } = await page.evaluate<ReturnType<typeof readInPage>>(readInPageScript);
-  const names = screen.questions.map((q) => q.name).join(',');
-  return { ...screen, fingerprint: `${heading}|${names}` };
+  const { heading, questions, ...screen } = await page.evaluate<ReturnType<typeof readInPage>>(readInPageScript);
+  const names = questions.map((q) => q.name).join(',');
+  return { ...screen, questions: await withLeverQuestions(page, questions), fingerprint: `${heading}|${names}` };
 }

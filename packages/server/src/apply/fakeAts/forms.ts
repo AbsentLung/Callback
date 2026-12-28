@@ -1,5 +1,9 @@
 export type FieldKind =
-  | 'text' | 'email' | 'tel' | 'textarea' | 'select' | 'radio' | 'checkbox' | 'file' | 'custom';
+  | 'text' | 'email' | 'tel' | 'textarea' | 'select' | 'radio' | 'checkbox' | 'file' | 'custom'
+  // Stand-ins for the ATSs' own widgets (widgets.ts).
+  | 'reactSelect' | 'autocomplete' | 'yesNo';
+
+export const widgetKinds: readonly FieldKind[] = ['reactSelect', 'autocomplete', 'yesNo'];
 
 export type Field = {
   name: string;
@@ -12,7 +16,8 @@ export type Field = {
 export type Step = { title: string; fields: Field[] };
 
 // noForm mimics Ashby and Greenhouse's newer boards: no <form> tag, fields with an id but no name, aria-required.
-export const variants = ['standard', 'captcha', 'login', 'unsupported', 'noForm'] as const;
+// widgets uses stand-ins for Greenhouse's react-select and Ashby's autocomplete and Yes/No buttons.
+export const variants = ['standard', 'captcha', 'login', 'unsupported', 'noForm', 'widgets'] as const;
 export type Variant = (typeof variants)[number];
 
 const contact: Step = {
@@ -62,8 +67,24 @@ const unsupportedStep: Step = {
   ],
 };
 
+const widgetStep: Step = {
+  title: 'Where you work',
+  fields: [
+    {
+      name: 'country', label: 'What is your current country of residence?', kind: 'reactSelect', required: true,
+      options: ['Canada', 'Germany', 'Netherlands', 'New Zealand', 'United Kingdom', 'United States'],
+    },
+    {
+      name: 'location', label: 'Where do you plan on working from?', kind: 'autocomplete', required: true,
+      options: ['London, United Kingdom', 'Netherlands', 'New York City, New York, United States', 'New Zealand'],
+    },
+    { name: 'onsite', label: 'Can you work from our office five days a week?', kind: 'yesNo', required: true, options: ['Yes', 'No'] },
+  ],
+};
+
 export function stepsFor(variant: Variant): Step[] {
   if (variant === 'unsupported') return [contact, unsupportedStep, finalStep];
+  if (variant === 'widgets') return [contact, widgetStep, finalStep];
   return [contact, questions, finalStep];
 }
 
