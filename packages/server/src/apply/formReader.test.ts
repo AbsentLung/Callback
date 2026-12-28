@@ -14,6 +14,7 @@ describe('readScreen', () => {
       { name: 'email', label: 'Email', kind: 'text', required: true, options: [] },
       { name: 'phone', label: 'Phone', kind: 'text', required: false, options: [] },
       { name: 'resume', label: 'Resume', kind: 'file', required: true, options: [] },
+      { name: 'coverLetter', label: 'Cover letter', kind: 'file', required: false, options: [] },
     ]);
     expect(screen).toMatchObject({ blocker: null, isFinal: false, errors: [] });
     await page.close();
@@ -65,7 +66,7 @@ describe('readScreen', () => {
     for (const variant of ['standard', 'noForm'] as const) {
       const page = await openStep(variant, 0);
       const screen = await readScreen(page);
-      expect(screen.questions.map((q) => q.name), variant).toEqual(['firstName', 'lastName', 'email', 'phone', 'resume']);
+      expect(screen.questions.map((q) => q.name), variant).toEqual(['firstName', 'lastName', 'email', 'phone', 'resume', 'coverLetter']);
       expect(screen.isFinal, variant).toBe(false);
       expect(await page.locator('[data-callback-form]').count(), variant).toBe(1);
       expect(await page.locator('[data-callback-form] #nl-email').count(), variant).toBe(0);

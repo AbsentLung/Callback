@@ -17,16 +17,22 @@ function checkboxState(answer: string): boolean | null {
   return null;
 }
 
-async function fillOne(page: Page, q: FormQuestion, answer: string, resumePath: string): Promise<boolean> {
+// A file field gets the resume or, when the user attached one, the cover letter; nothing else is uploaded.
+type Attachments = { resume: string; coverLetter: string | null };
+
+async function fillOne(page: Page, q: FormQuestion, answer: string, files: Attachments): Promise<boolean> {
   if (q.kind === 'combobox') return answer.trim() ? fillCombobox(page, q, answer) : false;
   if (q.kind === 'choice') return fillChoice(page, q, answer);
   const field = byName(page, q.name);
   switch (q.kind) {
-    case 'file':
-      // Greenhouse labels its file inputs "Attach"; the id says which one is the resume.
-      if (!/resume|\bcv\b/i.test(`${q.label} ${q.name}`)) return false;
-      await field.setInputFiles(resumePath);
+    case 'file': {
+      // Greenhouse labels its file inputs "Attach"; the id says which one is which.
+      const what = `${q.label} ${q.name}`;
+      const path = /cover/i.test(what) ? files.coverLetter : /resume|\bcv\b/i.test(what) ? files.resume : null;
+      if (!path) return false;
+      await field.setInputFiles(path);
       return true;
+    }
     case 'select': {
       const option = matchOption(q.options, answer);
       if (option) await field.selectOption({ label: option });
@@ -61,10 +67,12 @@ export async function fillScreen(
   questions: FormQuestion[],
   answers: ReadonlyMap<string, string>,
   resumePath: string,
+  coverLetterPath: string | null = null,
 ): Promise<FormQuestion[]> {
   const unfilled: FormQuestion[] = [];
+  const files = { resume: resumePath, coverLetter: coverLetterPath };
   for (const q of questions) {
-    const filled = await fillOne(page, q, answers.get(q.name) ?? '', resumePath);
+    const filled = await fillOne(page, q, answers.get(q.name) ?? '', files);
     if (!filled) unfilled.push(q);
   }
   return unfilled;

@@ -10,7 +10,7 @@ import { MemoryCoreClient } from './coreClient.js';
 import { isWatchingAshby } from './ats/ashby.js';
 import { isGuarded } from './ats/writeGuard.js';
 import { useFakeAts } from './fakeAts/testHarness.js';
-import { handleApplyJob, resumeFileName, type WorkerDeps } from './worker.js';
+import { handleApplyJob, uploadFileName, type WorkerDeps } from './worker.js';
 
 const { h } = useFakeAts();
 
@@ -25,8 +25,10 @@ const bank: [string, string][] = [
   ['Are you authorized to work in the US?', 'Yes'], ['I agree to the privacy policy', 'Yes'],
 ];
 
+const letterKey = 'coverLetters/9d1c2b3a-4e5f-4a6b-8c7d-0e1f2a3b4c5d.pdf';
 const storage: BlobStorage = {
   async get(key) {
+    if (key === letterKey) return new TextEncoder().encode('%PDF-1.4 cover letter');
     if (key !== 'resumes/3f2b9c1e-7a4d-4e8b-9c1a-2b3c4d5e6f70.pdf') throw new BlobNotFoundError(key);
     return new TextEncoder().encode('%PDF-1.4 resume');
   },
@@ -50,23 +52,24 @@ function setup(over: Partial<MemoryCoreClient['application']> = {}, dryRun = fal
 
 const leftovers = () => readdir(tempRoot);
 
-describe('resumeFileName', () => {
+describe('uploadFileName', () => {
   const key = 'resumes/3f2b9c1e-7a4d-4e8b-9c1a-2b3c4d5e6f70.pdf';
   it('keeps a plain name and never shows the key', () => {
-    expect(resumeFileName('Joey B Resume.pdf', key)).toBe('Joey B Resume.pdf');
-    expect(resumeFileName(null, key)).toBe('resume.pdf');
-    expect(resumeFileName('   ', key)).toBe('resume.pdf');
-    expect(resumeFileName(null, 'resumes/3f2b9c1e')).toBe('resume');
+    expect(uploadFileName('Joey B Resume.pdf', key)).toBe('Joey B Resume.pdf');
+    expect(uploadFileName(null, key)).toBe('resume.pdf');
+    expect(uploadFileName('   ', key)).toBe('resume.pdf');
+    expect(uploadFileName(null, 'resumes/3f2b9c1e')).toBe('resume');
+    expect(uploadFileName(null, 'coverLetters/1.docx', 'cover-letter')).toBe('cover-letter.docx');
   });
 
   it('strips paths, accents and unsafe characters', () => {
-    expect(resumeFileName('../../etc/passwd', key)).toBe('passwd.pdf');
-    expect(resumeFileName('C:\\Users\\me\\CV.docx', key)).toBe('CV.docx');
-    expect(resumeFileName('Résumé 2026.pdf', key)).toBe('Resume 2026.pdf');
-    expect(resumeFileName('<b>CV</b>.pdf', key)).toBe('b_.pdf');
-    expect(resumeFileName('CV: "final" *v2*.pdf', key)).toBe('CV_ _final_ _v2_.pdf');
-    expect(resumeFileName('Joey B Resume', key)).toBe('Joey B Resume.pdf');
-    expect(resumeFileName(`${'a'.repeat(300)}.pdf`, key)).toBe(`${'a'.repeat(100)}.pdf`);
+    expect(uploadFileName('../../etc/passwd', key)).toBe('passwd.pdf');
+    expect(uploadFileName('C:\\Users\\me\\CV.docx', key)).toBe('CV.docx');
+    expect(uploadFileName('Résumé 2026.pdf', key)).toBe('Resume 2026.pdf');
+    expect(uploadFileName('<b>CV</b>.pdf', key)).toBe('b_.pdf');
+    expect(uploadFileName('CV: "final" *v2*.pdf', key)).toBe('CV_ _final_ _v2_.pdf');
+    expect(uploadFileName('Joey B Resume', key)).toBe('Joey B Resume.pdf');
+    expect(uploadFileName(`${'a'.repeat(300)}.pdf`, key)).toBe(`${'a'.repeat(100)}.pdf`);
   });
 });
 
@@ -76,9 +79,27 @@ describe('apply worker', () => {
     const { core, deps, contexts } = setup();
     expect(await handleApplyJob(deps, 1, new AbortController().signal)).toMatchObject({ outcome: 'submitted' });
     expect(core.events[0]?.step).toBe('opening');
-    expect(h.ats.submissions.slice(before)).toEqual([expect.objectContaining({ resumeFileName: 'Joey B Resume.pdf' })]);
+    expect(h.ats.submissions.slice(before)).toEqual([expect.objectContaining({ resumeFileName: 'Joey B Resume.pdf', coverLetterFileName: '' })]);
     expect(core.results).toEqual([expect.objectContaining({ outcome: 'submitted' })]);
     expect(contexts[0]?.pages()).toEqual([]);
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("attaches this attempt's cover letter under the name the user uploaded, and cleans it up", async () => {
+    const before = h.ats.submissions.length;
+    const { deps } = setup({ coverLetterKey: letterKey, coverLetterName: 'Cover letter – Acme.pdf' });
+    expect(await handleApplyJob(deps, 1, new AbortController().signal)).toMatchObject({ outcome: 'submitted' });
+    expect(h.ats.submissions.slice(before)).toEqual([
+      expect.objectContaining({ resumeFileName: 'Joey B Resume.pdf', coverLetterFileName: 'Cover letter _ Acme.pdf' }),
+    ]);
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it('reports failed when the cover letter is missing from storage, without opening a browser', async () => {
+    const { core, deps, contexts } = setup({ coverLetterKey: 'coverLetters/gone.pdf', coverLetterName: 'Letter.pdf' });
+    expect(await handleApplyJob(deps, 1, new AbortController().signal)).toMatchObject({ outcome: 'failed' });
+    expect(core.results).toEqual([expect.objectContaining({ outcome: 'failed' })]);
+    expect(contexts).toEqual([]);
     expect(await leftovers()).toEqual([]);
   });
 

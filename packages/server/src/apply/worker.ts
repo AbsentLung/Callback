@@ -21,15 +21,15 @@ export type WorkerDeps = {
   humanWaitMs: number;
   // For the ATS's public question API (Greenhouse); spaced like Fetch's requests.
   http: JsonGetter;
-  // Where the temp resume goes; the OS temp folder unless a test needs its own.
+  // Where the temp resume and cover letter go; the OS temp folder unless a test needs its own.
   tempRoot?: string;
 };
 
 /**
  * The upload's file name, which the employer sees: the user's own name made safe for a path,
- * or resume.<ext> when there is none. The key is a UUID, so it only lends its extension.
+ * or <fallback>.<ext> when there is none. The key is a UUID, so it only lends its extension.
  */
-export function resumeFileName(name: string | null, key: string): string {
+export function uploadFileName(name: string | null, key: string, fallback = 'resume'): string {
   const cleaned = basename((name ?? '').replace(/\\/g, '/'))
     .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^A-Za-z0-9 ._()-]+/g, '_')
@@ -38,16 +38,18 @@ export function resumeFileName(name: string | null, key: string): string {
   const ownExt = extname(cleaned).slice(0, 10);
   const stem = cleaned.slice(0, cleaned.length - extname(cleaned).length).slice(0, 100).trim();
   const ext = ownExt || extname(key).slice(0, 10);
-  return `${stem || 'resume'}${ext}`;
+  return `${stem || fallback}${ext}`;
 }
 
-/** Writes the resume to a temp file for the upload field, under the name the employer will see. */
-async function resumeFile(storage: BlobStorage, key: string, name: string | null, root: string): Promise<{ path: string; cleanup(): Promise<void> }> {
+type TempFile = { path: string; cleanup(): Promise<void> };
+
+/** Writes a stored file to a temp file for an upload field, under the name the employer will see. */
+async function tempFile(storage: BlobStorage, key: string, name: string | null, root: string, fallback: string): Promise<TempFile> {
   // Read first: a missing blob must not leave an empty temp folder behind.
   const bytes = await storage.get(key);
-  const dir = await mkdtemp(join(root, 'callback-resume-'));
+  const dir = await mkdtemp(join(root, `callback-${fallback}-`));
   const cleanup = () => rm(dir, { recursive: true, force: true });
-  const path = join(dir, resumeFileName(name, key));
+  const path = join(dir, uploadFileName(name, key, fallback));
   await writeFile(path, bytes).catch(async (err: unknown) => {
     await cleanup();
     throw err;
@@ -69,12 +71,17 @@ async function loadAtsFields(deps: WorkerDeps, target: ApplyTarget, context: Bro
 /** One apply job: open the application's page in Chromium and run the engine. Never throws. */
 export async function handleApplyJob(deps: WorkerDeps, applicationId: Id, signal: AbortSignal): Promise<ApplyOutcome> {
   let context: BrowserContext | null = null;
-  let resume: Awaited<ReturnType<typeof resumeFile>> | null = null;
+  let resume: TempFile | null = null;
+  let coverLetter: TempFile | null = null;
   const closeOnCancel = () => void context?.close().catch(() => undefined);
   signal.addEventListener('abort', closeOnCancel, { once: true });
   try {
     const target = await deps.core.getApplication(applicationId);
-    resume = await resumeFile(deps.storage, target.resumeKey, target.resumeName, deps.tempRoot ?? tmpdir());
+    const root = deps.tempRoot ?? tmpdir();
+    resume = await tempFile(deps.storage, target.resumeKey, target.resumeName, root, 'resume');
+    if (target.coverLetterKey) {
+      coverLetter = await tempFile(deps.storage, target.coverLetterKey, target.coverLetterName, root, 'cover-letter');
+    }
     context = await deps.launch(target.mode);
     if (signal.aborted) throw new Error('Cancelled');
     const page = context.pages()[0] ?? (await context.newPage());
@@ -85,7 +92,7 @@ export async function handleApplyJob(deps: WorkerDeps, applicationId: Id, signal
     await loadAtsFields(deps, target, context);
     await page.goto(target.url);
     return await runApply({
-      applicationId, mode: target.mode, page, core: deps.core, resumePath: resume.path,
+      applicationId, mode: target.mode, page, core: deps.core, resumePath: resume.path, coverLetterPath: coverLetter?.path ?? null,
       dryRun: deps.dryRun, humanWaitMs: deps.humanWaitMs, autopilot: target.autopilot, signal,
     });
   } catch (err) {
@@ -97,5 +104,6 @@ export async function handleApplyJob(deps: WorkerDeps, applicationId: Id, signal
     signal.removeEventListener('abort', closeOnCancel);
     await context?.close().catch(() => undefined);
     await resume?.cleanup();
+    await coverLetter?.cleanup();
   }
 }

@@ -31,7 +31,7 @@ async function stepB(ctx: Ctx, screen: Screen): Promise<ApplyOutcome | null> {
 
   await ctx.report('reading', `Reading ${screen.questions.length} fields`);
   const drafts = await draftFor(ctx, screen.questions);
-  const unfilled = await fillScreen(ctx.page, screen.questions, answersOf(drafts), ctx.resumePath);
+  const unfilled = await fillScreen(ctx.page, screen.questions, answersOf(drafts), ctx.resumePath, ctx.coverLetterPath);
   // Null drafts plus anything else that didn't fit (say, a draft that isn't one of the options).
   const missing = unfilled.filter((q) => q.required);
   const forYou = needsYou(screen.questions, drafts);
