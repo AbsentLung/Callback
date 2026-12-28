@@ -105,7 +105,7 @@ describe('mode A after approval', () => {
   it('sends a question nobody approved back for review', async () => {
     const c = approvedCore(approved.filter((a) => a.question !== 'Desired salary'));
     expect(await run('standard', c)).toEqual({ outcome: 'awaitingApproval' });
-    expect(c.drafted).toEqual([[{ question: 'Desired salary' }]]);
+    expect(c.drafted).toEqual([[{ question: 'Desired salary', required: false }]]);
   });
 
   it('hands off a CAPTCHA on the last screen without submitting', async () => {

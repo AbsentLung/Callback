@@ -1,8 +1,8 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import {
   companies, jobLocations, jobs, locationAncestors, searchProfiles, skills, spExcCompanies,
-  spExcCompanySizes, spExcKeywords, spExcSkills, spExcSources, spJobTitles, spLocations, userSkills,
+  spExcCompanySizes, spExcKeywords, sources, spExcSkills, spExcSources, spJobTitles, spLocations, userSkills,
   userWatchCompanies, userWorkHistory,
 } from '../../db/schema/index.js';
 import { detectLevel, titleKey } from '../normalize/title.js';
@@ -24,7 +24,7 @@ async function loadAncestors(db: Db, locationIds: number[]): Promise<(id: number
   return (id) => new Set([id, ...(byDescendant.get(id) ?? [])]);
 }
 
-// Open, primary jobs at the companies this user watches, with their places.
+// Open, primary jobs from any job board, or from career pages of companies this user watches.
 async function candidateJobs(db: Db, userId: number) {
   const rows = await db
     .select({
@@ -36,8 +36,12 @@ async function candidateJobs(db: Db, userId: number) {
     })
     .from(jobs)
     .innerJoin(companies, eq(companies.id, jobs.companyId))
-    .innerJoin(userWatchCompanies, and(eq(userWatchCompanies.companyId, jobs.companyId), eq(userWatchCompanies.userId, userId)))
-    .where(and(isNull(jobs.closedAt), isNull(jobs.duplicateOf)));
+    .innerJoin(sources, eq(sources.id, jobs.sourceId))
+    .leftJoin(userWatchCompanies, and(eq(userWatchCompanies.companyId, jobs.companyId), eq(userWatchCompanies.userId, userId)))
+    .where(and(
+      isNull(jobs.closedAt), isNull(jobs.duplicateOf),
+      or(eq(sources.kind, 'board'), isNotNull(userWatchCompanies.userId)),
+    ));
   const places = rows.length
     ? await db.select().from(jobLocations).where(inArray(jobLocations.jobId, rows.map((r) => r.id)))
     : [];

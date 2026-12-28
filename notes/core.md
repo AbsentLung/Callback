@@ -42,7 +42,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Saved work-authorization facts cover the US only (Joey): an authorization or sponsorship question naming any other place ("in Canada", "in the country where this job is located") is Needs you unless an exact saved answer exists. Alternative: a country list; rejected because the seeded locations hold only four countries.
 - Citizenship (Joey): "Are you a US citizen?" is a personal question with no saved fact: exact saved answer or Needs you, never the model.
 - Commute (Joey): canCommute answers only when no place is named or the place is near home. Near = inside the home's metro (or city if no metro), found by name once and placed with location_ancestors; a state, country or unknown place is Needs you. Alternative: distance by coordinates; rejected, locations have none.
-- Assumption (unconfirmed): a commute place matching several locations by name counts as near if any of them is.
+- A commute place matching several locations counts as near if any of them is (Joey). "New York" also matches the city "New York City" (Fetch's rule: a city named "X City" answers to "X"), so "our New York office" is near a Brooklyn home.
 - Current salary and pronouns are never filled from desiredSalary or gender (Joey): exact saved answer or Needs you.
 - Fact select/radio options are mapped by rules checked in order (declined and "not" first), so "Female" never matches "Male" and "not a protected veteran" never matches "protected veteran"; a free-text fact (salary, start date, notice) against options that don't contain it is null. Salary is sent as plain digits, notice as "N days".
 - Fact classification splits on punctuation ("Race/Ethnicity" → two words); bank matching keeps `normalizeQuestion`, which drops punctuation so "U.S." still equals "US".
@@ -65,7 +65,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - PATCH drafts edits only answer and saveToBank; source and confidence stay as drafted. Dismiss is a 409 once submitted.
 - Approve (Joey): saveToBank upserts user_answers by lower(question), updating the existing answer (and marking it approved) instead of a 409; blank answers are sent as blank but never saved. Approved answers replace this attempt's earlier ones; then apply is re-sent for the same id (mode A's second pass), as Apply's walkA expects.
 - Approve writes a row for every draft (Joey): the request's answer if it has the question (matched like the bank), else the stored draft, else ''. Questions the request adds beyond the drafts are kept too.
-- Approve needs the attempt still open (mode A waiting for review: awaitingApproval keeps endedAt null); an ended attempt (handoff, failure, cancel) is a 409 and is resumed with retry. Note: the app's mock accepts approve on handoff rows and clears the handoff, which the real API doesn't.
+- Approve on an ended, unsubmitted attempt (Joey) creates a new mode A attempt like retry (same cap, closed-job and lock checks; old row dismissed) and saves the answers on it, in one transaction; approve always returns 202 with the list item. Mode A because only its second pass reads approved answers; an autopilot retry would refuse the user's edits (source isn't answerBank).
 
 
 - Approve with a blank required answer (Joey) is a 400 naming the questions, and nothing is saved or sent. Alternative: send it and let the ATS reject it; rejected, that wastes an attempt.

@@ -3,7 +3,7 @@
 Callback searches the job boards I care about, ranks what it finds against my profile, and applies for me. Answers are written in my own voice from things I've actually done. v1 runs on my laptop for one user, and every table carries a user ID so it can open up to other people later.
 
 ## Goals for v1
-- Pull jobs from company ATS boards, HiringCafe, LinkedIn, Indeed, Hacker News and Remotive, with each source switchable per user.
+- Pull jobs from company ATS boards, Hacker News and Remotive, with each source switchable per user. HiringCafe, LinkedIn and Indeed are off until there's an API or permission (2026-12-28).
 - Filter and rank them, and show about 10 new picks every morning.
 - Apply in three modes: review every answer (A), fill one screen at a time (B), or autopilot (C).
 - Write answers that read like a person typed them, and get better from my edits.
@@ -49,5 +49,5 @@ Callback searches the job boards I care about, ranks what it finds against my pr
 - Mode A shows each question and draft for approval.
 - Mode B fills a screen in a visible browser and clicks Next.
 - Mode C submits on its own, using either only previously answered questions or confident answers too. Every answer gets a confidence label. If we aren't certain that the user has already answered the question, we'll ask again unless they approve full autopilot.
-- Sources: Greenhouse, Lever and Ashby public APIs; HiringCafe (my default), LinkedIn and Indeed scraped from logged-out public pages at a gentle rate
+- Sources: Greenhouse, Lever and Ashby public APIs; Remotive's public API; Hacker News "Who is hiring" threads. HiringCafe (my default), LinkedIn and Indeed are skipped for now: HiringCafe and Indeed answered with a bot check (403), and LinkedIn forbids automated access. Each has a switched-off slot in packages/server/src/fetch/sources/ to turn on once there's an API or permission. A replacement is being chosen.
 - Ranking: a cheap rules score on everything (skills, level, experience, remote, recency, salary), dealbreakers removed outright, jobs with no listed salary pushed to the bottom. The LLM checks the top ~50 new jobs and writes one line on why each fits or doesn't.

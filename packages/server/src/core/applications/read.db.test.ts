@@ -6,6 +6,7 @@ import {
 } from '../../db/schema/index.js';
 import { buildApp } from '../app.js';
 import { createTestApp, noLlm, resetDb, type TestApp } from '../testApp.js';
+import { companyRow } from '../../db/companies.js';
 
 let t: TestApp;
 let profileId: number;
@@ -17,7 +18,7 @@ beforeEach(async () => {
   await resetDb(t.db);
   const [p] = await t.db.insert(searchProfiles).values({ userId: t.userId, name: 'SWE', salaryFloor: 1 }).returning();
   profileId = p!.id;
-  acmeId = (await t.db.insert(companies).values({ name: 'Acme' }).returning())[0]!.id;
+  acmeId = (await t.db.insert(companies).values(companyRow('Acme')).returning())[0]!.id;
 });
 afterAll(() => t.close());
 
@@ -118,7 +119,7 @@ describe('GET /applications/:id', () => {
     await addAttempt(submitted(30));
     await addAttempt(submitted(200));
     await addAttempt();
-    const other = (await t.db.insert(companies).values({ name: 'Other' }).returning())[0]!.id;
+    const other = (await t.db.insert(companies).values(companyRow('Other')).returning())[0]!.id;
     await addAttempt(submitted(1), other);
 
     const detail = (await t.app.inject({ method: 'GET', url: `/api/v1/applications/${id}` })).json();

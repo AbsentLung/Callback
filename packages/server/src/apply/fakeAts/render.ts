@@ -62,13 +62,41 @@ function captchaHtml(): string {
     + ` if (e.data && e.data.captchaToken) document.querySelector('input[name=captchaToken]').value = e.data.captchaToken; });</script>`;
 }
 
+// Like Greenhouse: an id instead of a name, aria-required instead of required. Radios keep their group name.
+function noFormFieldHtml(f: Field, value: string): string {
+  return fieldHtml(f, value)
+    .replace(new RegExp(` id="f-${f.name}" name="${f.name}"`, 'g'), ` id="${f.name}"`)
+    .replace(`for="f-${f.name}"`, `for="${f.name}"`)
+    .replace(/ required(?=[ >])/g, ' aria-required="true"');
+}
+
+// Like Ashby: no <form>; the button collects the fields itself and posts them with fetch.
+function noFormScript(action: string): string {
+  return `<script>document.getElementById('go').addEventListener('click', async () => {`
+    + ` const root = document.querySelector('.application'); const body = new FormData();`
+    + ` body.append('session', root.dataset.session);`
+    + ` for (const el of root.querySelectorAll('input, select, textarea')) { const key = el.name || el.id;`
+    + ` if ((el.type === 'radio' || el.type === 'checkbox') && !el.checked) continue;`
+    + ` if (el.type === 'file') { if (el.files[0]) body.append(key, el.files[0]); } else body.append(key, el.value); }`
+    + ` const res = await fetch('${action}', { method: 'POST', body });`
+    + ` if (res.redirected) { location.href = res.url; return; }`
+    + ` document.open(); document.write(await res.text()); document.close(); });</script>`;
+}
+
 export function renderStep(v: StepView): string {
   const errors = v.errors.length
     ? `<ul role="alert">${v.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : '';
+  const render = v.variant === 'noForm' ? noFormFieldHtml : fieldHtml;
   const fields = v.step.fields
-    .map((f) => `<div class="field">${fieldHtml(f, v.values.get(f.name) ?? '')}</div>`).join('');
+    .map((f) => `<div class="field">${render(f, v.values.get(f.name) ?? '')}</div>`).join('');
   const captcha = v.isLast && v.variant === 'captcha' ? captchaHtml() : '';
   const button = v.isLast ? 'Submit application' : 'Next';
+  const action = `/jobs/${v.variant}/apply/${v.stepIndex}`;
+  if (v.variant === 'noForm') {
+    return page(v.step.title, `<h1>${esc(v.step.title)}</h1>${errors}`
+      + `<div class="application" data-session="${esc(v.sessionId)}">${fields}`
+      + `<button type="button" id="go">${button}</button></div>${noFormScript(action)}`);
+  }
   return page(v.step.title, `<h1>${esc(v.step.title)}</h1>${errors}`
     + `<form method="post" action="/jobs/${v.variant}/apply/${v.stepIndex}" enctype="multipart/form-data">`
     + `<input type="hidden" name="session" value="${esc(v.sessionId)}">`
