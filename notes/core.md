@@ -56,6 +56,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 
 - Draft `required` (Joey): optional on the draft-answers request, stored on application_drafts (not null, default false), so a question Apply doesn't flag counts as optional. Alternative: nullable "unknown"; rejected, approve would then have to guess.
 
+- Approve with a blank required answer (Joey) is a 400 naming the questions, and nothing is saved or sent. Alternative: send it and let the ATS reject it; rejected, that wastes an attempt.
+
 ## Stubs and limitations
 - `/me` doesn't return `resumeName` yet; it waits for app-ui's screen-7 contract, along with the list/detail fields, retry and dismiss.
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
