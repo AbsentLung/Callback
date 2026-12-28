@@ -1,4 +1,4 @@
-import type { ApplicationDetail, ApplicationDraft, Location, Match, Me, SearchProfileView } from '@callback/shared';
+import type { ApplicationDetail, ApplicationDraft, Location, Match, Me, SearchProfileView, WatchedCompany } from '@callback/shared';
 import { manhattan, nyc, us, williamsburg } from './picklists';
 
 // Stored fields only; handlers derive unansweredDrafts and capUsed like Core would.
@@ -97,6 +97,14 @@ function searchProfiles(): SearchProfileView[] {
   ];
 }
 
+// Typed return, so handlers can add boards and companies.
+function watched(): WatchedCompany[] {
+  return [
+    { id: 3, name: 'Hex', boards: [] },
+    { id: 2, name: 'Ramp', boards: [{ sourceId: 1, sourceName: 'Ashby', boardToken: 'ramp' }] },
+  ];
+}
+
 function seed() {
   return {
     me: {
@@ -140,6 +148,7 @@ function seed() {
     drafts: draftsFor(5, 'Acme'),
     // Companies already at the cap (3 per 90 days), so apply is refused.
     cappedCompanies: ['Plaid'],
+    watchedCompanies: watched(),
   };
 }
 
