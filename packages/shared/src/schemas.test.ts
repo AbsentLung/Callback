@@ -12,7 +12,7 @@ describe('API schemas', () => {
       linkedinUrl: null, githubUrl: null, companyCapMax: 3, companyCapDays: 90, defaultMode: 'A',
       autopilot: 'answeredOnly', skipCoverLetter: false, plan: 'owner', hasResume: true,
       homeLocation: { id: 13, name: 'Williamsburg', kind: 'neighborhood', path: ['Brooklyn', 'New York City'] },
-      resumeName: 'Joey_2026.pdf', resumeUploadedAt: '2026-12-20T15:00:00Z',
+      resumeName: 'resume.pdf', resumeUploadedAt: '2026-11-03T15:00:00Z',
     };
     expect(meViewSchema.parse(me).homeLocation?.name).toBe('Williamsburg');
     expect(meViewSchema.safeParse({ ...me, homeLocation: null, resumeName: null, resumeUploadedAt: null }).success).toBe(true);

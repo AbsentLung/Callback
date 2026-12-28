@@ -6,7 +6,7 @@ import { normalizePosting } from '../normalize/normalize.js';
 import { saveJobs, type SaveResult } from '../save/saveJobs.js';
 import type { JsonGetter } from '../sources/http.js';
 import { jobSources } from '../sources/index.js';
-import type { JobSource, SourceName, SourcePosting } from '../sources/types.js';
+import type { BoardSource, CareerPageName, JobSource, SourcePosting } from '../sources/types.js';
 import type { Log } from './log.js';
 
 export type FetchDeps = {
@@ -14,8 +14,9 @@ export type FetchDeps = {
   http: JsonGetter;
   log: Log;
   now?: () => Date;
-  // Injected in tests; defaults to the real Greenhouse, Lever and Ashby sources.
+  // Injected in tests; default to the real sources in sources/index.ts.
   sources?: Partial<Record<string, JobSource>>;
+  boardSources?: Partial<Record<string, BoardSource>>;
 };
 
 export type SourceFetchResult = SaveResult & { source: string; boards: number; failed: number; invalid: number };
@@ -53,7 +54,7 @@ export async function fetchCompany(
   const available = deps.sources ?? jobSources;
   const results: SourceFetchResult[] = [];
   for (const [sourceId, { name, tokens }] of await boardsBySource(deps.db, companyId)) {
-    const source = available[name as SourceName];
+    const source = available[name as CareerPageName];
     if (!source) {
       deps.log('fetch.sourceSkipped', { companyId, source: name, reason: 'no fetcher for this source yet' });
       continue;

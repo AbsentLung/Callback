@@ -7,6 +7,7 @@ import {
 import type { LlmRequest } from '../../llm/llm.js';
 import { normalizeQuestion } from '../answers/normalize.js';
 import { createTestApp, resetDb, type TestApp, testServiceToken } from '../testApp.js';
+import { companyRow } from '../../db/companies.js';
 
 // Fake model: replies with whatever the test sets and records each request.
 const llm = {
@@ -31,7 +32,7 @@ beforeEach(async () => {
   llm.down = false;
   llm.requests = [];
   const [p] = await t.db.insert(searchProfiles).values({ userId: t.userId, name: 'SWE', salaryFloor: 1 }).returning();
-  const [c] = await t.db.insert(companies).values({ name: 'Acme' }).returning();
+  const [c] = await t.db.insert(companies).values(companyRow('Acme')).returning();
   const [s] = await t.db.select().from(sources).limit(1);
   const [j] = await t.db.insert(jobs).values({
     companyId: c!.id, sourceId: s!.id, externalId: 'e', url: 'https://x', title: 'SWE', titleKey: 'swe', raw: {},
@@ -219,11 +220,12 @@ describe('POST /internal/applications/:id/draft-answers', () => {
     const res = await draft([
       { question: 'Are you able to commute to the office 3 days a week?' },
       { question: 'Can you commute to our Manhattan office?', options: ['Yes', 'No'] },
+      { question: 'Can you commute to our New York office?', options: ['Yes', 'No'] },
       { question: 'Can you commute to our Austin office?', options: ['Yes', 'No'] },
       { question: 'Can you commute to our San Francisco office?' },
       { question: 'Can you commute to our Berlin office?' },
     ]);
-    expect(res.json().answers.map((a: { answer: string | null }) => a.answer)).toEqual(['Yes', 'Yes', null, null, 'No']);
+    expect(res.json().answers.map((a: { answer: string | null }) => a.answer)).toEqual(['Yes', 'Yes', 'Yes', null, null, 'No']);
     expect(llm.requests).toHaveLength(0);
   });
 

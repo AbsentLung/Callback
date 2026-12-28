@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { createDb } from '../client.js';
 import { testDatabaseUrl } from '../testDb.js';
 import { companies, jobs, matches, searchProfiles, sources, userEducation, users } from './index.js';
+import { companyRow } from '../companies.js';
 
 const { db, pool } = createDb(testDatabaseUrl);
 
@@ -38,8 +39,8 @@ describe('schema', () => {
       .insert(searchProfiles)
       .values({ userId: user!.id, name: 'SWE', salaryFloor: 150000 })
       .returning();
-    const [source] = await db.insert(sources).values({ name: 'TestSource' }).returning();
-    const [company] = await db.insert(companies).values({ name: 'TestCo' }).returning();
+    const [source] = await db.insert(sources).values({ name: 'TestSource', kind: 'board' }).returning();
+    const [company] = await db.insert(companies).values(companyRow('TestCo')).returning();
     const job = { companyId: company!.id, sourceId: source!.id, externalId: 'x1', url: 'https://x' };
     const [saved] = await db
       .insert(jobs)

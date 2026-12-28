@@ -49,10 +49,10 @@ it('adds, edits and removes work history and education', async () => {
   const save = await hook(workHistory.useSave);
   const remove = await hook(education.useRemove);
   await act(() => save.current.mutateAsync({ fields: { company: 'Ramp', title: 'Staff Engineer', startDate: '2025-07-01', endDate: null } }));
-  await act(() => save.current.mutateAsync({ id: 1, fields: { company: 'Textline', title: 'Staff Engineer', startDate: '2019-03-01', endDate: '2025-06-30' } }));
+  await act(() => save.current.mutateAsync({ id: 1, fields: { company: 'Northwind Labs', title: 'Staff Engineer', startDate: '2018-04-01', endDate: '2024-09-30' } }));
   await act(() => remove.current.mutateAsync(1));
   expect(db.workHistory.map((w) => `${w.company} · ${w.title}`)).toEqual([
-    'Textline · Staff Engineer', 'Wayfair · Software Engineer', 'Ramp · Staff Engineer',
+    'Northwind Labs · Staff Engineer', 'Contoso · Software Engineer', 'Ramp · Staff Engineer',
   ]);
   expect(db.education).toEqual([]);
 });

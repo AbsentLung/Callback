@@ -20,9 +20,9 @@ it('shows Basics, the resume and Questions from the profile', async () => {
   await openProfile();
   expect(screen.getByLabelText('Email').props.value).toBe('joey@example.com');
   expect(screen.getByText('Williamsburg · Brooklyn')).toBeTruthy();
-  expect(screen.getByText('📄 Joey_2026.pdf · uploaded Dec 20')).toBeTruthy();
+  expect(screen.getByText('📄 resume.pdf · uploaded Nov 3')).toBeTruthy();
   expect(screen.getByLabelText('Authorized to work in the US: Yes')).toBeChecked();
-  expect(screen.getByLabelText('Desired salary').props.value).toBe('200000');
+  expect(screen.getByLabelText('Desired salary').props.value).toBe('175000');
 });
 
 it('Save sends Basics and Questions together', async () => {
@@ -43,7 +43,7 @@ it('Save sends Basics and Questions together', async () => {
 it('blocks Save until the answers are valid', async () => {
   await openProfile();
   await fireEvent.changeText(screen.getByLabelText('Start date (YYYY-MM-DD)'), 'Jan 11');
-  expect(screen.getByText('Start date must look like 2027-01-11.')).toBeTruthy();
+  expect(screen.getByText('Start date must look like 2027-02-01.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
 });
 
@@ -57,10 +57,10 @@ it('says which part didn’t save', async () => {
 });
 
 it('replacing the resume uploads it straight away', async () => {
-  const file = new File(['%PDF'], 'Joey_2027.pdf', { type: 'application/pdf' });
+  const file = new File(['%PDF'], 'resume-v2.pdf', { type: 'application/pdf' });
   getDocument.mockResolvedValueOnce({ canceled: false, assets: [{ name: file.name, uri: 'blob:x', mimeType: file.type, size: file.size, lastModified: 0, file }] });
   await openProfile();
   await fireEvent.press(screen.getByRole('button', { name: 'Replace resume' }));
-  await screen.findByText(/📄 Joey_2027\.pdf · uploaded/);
-  await waitFor(() => expect(db.me.resumeName).toBe('Joey_2027.pdf'));
+  await screen.findByText(/📄 resume-v2\.pdf · uploaded/);
+  await waitFor(() => expect(db.me.resumeName).toBe('resume-v2.pdf'));
 });
