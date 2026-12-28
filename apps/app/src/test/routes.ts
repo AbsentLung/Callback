@@ -2,13 +2,14 @@ import ApplicationsScreen from '../app/applications';
 import ApplyScreen from '../app/apply/[id]';
 import ProfileScreen from '../app/profile';
 import SearchProfilesScreen from '../app/search-profiles';
+import SettingsScreen from '../app/settings';
 import WatchedCompaniesScreen from '../app/watched-companies';
 import RootLayout from '../app/_layout';
 import Index from '../app/index';
 import MatchScreen from '../app/matches/[id]';
 import MatchesScreen from '../app/matches/index';
 
-// Every real screen, plus stand-ins for routes whose screens aren't built yet.
+// Every screen.
 export const appRoutes = {
   _layout: RootLayout,
   index: Index,
@@ -19,5 +20,5 @@ export const appRoutes = {
   'search-profiles': SearchProfilesScreen,
   'watched-companies': WatchedCompaniesScreen,
   profile: ProfileScreen,
-  settings: () => null,
+  settings: SettingsScreen,
 };

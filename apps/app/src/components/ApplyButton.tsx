@@ -4,7 +4,7 @@ import type { ApplyMode } from '../api/schemas';
 import { Button } from './Button';
 import { Menu } from './Menu';
 
-const modeLabels: Record<ApplyMode, string> = {
+export const modeLabels: Record<ApplyMode, string> = {
   A: 'A · Review every answer',
   B: 'B · Fill screen by screen',
   C: 'C · Autopilot',
