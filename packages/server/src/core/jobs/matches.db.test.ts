@@ -5,6 +5,7 @@ import {
 } from '../../db/schema/index.js';
 import { buildApp } from '../app.js';
 import { createTestApp, noLlm, resetDb, type TestApp } from '../testApp.js';
+import { companyRow } from '../../db/companies.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -18,7 +19,7 @@ const call = (method: 'GET' | 'PATCH' | 'POST', url: string, payload?: object) =
 
 let jobCount = 0;
 async function addJob(title: string, salaryMin: number | null = null) {
-  const [company] = await t.db.insert(companies).values({ name: `Co ${++jobCount}` }).returning();
+  const [company] = await t.db.insert(companies).values(companyRow(`Co ${++jobCount}`)).returning();
   const [source] = await t.db.select().from(sources).limit(1);
   const [job] = await t.db.insert(jobs).values({
     companyId: company!.id, sourceId: source!.id, externalId: `e${jobCount}`,

@@ -5,6 +5,7 @@ import {
 } from '../../db/schema/index.js';
 import { buildApp } from '../app.js';
 import { createTestApp, noLlm, resetDb, type TestApp } from '../testApp.js';
+import { companyRow } from '../../db/companies.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -77,7 +78,7 @@ describe('search profiles', () => {
 
   it('replaces every exclusion list in one call', async () => {
     const id = await createProfile();
-    const [company] = await t.db.insert(companies).values({ name: 'Crypto Co' }).returning();
+    const [company] = await t.db.insert(companies).values(companyRow('Crypto Co')).returning();
     const [source] = await t.db.select().from(sources).limit(1);
     const marketId = (await t.db.select().from(markets).limit(1))[0]!.id;
     const exclusions = {
@@ -107,7 +108,7 @@ describe('search profiles', () => {
     expect((await call('GET', `/search-profiles/${free}`)).statusCode).toBe(404);
 
     const used = await createProfile();
-    const [company] = await t.db.insert(companies).values({ name: 'Acme' }).returning();
+    const [company] = await t.db.insert(companies).values(companyRow('Acme')).returning();
     const [source] = await t.db.select().from(sources).limit(1);
     const [job] = await t.db.insert(jobs).values({
       companyId: company!.id, sourceId: source!.id, externalId: 'x', url: 'https://example.com/j',

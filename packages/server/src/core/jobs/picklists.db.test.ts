@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { companies, skills } from '../../db/schema/index.js';
 import { createTestApp, type TestApp } from '../testApp.js';
+import { companyRow } from '../../db/companies.js';
 
 let t: TestApp;
 beforeAll(async () => {
   t = await createTestApp();
-  await t.db.insert(companies).values([{ name: 'Acme' }, { name: 'Big Acme Corp' }, { name: 'Zeta' }]);
+  await t.db.insert(companies).values([companyRow('Acme'), companyRow('Big Acme Corp'), companyRow('Zeta')]);
   await t.db.insert(skills).values([{ name: '100% Rust' }, { name: '100 Rust' }]);
 });
 afterAll(() => t.close());

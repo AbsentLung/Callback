@@ -1,5 +1,5 @@
 import { type AnyPgColumn, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
-import { locationKindEnum } from './enums.js';
+import { locationKindEnum, sourceKindEnum } from './enums.js';
 
 export const skills = pgTable('skills', {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -14,6 +14,7 @@ export const markets = pgTable('markets', {
 export const sources = pgTable('sources', {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   name: text().notNull().unique(),
+  kind: sourceKindEnum().notNull(),
 });
 
 export const companySizes = pgTable('company_sizes', {
@@ -26,6 +27,8 @@ export const companySizes = pgTable('company_sizes', {
 export const companies = pgTable('companies', {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   name: text().notNull().unique(),
+  // companyNameKey(name) from @callback/shared: how a board's "Acme Inc." finds the watched "Acme".
+  nameKey: text().notNull().unique(),
   companySizeId: integer().references(() => companySizes.id),
   summary: text(),
 });

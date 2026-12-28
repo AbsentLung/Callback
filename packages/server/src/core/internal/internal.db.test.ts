@@ -6,6 +6,7 @@ import {
 import { buildApp } from '../app.js';
 import { createTestApp, noLlm, resetDb, type TestApp, testServiceToken } from '../testApp.js';
 import { tokenMatches } from './serviceToken.js';
+import { companyRow } from '../../db/companies.js';
 
 let t: TestApp;
 let appId: number;
@@ -17,7 +18,7 @@ beforeEach(async () => {
   await resetDb(t.db);
   await t.db.update(users).set({ autopilot: 'confident' }).where(eq(users.id, t.userId));
   const [p] = await t.db.insert(searchProfiles).values({ userId: t.userId, name: 'SWE', salaryFloor: 1 }).returning();
-  const [c] = await t.db.insert(companies).values({ name: 'Acme' }).returning();
+  const [c] = await t.db.insert(companies).values(companyRow('Acme')).returning();
   const [s] = await t.db.select().from(sources).limit(1);
   const [j] = await t.db.insert(jobs).values({
     companyId: c!.id, sourceId: s!.id, externalId: 'e1', url: 'https://example.com/j',
