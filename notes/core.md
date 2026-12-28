@@ -82,6 +82,8 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 
 - Unclear (Joey; Apply's #117 first): one rule, `mayHaveSubmitted` (step submitting, or mode B at waitingForYou), decides when an ending is unclear, applied in SQL in the same UPDATE that ends the attempt, so cancel, dismiss and the sweeper agree and can't race Apply's step. Dismiss of a running attempt that this makes unclear returns 409 and leaves it in Needs you (alternative: dismiss it anyway; it would hide a possible submission). The same-job check on apply is separate from the cap and runs first. Resolve keeps the reason in error as history (alternative: clear it).
 
+- Stalled-attempt sweep (Joey): Core sweeps at start and every 5 minutes for running attempts with no open apply job in pg-boss (created, retry or active), skipping mode A at waitingForYou; it ends them as unclear by the same mayHaveSubmitted rule, else failed ('Apply stopped before it finished'), and sends SSE ended. After the startup sweep, an attempt must be jobless on two sweeps in a row, because an attempt is inserted just before its job is sent (alternative: an applications.createdAt age check, which needs a column). JobQueue gains hasOpenJob. Only main.ts turns it on, so tests drive StalledSweep directly. It runs inside Core, so it waits for Core to start, and it ends an attempt at most about 10 minutes after Apply dies.
+
 ## Stubs and limitations
 - A filename cut at 200 chars can lose its extension; the stored key still has the real one.
 - docs/diagrams/2-data-model.png is not re-rendered (same tooling gap as in NOTES.md); d2.mjs is current.

@@ -86,6 +86,8 @@ Fetch pulls jobs only from companies a user watches that have at least one board
 | POST | /applications/:id/resolve | `{ submitted }` settles an unclear attempt. true: appliedAt = endedAt, handoff cleared, match marked applied. false: handoff cleared, so retry works again. 200 with the list item; 409 if the attempt isn't unclear |
 | GET | /applications/:id/resume | Download the resume this attempt used, under its uploaded name (Content-Disposition with an ASCII fallback and the UTF-8 name). 404 if the file is gone |
 
+Core also sweeps at start and every 5 minutes for running attempts with no live apply job (Apply crashed). It ends each one as unclear if Submit may have been clicked (step submitting, or mode B at waitingForYou), otherwise as failed. Mode A attempts waiting for review are left alone.
+
 ## Answers (your answer bank, user_answers)
 | Method | Path | What it does |
 |---|---|---|
