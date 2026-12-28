@@ -5,6 +5,7 @@ Decision log for the app (apps/app) and its shared contracts. One line each: dec
 ## Decisions
 - Profile screen (`/profile`, top-bar link): a section list on wide screens scrolls to each section; Yes/No and the optional demographics are tap-to-choose (tap again to clear back to unanswered); start date is typed as YYYY-MM-DD; alternative: a date picker; no new dependency. Resume upload saves straight away and isn't part of Save.
 - The repo is public, so mock people data is made up (Joey): employers are Northwind Labs and Contoso, the school Lakeview State University, and salaries, dates and file names are invented.
+- "Companies to watch" (`/watched-companies`, top-bar link; no wireframe, so it follows screen 8): one search field watches a known company, or a new one when nothing matches the typed name; each company card lists its boards as chips, warns when it has none (Callback can't check that company's openings; the intro doesn't claim these are the only source, since general job boards are coming), and adds a board by ATS (Greenhouse, Lever, Ashby from `/sources`) plus board name; alternative: a separate board dialog; inline keeps the add next to the boards it joins.
 - Drafts carry `required` (Joey); review marks required questions and only blank required ones block Approve. `required` is optional in the schema until Core's detail selects the column; missing reads as not required, so until then nothing blocks Approve and Core's 400 is the backstop.
 - Approve returns the list item (Joey); the app opens its id when it differs from the one on screen, else shows Submitting.
 - Profile Save is one mutation that sends `PATCH /me`, then `PUT /me/questions`, and throws a `SaveError` naming `basics` or `questions`; alternative: two independent saves; Basics saved first stays saved and the screen can say only Questions failed.
@@ -48,6 +49,7 @@ Decision log for the app (apps/app) and its shared contracts. One line each: dec
 
 ## Stubs and limitations
 - Profile has no unsaved-changes warning, and "Saved." stays shown after later edits until the next Save.
+- Companies to watch has no wireframe; layout and wording are mine.
 - Mock resume parse returns the same fixed proposals whatever file was uploaded; the real one uses the LLM.
 - First-launch onboarding (screen 9's Next-button version) is a later PR (Joey).
 - Mock Interpret is a stand-in for the LLM: it matches picklist names in the text and reads "over 1,000" as enterprise; it never proposes keywords.

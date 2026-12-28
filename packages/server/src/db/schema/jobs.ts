@@ -4,7 +4,7 @@ import {
   text, timestamp, uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import {
-  applyModeEnum, confidenceEnum, draftSourceEnum, employmentTypeEnum, handoffEnum, jobLevelEnum,
+  applyModeEnum, applyStepEnum, confidenceEnum, draftSourceEnum, employmentTypeEnum, handoffEnum, jobLevelEnum,
   matchStateEnum, workSetupEnum,
 } from './enums.js';
 import { companies, locations, sources } from './picklists.js';
@@ -89,6 +89,8 @@ export const applications = pgTable(
     // Copied from users.resumeName at apply time, like the job snapshot below.
     resumeName: text(),
     coverLetterKey: text(),
+    // The uploaded file name, so Apply can attach it under its real name.
+    coverLetterName: text(),
     appliedAt: timestamp({ withTimezone: true }),
     // Null while queued or running. Failed = ended with no appliedAt and no handoff.
     endedAt: timestamp({ withTimezone: true }),
@@ -96,6 +98,10 @@ export const applications = pgTable(
     error: text(),
     // Hidden from the Applications screen by the user.
     dismissedAt: timestamp({ withTimezone: true }),
+    // Apply's latest progress report, so a page that connects late (or reloads) still sees it.
+    step: applyStepEnum(),
+    stepMessage: text(),
+    stepAt: timestamp({ withTimezone: true }),
     title: text().notNull(),
     companyName: text().notNull(),
     url: text().notNull(),

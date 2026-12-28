@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "resumeUploadedAt" timestamp with time zone;

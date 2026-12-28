@@ -23,6 +23,7 @@ export const applicationListItemSchema = z.object({
   salaryMin: z.number().int().nullable(),
   salaryMax: z.number().int().nullable(),
   // Drafts with no answer: "New questions (n)" on a Needs you row.
+  // Blank required drafts only; a blank optional one doesn't block approve.
   unansweredDrafts: z.number().int().nonnegative(),
 });
 export type ApplicationListItem = z.infer<typeof applicationListItemSchema>;
@@ -55,8 +56,8 @@ export const applicationDraftSchema = z.object({
   source: draftSourceSchema.nullable(),
   confidence: confidenceSchema.nullable(),
   saveToBank: z.boolean(),
-  // As the form marks it. Optional until Core's detail selects the column; missing reads as not required.
-  required: z.boolean().optional(),
+  // As the form marks it; approve refuses a blank required answer.
+  required: z.boolean(),
 });
 export type ApplicationDraft = z.infer<typeof applicationDraftSchema>;
 
@@ -104,6 +105,9 @@ export const applyTargetSchema = z.object({
   externalId: z.string(),
   // Null when the company has no board, or more than one, on that source.
   boardToken: z.string().nullable(),
+  // This attempt's cover letter, if the user uploaded one; the name is the one they uploaded.
+  coverLetterKey: z.string().min(1).nullable(),
+  coverLetterName: z.string().max(255).nullable(),
 });
 export type ApplyTarget = z.infer<typeof applyTargetSchema>;
 
@@ -143,6 +147,14 @@ export const progressEventSchema = z.object({
   at: timestampSchema,
 });
 export type ProgressEvent = z.infer<typeof progressEventSchema>;
+
+// GET /applications/:id/events (SSE): `event: progress` carries a ProgressEvent; `event: ended` is sent
+// once, however the attempt ended (result, cancel, dismiss, failed queue send), and then the stream closes.
+export const endedEventSchema = z.object({ at: timestampSchema });
+export type EndedEvent = z.infer<typeof endedEventSchema>;
+export type ApplicationEvent =
+  | { event: 'progress'; data: ProgressEvent }
+  | { event: 'ended'; data: EndedEvent };
 
 export const applyResultSchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('submitted'), appliedAt: timestampSchema }),

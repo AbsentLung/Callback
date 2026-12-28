@@ -17,6 +17,7 @@ import { application, db, draftsFor, type MockApplication, type MockDraft } from
 import { pushStep } from './progress';
 import { profileHandlers } from './profileHandlers';
 import { searchProfileHandlers } from './searchProfileHandlers';
+import { watchedCompanyHandlers } from './watchedCompanyHandlers';
 
 function toMatch({ searchProfileId: _p, summary: _s, ...m }: (typeof db.matches)[number]): Match {
   return m;
@@ -28,7 +29,7 @@ function findMatch(id: string | readonly string[] | undefined) {
 
 function toListItem(a: MockApplication): ApplicationListItem {
   const { id, title, companyName, mode, handoff, appliedAt, location, salaryMin, salaryMax } = a;
-  const unansweredDrafts = db.drafts.filter((d) => d.applicationId === id && d.answer === null).length;
+  const unansweredDrafts = db.drafts.filter((d) => d.applicationId === id && d.answer === null && d.required).length;
   return { id, title, companyName, mode, handoff, appliedAt, location, salaryMin, salaryMax, unansweredDrafts };
 }
 
@@ -151,6 +152,7 @@ export const handlers = [
 
   ...searchProfileHandlers,
   ...profileHandlers,
+  ...watchedCompanyHandlers,
 
   http.post(`${API_URL}/search-profiles/:id/refresh`, () => new HttpResponse(null, { status: 202 })),
 

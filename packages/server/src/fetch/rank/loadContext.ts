@@ -1,14 +1,15 @@
-import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import {
   companies, jobLocations, jobs, locationAncestors, searchProfiles, skills, spExcCompanies,
-  spExcCompanySizes, spExcKeywords, sources, spExcSkills, spExcSources, spJobTitles, spLocations, userSkills,
-  userWatchCompanies, userWorkHistory,
+  spExcCompanySizes, spExcKeywords, spExcSkills, spExcSources, spJobTitles, spLocations, userSkills,
+  userWorkHistory,
 } from '../../db/schema/index.js';
 import { detectLevel, titleKey } from '../normalize/title.js';
 import { yearsOfExperience } from './experience.js';
 import type { JobForScoring, ProfileContext } from './score.js';
 import { createSkillMatcher } from './skills.js';
+import { visibleTo } from './visibility.js';
 
 export type ScoringInput = { userId: number; ctx: ProfileContext; jobs: (JobForScoring & { id: number })[] };
 
@@ -24,7 +25,7 @@ async function loadAncestors(db: Db, locationIds: number[]): Promise<(id: number
   return (id) => new Set([id, ...(byDescendant.get(id) ?? [])]);
 }
 
-// Open, primary jobs from any job board, or from career pages of companies this user watches.
+// Jobs from any job board or a watched company's career page, one per opening (see visibleTo).
 async function candidateJobs(db: Db, userId: number) {
   const rows = await db
     .select({
@@ -36,12 +37,7 @@ async function candidateJobs(db: Db, userId: number) {
     })
     .from(jobs)
     .innerJoin(companies, eq(companies.id, jobs.companyId))
-    .innerJoin(sources, eq(sources.id, jobs.sourceId))
-    .leftJoin(userWatchCompanies, and(eq(userWatchCompanies.companyId, jobs.companyId), eq(userWatchCompanies.userId, userId)))
-    .where(and(
-      isNull(jobs.closedAt), isNull(jobs.duplicateOf),
-      or(eq(sources.kind, 'board'), isNotNull(userWatchCompanies.userId)),
-    ));
+    .where(visibleTo(userId));
   const places = rows.length
     ? await db.select().from(jobLocations).where(inArray(jobLocations.jobId, rows.map((r) => r.id)))
     : [];

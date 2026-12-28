@@ -1,7 +1,8 @@
 import { pgEnum } from 'drizzle-orm/pg-core';
 import {
-  applyModes, autopilotLevels, confidences, degrees, disabilityStatuses, draftSources,
-  employmentTypes, genders, handoffs, jobLevels, locationKinds, matchStates, plans, races, sourceKinds, veteranStatuses, workSetups,
+  applyModes, applySteps, autopilotLevels, confidences, degrees, disabilityStatuses, draftSources,
+  employmentTypes, genders, handoffs, jobLevels, locationKinds, matchStates, plans, races, sourceKinds, veteranStatuses,
+  workSetups,
 } from '@callback/shared';
 
 export const planEnum = pgEnum('plan', plans);
@@ -21,3 +22,4 @@ export const sourceKindEnum = pgEnum('source_kind', sourceKinds);
 export const handoffEnum = pgEnum('handoff', handoffs);
 export const draftSourceEnum = pgEnum('draft_source', draftSources);
 export const confidenceEnum = pgEnum('confidence', confidences);
+export const applyStepEnum = pgEnum('apply_step', applySteps);
