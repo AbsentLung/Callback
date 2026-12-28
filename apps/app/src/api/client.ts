@@ -20,7 +20,6 @@ export async function api<T extends z.ZodType>(
   schema: T,
   init?: RequestInit,
 ): Promise<z.infer<T>> {
-  // Fastify rejects a JSON content-type with an empty body, so only send it with one.
   // JSON bodies only: fetch sets the multipart boundary itself, and Fastify rejects JSON with no body.
   const headers = typeof init?.body === 'string' ? { 'content-type': 'application/json', ...init.headers } : init?.headers;
   const res = await fetch(API_URL + path, { ...init, headers });
@@ -29,7 +28,15 @@ export async function api<T extends z.ZodType>(
     const parsed = errorBodySchema.safeParse(body);
     throw new ApiError(res.status, parsed.success ? parsed.data.error : `Request failed (${res.status})`);
   }
-  return schema.parse(body);
+  const parsed = schema.safeParse(body);
+  // A reply that doesn't match the contract gets one readable line, not a Zod dump.
+  if (!parsed.success) throw new ApiError(res.status, unexpectedReply(init?.method ?? 'GET', path, parsed.error));
+  return parsed.data;
+}
+
+function unexpectedReply(method: string, path: string, error: z.ZodError): string {
+  const fields = [...new Set(error.issues.map((i) => i.path.join('.') || '(body)'))].slice(0, 3).join(', ');
+  return `Unexpected reply from ${method} ${path.split('?')[0]} (${fields})`;
 }
 
 // 202/204 replies (e.g. Refresh) may have no body at all.

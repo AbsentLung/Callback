@@ -1,4 +1,6 @@
-import type { ApplicationDetail, ApplicationDraft, Location, Match, Me, SearchProfileView } from '@callback/shared';
+import type {
+  ApplicationDetail, ApplicationDraft, Education, Location, Match, MeView, SearchProfileView, UserQuestions, UserSkill, WorkHistory,
+} from '@callback/shared';
 import { manhattan, nyc, us, williamsburg } from './picklists';
 
 // Stored fields only; handlers derive unansweredDrafts and capUsed like Core would.
@@ -78,11 +80,11 @@ export function application(
 // The wireframe's five questions: two saved answers, two LLM drafts, one it couldn't draft.
 export function draftsFor(applicationId: number, company: string): MockDraft[] {
   const rows: Omit<ApplicationDraft, 'id'>[] = [
-    { question: 'Are you authorized to work in the US?', answer: 'Yes', source: 'answerBank', confidence: 'high', saveToBank: false },
-    { question: 'Desired salary', answer: '$175,000', source: 'answerBank', confidence: 'high', saveToBank: false },
-    { question: `Why do you want to work at ${company}?`, answer: `The backend work at ${company} (payments, queues, rate limits) is close to what I built at Northwind Labs.`, source: 'llm', confidence: 'medium', saveToBank: true },
-    { question: 'Tell us about a system you designed end to end.', answer: 'At Northwind Labs I led the SMS inbox integration: queues, flush jobs, and round-robin rate limiting.', source: 'llm', confidence: 'medium', saveToBank: false },
-    { question: 'Are you comfortable with on-call one week per month?', answer: null, source: null, confidence: null, saveToBank: true },
+    { question: 'Are you authorized to work in the US?', answer: 'Yes', source: 'answerBank', confidence: 'high', saveToBank: false, required: true },
+    { question: 'Desired salary', answer: '$175,000', source: 'answerBank', confidence: 'high', saveToBank: false, required: false },
+    { question: `Why do you want to work at ${company}?`, answer: `The backend work at ${company} (payments, queues, rate limits) is close to what I built at Northwind Labs.`, source: 'llm', confidence: 'medium', saveToBank: true, required: true },
+    { question: 'Tell us about a system you designed end to end.', answer: 'At Northwind Labs I led the SMS inbox integration: queues, flush jobs, and round-robin rate limiting.', source: 'llm', confidence: 'medium', saveToBank: false, required: false },
+    { question: 'Are you comfortable with on-call one week per month?', answer: null, source: null, confidence: null, saveToBank: true, required: true },
   ];
   return rows.map((row) => ({ ...row, id: nextDraftId++, applicationId }));
 }
@@ -97,13 +99,32 @@ function searchProfiles(): SearchProfileView[] {
   ];
 }
 
+// Typed return, so the seed is checked but handlers can still change it.
+function aboutYou(): { questions: UserQuestions; skills: UserSkill[]; workHistory: WorkHistory[]; education: Education[] } {
+  return {
+    questions: {
+      workAuthorized: true, needsSponsorship: false, desiredSalary: 175_000, startDate: '2027-02-01', noticeDays: 0,
+      willingToRelocate: false, canCommute: true, gender: null, race: null, veteran: null, disability: null,
+    },
+    skills: [{ skillId: 2, name: 'TypeScript', years: 8 }, { skillId: 3, name: 'Postgres', years: 7 }],
+    workHistory: [
+      { id: 1, company: 'Northwind Labs', title: 'Senior Software Engineer', startDate: '2018-04-01', endDate: '2024-09-30' },
+      { id: 2, company: 'Contoso', title: 'Software Engineer', startDate: '2014-06-01', endDate: '2018-03-31' },
+    ],
+    education: [
+      { id: 1, school: 'Lakeview State University', degree: 'bachelor', fieldOfStudy: 'Computer Engineering', startDate: null, endDate: '2014-05-31', gpa: null },
+    ],
+  };
+}
+
 function seed() {
   return {
     me: {
-      id: 1, email: 'joey@example.com', fullName: 'Joey', phone: null, homeLocationId: 10, postalCode: null,
+      id: 1, email: 'joey@example.com', fullName: 'Joey', phone: null, homeLocationId: williamsburg.id, postalCode: null,
       linkedinUrl: null, githubUrl: null, companyCapMax: 3, companyCapDays: 90, defaultMode: 'A',
       autopilot: 'answeredOnly', skipCoverLetter: false, plan: 'owner', hasResume: true,
-    } satisfies Me,
+      homeLocation: williamsburg, resumeName: 'resume.pdf', resumeUploadedAt: '2026-11-03T15:00:00Z',
+    } satisfies MeView,
     searchProfiles: searchProfiles(),
     matches: [
       match(1, 'Ramp', 'Senior Backend Engineer', 92, { salary: [190_000, 240_000], daysAgo: 2, fitNote: 'Node + Postgres payments team; queues like your Northwind Labs work' }),
@@ -138,6 +159,7 @@ function seed() {
       application(6, 'Linear', 'Backend Engineer', 'C', 'login', null),
     ],
     drafts: draftsFor(5, 'Acme'),
+    ...aboutYou(),
     // Companies already at the cap (3 per 90 days), so apply is refused.
     cappedCompanies: ['Plaid'],
   };

@@ -1,4 +1,6 @@
 import { fireEvent, screen, waitFor } from 'expo-router/testing-library';
+import { http, HttpResponse } from 'msw/http';
+import { API_URL } from '../api/client';
 import { db } from '../mocks/db';
 import { server } from '../mocks/server';
 import { renderApp } from './renderApp';
@@ -46,7 +48,7 @@ it('shows the apply steps, waiting for you', async () => {
   expect(screen.getByLabelText('Step: Waiting for you')).toBeTruthy();
 });
 
-it('locks Approve & submit until every question has an answer, then sends the answers', async () => {
+it('locks Approve & submit until every required question has an answer, then sends the answers', async () => {
   await openReview();
   const approveButton = () => screen.getByRole('button', { name: 'Approve & submit' });
   expect(approveButton()).toBeDisabled();
@@ -61,6 +63,29 @@ it('locks Approve & submit until every question has an answer, then sends the an
   const sent = db.applications.find((a) => a.id === 5)?.answers ?? [];
   expect(sent).toHaveLength(5);
   expect(sent[4]).toMatchObject({ answer: 'Yes, one week a month is fine.' });
+});
+
+it('marks required questions, and a blank optional one does not block Approve', async () => {
+  await openReview();
+  expect(screen.getAllByLabelText('Required')).toHaveLength(3);
+  await fireEvent.changeText(screen.getByLabelText(onCallQuestion), 'Yes');
+  await fireEvent.changeText(screen.getByLabelText('Answer to: Tell us about a system you designed end to end.'), '');
+  expect(screen.getByRole('button', { name: 'Approve & submit' })).toBeEnabled();
+  expect(screen.getByText('Every required question has an answer.')).toBeTruthy();
+});
+
+it('opens the attempt approve returns when its id is new', async () => {
+  server.use(
+    http.post(`${API_URL}/applications/5/approve`, () =>
+      HttpResponse.json({
+        id: 7, title: 'Software Engineer III', companyName: 'Acme', mode: 'A', handoff: null, appliedAt: null,
+        location: null, salaryMin: null, salaryMax: null, unansweredDrafts: 0,
+      }, { status: 202 })),
+  );
+  await openReview();
+  await fireEvent.changeText(screen.getByLabelText(onCallQuestion), 'Yes');
+  await fireEvent.press(screen.getByRole('button', { name: 'Approve & submit' }));
+  await waitFor(() => expect(screen).toHavePathname('/apply/7'));
 });
 
 it('sends each answer with its save-to-bank choice', async () => {

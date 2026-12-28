@@ -56,7 +56,16 @@ describe('mode B', () => {
       'reading', 'drafting', 'reading', 'drafting', 'reading', 'drafting', 'submitting',
     ]);
     expect(c.events.at(-1)?.message).toBe('Dry run: stopped before Submit');
-    expect(c.drafted[1]).toContainEqual({ question: 'Years of professional experience', options: ['0-2', '3-5', '6-9', '10+'] });
+    expect(c.drafted[1]).toContainEqual({ question: 'Years of professional experience', required: true, options: ['0-2', '3-5', '6-9', '10+'] });
+    await closeAll(page);
+  });
+
+  it('walks a form with no <form> tag to the last screen in dry run', async () => {
+    const c = core();
+    const { page, run } = await start('noForm', c);
+    expect(await run).toEqual({ outcome: 'dryRun' });
+    expect(c.events.filter((e) => e.step === 'reading')).toHaveLength(3);
+    expect(c.events.filter((e) => e.step === 'waitingForYou')).toEqual([]);
     await closeAll(page);
   });
 
