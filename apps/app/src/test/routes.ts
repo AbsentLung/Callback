@@ -4,6 +4,7 @@ import ProfileScreen from '../app/profile';
 import SearchProfilesScreen from '../app/search-profiles';
 import SettingsScreen from '../app/settings';
 import WatchedCompaniesScreen from '../app/watched-companies';
+import WelcomeScreen from '../app/welcome';
 import RootLayout from '../app/_layout';
 import Index from '../app/index';
 import MatchScreen from '../app/matches/[id]';
@@ -21,4 +22,5 @@ export const appRoutes = {
   'watched-companies': WatchedCompaniesScreen,
   profile: ProfileScreen,
   settings: SettingsScreen,
+  welcome: WelcomeScreen,
 };

@@ -134,8 +134,8 @@ function seed() {
       id: 1, email: 'joey@example.com', fullName: 'Joey', phone: null, homeLocationId: williamsburg.id, postalCode: null,
       linkedinUrl: null, githubUrl: null, companyCapMax: 3, companyCapDays: 90, defaultMode: 'A',
       autopilot: 'answeredOnly', skipCoverLetter: false, plan: 'owner', hasResume: true,
-      homeLocation: williamsburg, resumeName: 'resume.pdf', resumeUploadedAt: '2026-11-03T15:00:00Z',
-    } satisfies MeView,
+      homeLocation: williamsburg, resumeName: 'resume.pdf', resumeUploadedAt: '2026-11-03T15:00:00Z', onboardedAt: '2026-11-03T15:10:00Z',
+    } satisfies MeView as MeView,
     searchProfiles: searchProfiles(),
     matches: [
       match(1, 'Ramp', 'Senior Backend Engineer', 92, { salary: [190_000, 240_000], daysAgo: 2, fitNote: 'Node + Postgres payments team; queues like your Northwind Labs work' }),

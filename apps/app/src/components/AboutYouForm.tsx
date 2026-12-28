@@ -15,7 +15,15 @@ import { ResumeProposals } from './ResumeProposals';
 import { ResumeRow } from './ResumeRow';
 
 export type SectionName = 'Basics' | 'Resume' | 'Questions' | 'Skills' | 'Experience' | 'Education';
-type Props = { me: MeView; questions: UserQuestions; onSectionLayout: (name: SectionName, y: number) => void };
+type Props = {
+  me: MeView;
+  questions: UserQuestions;
+  onSectionLayout?: (name: SectionName, y: number) => void;
+  // First-launch setup shows one section at a time and moves on once Save succeeds.
+  only?: 'Basics' | 'Resume';
+  saveLabel?: string;
+  onSaved?: () => void;
+};
 
 const options = <T extends string>(values: readonly T[], labels: Record<T, string>) =>
   values.map((value) => ({ value, label: labels[value] }));
@@ -36,7 +44,7 @@ function saveMessage(error: Error): string {
     : `Basics saved, but Questions didn’t: ${error.message}`;
 }
 
-export function AboutYouForm({ me, questions, onSectionLayout }: Props) {
+export function AboutYouForm({ me, questions, onSectionLayout, only, saveLabel = 'Save', onSaved }: Props) {
   const { draft, set, fillFromResume } = useAboutYouDraft(me, questions);
   const parse = useParseResume();
   const [proposals, setProposalState] = useState<{ result: ResumeParseResult; source: 'resume' | 'LinkedIn'; run: number } | null>(null);
@@ -59,7 +67,7 @@ export function AboutYouForm({ me, questions, onSectionLayout }: Props) {
     <TextField label={textLabels[key]} value={String(draft[key] ?? '')} onChange={(v) => set(key, v)} />
   );
   const section = (name: SectionName, children: ReactNode, raised?: boolean) => (
-    <View style={[styles.section, raised && styles.raised]} onLayout={(e) => onSectionLayout(name, e.nativeEvent.layout.y)}>
+    only && only !== name ? null : <View style={[styles.section, raised && styles.raised]} onLayout={(e) => onSectionLayout?.(name, e.nativeEvent.layout.y)}>
       <Text style={styles.heading} accessibilityRole="header">{name}</Text>
       {children}
     </View>
@@ -101,7 +109,7 @@ export function AboutYouForm({ me, questions, onSectionLayout }: Props) {
         </>
       ))}
 
-      {section('Questions', (
+      {!only && section('Questions', (
         <>
           <View style={styles.grid}>
             <ChoiceField label="Authorized to work in the US" value={draft.workAuthorized} onChange={(v) => set('workAuthorized', v)} />
@@ -126,20 +134,20 @@ export function AboutYouForm({ me, questions, onSectionLayout }: Props) {
         </>
       ))}
 
-      <View style={styles.footer}>
-        {!problem && !save.error && !save.isSuccess && (
+      {only !== 'Resume' && <View style={styles.footer}>
+        {!only && !problem && !save.error && !save.isSuccess && (
           <Text style={styles.muted}>Save covers Basics and Questions; the sections below save as you change them.</Text>
         )}
         {problem && <Text style={styles.muted}>{problem}</Text>}
         {save.error && <Text style={styles.error}>{saveMessage(save.error)}</Text>}
         {save.isSuccess && !save.error && <Text style={styles.muted}>Saved.</Text>}
         <Button
-          label={save.isPending ? 'Saving…' : 'Save'}
+          label={save.isPending ? 'Saving…' : saveLabel}
           variant="primary"
           disabled={problem !== null || save.isPending}
-          onPress={() => 'basics' in bodies && save.mutate(bodies)}
+          onPress={() => 'basics' in bodies && save.mutate(bodies, { onSuccess: onSaved })}
         />
-      </View>
+      </View>}
     </View>
   );
 }

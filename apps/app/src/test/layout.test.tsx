@@ -7,10 +7,10 @@ import { appRoutes } from './routes';
 
 const routes = { ...appRoutes, 'matches/index': () => null };
 
-it('redirects / to the matches feed', async () => {
+it('redirects / to the matches feed once setup is done', async () => {
   const router = await renderApp(routes, '/');
-  await screen.findByText('Callback');
-  expect(router.getPathname()).toBe('/matches');
+  // It waits for /me before choosing.
+  await waitFor(() => expect(router.getPathname()).toBe('/matches'));
 });
 
 it('shows the needs-you count from the API', async () => {

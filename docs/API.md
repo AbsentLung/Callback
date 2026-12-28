@@ -9,8 +9,8 @@ Table prefixes: `user_` = belongs to a user, `sp_` = belongs to a search profile
 ## Me
 | Method | Path | What it does |
 |---|---|---|
-| GET | /me | Current user (users row), plus `homeLocation` ({ id, name, kind, path } or null), `resumeName` and `resumeUploadedAt` (null until a resume is uploaded) |
-| PATCH | /me | Update contact, homeLocationId, links, and settings (company cap, default mode, autopilot, skipCoverLetter); returns the same body as GET /me |
+| GET | /me | Current user (users row), plus `homeLocation` ({ id, name, kind, path } or null), `resumeName` and `resumeUploadedAt` (null until a resume is uploaded), `onboardedAt` (null until first-launch setup is finished or skipped; the app opens setup while it's null) |
+| PATCH | /me | Update contact, homeLocationId, links, and settings (company cap, default mode, autopilot, skipCoverLetter); `{ onboarded: true }` sets onboardedAt to now (there's no way to unset it); returns the same body as GET /me |
 
 Auth routes (/auth/signup, /auth/login, /auth/logout) are deferred to v3.
 
