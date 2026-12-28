@@ -12,6 +12,7 @@ export function TopBar() {
       <Link href="/applications" style={styles.nav}>Applications</Link>
       <Link href="/search-profiles" style={styles.nav}>Search profiles</Link>
       <Link href="/watched-companies" style={styles.nav}>Companies to watch</Link>
+      <Link href="/profile" style={styles.nav}>Profile</Link>
       <View style={styles.spacer} />
       {needsYou !== undefined && needsYou > 0 && (
         <Link href="/applications?tab=needsYou" asChild>
