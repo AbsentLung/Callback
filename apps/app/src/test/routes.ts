@@ -1,3 +1,4 @@
+import AnswersScreen from '../app/answers';
 import ApplicationsScreen from '../app/applications';
 import ApplyScreen from '../app/apply/[id]';
 import ProfileScreen from '../app/profile';
@@ -20,5 +21,6 @@ export const appRoutes = {
   'search-profiles': SearchProfilesScreen,
   'watched-companies': WatchedCompaniesScreen,
   profile: ProfileScreen,
+  answers: AnswersScreen,
   settings: SettingsScreen,
 };

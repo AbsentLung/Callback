@@ -8,6 +8,7 @@ const answerFields = z.object({
 
 export const createAnswerSchema = answerFields;
 export const patchAnswerSchema = patchOf(answerFields.extend({ approved: z.boolean() }));
+export type PatchAnswer = z.infer<typeof patchAnswerSchema>;
 export const answerSchema = answerFields.extend({
   id: idSchema,
   approved: z.boolean(),
