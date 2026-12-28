@@ -1,8 +1,9 @@
-import { type Me, patchMeSchema, type UserQuestions, userQuestionsSchema } from '@callback/shared';
+import { type MeView, patchMeSchema, type UserQuestions, userQuestionsSchema } from '@callback/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../../db/client.js';
 import { locations, userQuestions, users } from '../../db/schema/index.js';
+import { ancestorPaths } from '../jobs/picklistRoutes.js';
 import { HttpError, notFound } from '../errors.js';
 
 const unanswered: UserQuestions = {
@@ -14,11 +15,22 @@ const unanswered: UserQuestions = {
 const withoutUserId = ({ userId: _userId, ...answers }: typeof userQuestions.$inferSelect) =>
   answers;
 
-export async function loadMe(db: Db, userId: number): Promise<Me> {
+async function homeLocation(db: Db, id: number | null): Promise<MeView['homeLocation']> {
+  if (id === null) return null;
+  const [place] = await db.select({ id: locations.id, name: locations.name, kind: locations.kind })
+    .from(locations).where(eq(locations.id, id));
+  if (!place) return null;
+  return { ...place, path: (await ancestorPaths(db, [id])).get(id)! };
+}
+
+export async function loadMe(db: Db, userId: number): Promise<MeView> {
   const [row] = await db.select().from(users).where(eq(users.id, userId));
   if (!row) throw notFound('User');
-  const { resumeKey, ...rest } = row;
-  return { ...rest, hasResume: resumeKey !== null };
+  const { resumeKey, resumeUploadedAt, ...rest } = row;
+  return {
+    ...rest, hasResume: resumeKey !== null, resumeUploadedAt: resumeUploadedAt?.toISOString() ?? null,
+    homeLocation: await homeLocation(db, row.homeLocationId),
+  };
 }
 
 async function assertLocationExists(db: Db, id: number): Promise<void> {

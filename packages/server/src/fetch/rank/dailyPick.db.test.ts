@@ -2,7 +2,7 @@ import { eq, isNotNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { resetDb } from '../../core/testApp.js';
 import { createDb } from '../../db/client.js';
-import { companies, jobs, matches, searchProfiles, sources, users } from '../../db/schema/index.js';
+import { companies, jobs, matches, searchProfiles, sources, users, userWatchCompanies } from '../../db/schema/index.js';
 import { testDatabaseUrl } from '../../db/testDb.js';
 import { choosePicks, dailyPick } from './dailyPick.js';
 import { companyRow } from '../../db/companies.js';
@@ -55,6 +55,8 @@ describe('dailyPick', () => {
     [ids.p1, ids.p2, ids.p3] = [await profile(ids.user), await profile(ids.user), await profile(ids.other)];
     ids.company = (await db.insert(companies).values(companyRow('Acme')).returning())[0]!.id;
     ids.source = (await db.select().from(sources).where(eq(sources.name, 'Greenhouse')))[0]!.id;
+    // Career-page jobs only reach users watching the company.
+    await db.insert(userWatchCompanies).values([{ userId: ids.user, companyId: ids.company }, { userId: ids.other, companyId: ids.company }]);
 
     m.top = await match(ids.p1, 90);
     m.topOnP2 = await match(ids.p2, 95, { jobId: m.top.jobId });

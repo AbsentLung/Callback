@@ -1,6 +1,6 @@
 import {
   type ApplyResult, applyResultSchema, type ApplyTarget, type ApprovedAnswers, draftAnswersRequestSchema,
-  type DraftAnswersResponse, idParamsSchema,
+  type DraftAnswersResponse, idParamsSchema, progressEventSchema,
 } from '@callback/shared';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -10,17 +10,19 @@ import {
 } from '../../db/schema/index.js';
 import { HttpError, notFound } from '../errors.js';
 import type { LlmProvider } from '../../llm/llm.js';
+import type { AttemptEvents } from '../applications/attemptEvents.js';
 import { draftAnswers } from './draftAnswers.js';
 import { requireServiceToken } from './serviceToken.js';
 
-type Deps = { db: Db; llm: LlmProvider; serviceToken: string };
+type Deps = { db: Db; llm: LlmProvider; serviceToken: string; events: AttemptEvents };
 
 // Apply calls these as a service, so they look the attempt up by id, not by the signed-in user.
 async function loadTarget(db: Db, id: number) {
   const [row] = await db
     .select({
       mode: applications.mode, url: applications.url, resumeKey: applications.resumeKey,
-      resumeName: applications.resumeName, autopilot: users.autopilot, matchId: applications.matchId,
+      resumeName: applications.resumeName, coverLetterKey: applications.coverLetterKey,
+      coverLetterName: applications.coverLetterName, autopilot: users.autopilot, matchId: applications.matchId,
       userId: users.id, endedAt: applications.endedAt, source: sources.name, sourceId: jobs.sourceId,
       externalId: jobs.externalId, companyId: jobs.companyId,
     })
@@ -55,12 +57,13 @@ function resultFields(result: ApplyResult, now: Date) {
       return { handoff: result.handoff, endedAt: now };
     case 'dryRun':
       return { endedAt: now };
+    // Still running, so the company stays blocked; the step tells approve it's ready.
     case 'awaitingApproval':
-      return null;
+      return { step: 'waitingForYou' as const, stepMessage: 'Ready for review', stepAt: now };
   }
 }
 
-async function recordResult(db: Db, id: number, matchId: number, result: ApplyResult) {
+async function recordResult(db: Db, events: AttemptEvents, id: number, matchId: number, result: ApplyResult) {
   const fields = resultFields(result, new Date());
   await db.transaction(async (tx) => {
     const [attempt] = await tx
@@ -70,16 +73,16 @@ async function recordResult(db: Db, id: number, matchId: number, result: ApplyRe
       .for('update');
     // A cancel may have ended it while Apply was still working.
     if (attempt!.endedAt) throw new HttpError(409, 'This application has already ended');
-    // Waiting for review keeps the attempt running, so the company stays blocked meanwhile.
-    if (!fields) return;
     await tx.update(applications).set(fields).where(and(eq(applications.id, id), isNull(applications.endedAt)));
     if (result.outcome === 'submitted') {
       await tx.update(matches).set({ state: 'applied' }).where(eq(matches.id, matchId));
     }
   });
+  if ('endedAt' in fields) events.ended(id, fields.endedAt);
+  else events.progress(id, { step: fields.step, message: fields.stepMessage, at: fields.stepAt.toISOString() });
 }
 
-export async function internalRoutes(api: FastifyInstance, { db, llm, serviceToken }: Deps): Promise<void> {
+export async function internalRoutes(api: FastifyInstance, { db, llm, serviceToken, events }: Deps): Promise<void> {
   requireServiceToken(api, serviceToken);
 
   api.get('/applications/:id', async (req): Promise<ApplyTarget> => {
@@ -87,6 +90,7 @@ export async function internalRoutes(api: FastifyInstance, { db, llm, serviceTok
     return {
       mode: t.mode, url: t.url, resumeKey: t.resumeKey, resumeName: t.resumeName, autopilot: t.autopilot,
       source: t.source, externalId: t.externalId, boardToken: await boardToken(db, t.companyId, t.sourceId),
+      coverLetterKey: t.coverLetterKey, coverLetterName: t.coverLetterName,
     };
   });
 
@@ -113,11 +117,27 @@ export async function internalRoutes(api: FastifyInstance, { db, llm, serviceTok
     return { answers: await draftAnswers(db, llm, target.userId, id, questions) };
   });
 
+  api.post('/applications/:id/progress', async (req, reply) => {
+    const { id } = idParamsSchema.parse(req.params);
+    const event = progressEventSchema.parse(req.body);
+    const updated = await db
+      .update(applications)
+      .set({ step: event.step, stepMessage: event.message, stepAt: new Date(event.at) })
+      .where(and(eq(applications.id, id), isNull(applications.endedAt)))
+      .returning({ id: applications.id });
+    if (updated.length === 0) {
+      await loadTarget(db, id);
+      throw new HttpError(409, 'This application has already ended');
+    }
+    events.progress(id, event);
+    return reply.status(204).send();
+  });
+
   api.post('/applications/:id/result', async (req, reply) => {
     const { id } = idParamsSchema.parse(req.params);
     const result = applyResultSchema.parse(req.body);
     const { matchId } = await loadTarget(db, id);
-    await recordResult(db, id, matchId, result);
+    await recordResult(db, events, id, matchId, result);
     return reply.status(204).send();
   });
 }

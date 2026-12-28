@@ -1,6 +1,6 @@
 import { type Browser, type BrowserContext, chromium } from 'playwright';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { blockedWrites, guardWrites, isAtsHost, isRead } from './writeGuard.js';
+import { blockedWrites, guardWrites, isAtsHost, isLocal, isRead } from './writeGuard.js';
 
 const req = (method: string, url: string, body?: string) => ({ method: () => method, url: () => url, postData: () => body ?? null });
 const graphql = 'https://jobs.ashbyhq.com/api/non-user-graphql';
@@ -86,14 +86,47 @@ describe('guardWrites', () => {
     expect(hits.filter((h) => h.startsWith('POST'))).toEqual([]);
   });
 
-  it('blocks writes from a Greenhouse form embedded in a company site, but not the site itself', async () => {
+  it('blocks writes from a Greenhouse form embedded in a company site, and from the site itself', async () => {
     const page = await (await serve({
       'careers.example.test/jobs/1': `<iframe src="https://boards.greenhouse.io/embed/job_app"></iframe><script>
         ${post('https://careers.example.test/analytics', 'pageview', true)};</script>`,
       'boards.greenhouse.io/embed/job_app': `<script>${post('https://uploads.storage.test/s3', 'file bytes', true)};</script>`,
     })).newPage();
     await page.goto('https://careers.example.test/jobs/1');
-    await expect.poll(() => blockedWrites(page.context())).toEqual(['POST uploads.storage.test/s3']);
-    expect(hits).toContain('POST careers.example.test/analytics');
+    await expect.poll(() => [...blockedWrites(page.context())].sort())
+      .toEqual(['POST careers.example.test/analytics', 'POST uploads.storage.test/s3']);
+    expect(hits.filter((h) => h.startsWith('POST'))).toEqual([]);
+  });
+
+  it("blocks a company site's own autosave and upload, not only the three ATSs", async () => {
+    const page = await (await serve({
+      'careers.acme.test/apply/1': `<input id="answer"><script>
+        answer.oninput = () => ${post('https://careers.acme.test/api/draft', '{"answer":1}')};</script>`,
+    })).newPage();
+    await page.goto('https://careers.acme.test/apply/1');
+    await page.fill('#answer', 'Mine');
+    await expect.poll(() => blockedWrites(page.context())).toEqual(['POST careers.acme.test/api/draft']);
+    expect(hits).toEqual(['GET careers.acme.test/apply/1']);
+  });
+
+  it('leaves local pages alone (the fake ATS), but not a local page posting to the web', async () => {
+    const page = await (await serve({
+      '127.0.0.1:4100/jobs/1': `<script>${post('http://127.0.0.1:4100/jobs/1/apply', '{}')};
+        ${post('https://collect.example.test/beacon', 'x', true)};</script>`,
+    })).newPage();
+    await page.goto('http://127.0.0.1:4100/jobs/1');
+    await expect.poll(() => blockedWrites(page.context())).toEqual(['POST collect.example.test/beacon']);
+    expect(hits).toContain('POST 127.0.0.1:4100/jobs/1/apply');
+  });
+});
+
+describe('isLocal', () => {
+  it('counts this machine and non-web URLs as local', () => {
+    for (const u of ['http://127.0.0.1:4100/a', 'http://localhost:3000/', 'http://[::1]:80/', 'http://app.localhost/', 'about:blank', 'data:text/html,x']) {
+      expect(isLocal(u), u).toBe(true);
+    }
+    for (const u of ['https://jobs.lever.co/a', 'https://careers.acme.test/', 'http://192.168.1.5/', 'https://127.0.0.1.example.test/']) {
+      expect(isLocal(u), u).toBe(false);
+    }
   });
 });

@@ -1,3 +1,4 @@
+import { meViewSchema } from '@callback/shared';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { locations, users } from '../../db/schema/index.js';
@@ -23,6 +24,17 @@ describe('/me', () => {
       companyCapDays: 90, skipCoverLetter: true, hasResume: false,
     });
     expect(me).not.toHaveProperty('resumeKey');
+    expect(me).toMatchObject({ homeLocation: null, resumeName: null, resumeUploadedAt: null });
+    expect(meViewSchema.safeParse(me).success).toBe(true);
+  });
+
+  it('returns the home location with its path, nearest parent first', async () => {
+    const [brooklyn] = await t.db.select().from(locations).where(eq(locations.name, 'Brooklyn'));
+    await call('PATCH', '/me', { homeLocationId: brooklyn!.id });
+    expect((await call('GET', '/me')).json().homeLocation).toEqual({
+      id: brooklyn!.id, name: 'Brooklyn', kind: 'borough',
+      path: ['New York City', 'New York City Area', 'New York', 'United States', 'North America'],
+    });
   });
 
   it('updates settings and contact details', async () => {
