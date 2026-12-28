@@ -47,7 +47,7 @@ Decision log for Core (packages/server/src/core). One line each: decision; alter
 - Assumption (unconfirmed): first name = first word of fullName, last name = the rest; a one-word fullName leaves last name as Needs you. Alternative: separate firstName/lastName columns on users.
 - Preferred name is never filled from fullName: exact saved answer or Needs you.
 - Retry (Joey): a new applications row copying the old one's match, mode, resumeKey/resumeName, coverLetterKey and job snapshot, plus its drafts (answer, source, confidence, saveToBank); same cap and running checks as apply, under the same advisory lock. Retry keeps the old resume rather than the user's current one, since it resumes that attempt.
-- Assumption (asked, unconfirmed): retry sets dismissedAt on the old row so only the new attempt shows in Needs you; the old row stays as history. Alternative: list only the latest attempt per match.
+- Retry (Joey): sets dismissedAt on the old row in the same transaction that creates the new one, so only the new attempt shows in Needs you; the old row stays as history. Alternative: list only the latest attempt per match.
 - Retry doesn't need the user's current resume (it reuses the attempt's); a closed job is still a 409.
 - PATCH drafts edits only answer and saveToBank; source and confidence stay as drafted. Dismiss is a 409 once submitted.
 - Approve (Joey): saveToBank upserts user_answers by lower(question), updating the existing answer (and marking it approved) instead of a 409; blank answers are sent as blank but never saved. Approved answers replace this attempt's earlier ones; then apply is re-sent for the same id (mode A's second pass), as Apply's walkA expects.
